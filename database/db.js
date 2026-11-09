@@ -12,6 +12,7 @@ db.createCollection("categories", {
             properties: {
                 name: { bsonType: "string" },
                 slug: { bsonType: "string" },
+                parentId: { bsonType: ["objectId", "null"] },
                 image: { bsonType: "string" },
                 order: { bsonType: "number" }
             }
