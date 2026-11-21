@@ -12,6 +12,6 @@ export type Product = {
   slug: string;
   categoryId: { _id: string; name: string; slug: string } | string;
   description?: string;
-  images: string[];
+  images: unknown[];
   variants: ProductVariant[];
 };

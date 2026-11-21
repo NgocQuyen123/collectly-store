@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
 @Schema({ _id: false })
 export class ProductVariant {
@@ -18,7 +18,7 @@ export class Product {
   @Prop({ required: true, unique: true, lowercase: true, trim: true }) slug: string;
   @Prop({ type: Types.ObjectId, ref: 'Category', required: true, index: true }) categoryId: Types.ObjectId;
   @Prop({ default: '' }) description: string;
-  @Prop({ type: [String], default: [] }) images: string[];
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) images: unknown[];
   @Prop({ type: Object, default: {} }) specs: Record<string, unknown>;
   @Prop({ default: true }) isActive: boolean;
   @Prop({ type: [ProductVariantSchema], required: true, validate: [(items: unknown[]) => items.length > 0, 'Sản phẩm cần ít nhất một phiên bản'] }) variants: ProductVariant[];
