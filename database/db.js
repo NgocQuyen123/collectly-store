@@ -4,54 +4,85 @@
 
 use("collectly-store")
 
+// ============================================================
+// COLLECTION: categories (Danh mục sản phẩm, có 2 cấp: cha -> con)
+// ============================================================
 db.createCollection("categories", {
-    validator: {
-        $jsonSchema: {
-            bsonType: "object",
-            required: ["name", "slug"],
-            properties: {
-                name: { bsonType: "string" },
-                slug: { bsonType: "string" },
-                parentId: { bsonType: ["objectId", "null"] },
-                image: { bsonType: "string" },
-                order: { bsonType: "number" }
-            }
-        }
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["name", "slug", "image"],            // 3 field bắt buộc phải có khi thêm danh mục
+      properties: {
+        name: { bsonType: "string" },                 // [BẮT BUỘC] Tên danh mục hiển thị. VD: "Điện thoại", "iPhone"
+        slug: { bsonType: "string" },                 // [BẮT BUỘC] Chuỗi làm đường dẫn URL, không dấu. VD: "iphone" (cần unique, xem index cuối file)
+        parentId: { bsonType: ["objectId", "null"] }, // _id của danh mục cha. null hoặc không có = danh mục CHA (gốc). Có giá trị = danh mục CON. VD: "iPhone" có parentId là _id của "Điện thoại"
+        image: { bsonType: "string" },                // [BẮT BUỘC] Link ảnh đại diện danh mục
+        order: { bsonType: "number" }                 // Số thứ tự khi hiển thị menu. Số nhỏ hiện trước
+      }
     }
+  }
 })
 
+// ============================================================
+// COLLECTION: products (Sản phẩm)
+// ============================================================
 db.createCollection("products", {
-    validator: {
-        $jsonSchema: {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["name", "slug", "categoryId", "variants"],   // 4 field bắt buộc khi thêm sản phẩm
+      properties: {
+        name: { bsonType: "string" },                 // [BẮT BUỘC] Tên sản phẩm. VD: "MacBook Neo"
+        slug: { bsonType: "string" },                 // [BẮT BUỘC] Chuỗi làm đường dẫn URL. VD: "macbook-neo" (cần unique)
+        categoryId: { bsonType: "objectId" },         // [BẮT BUỘC] _id của danh mục CON (danh mục cuối). VD: "iPhone 17" trỏ tới "iPhone", KHÔNG trỏ tới "Điện thoại". Backend phải chặn chọn danh mục cha
+        description: { bsonType: "string" },          // Mô tả sản phẩm
+        isActive: { bsonType: "bool" },               // true = đang bán/hiển thị, false = ẩn khỏi cửa hàng
+        createdAt: { bsonType: "date" },              // Ngày tạo sản phẩm
+        updatedAt: { bsonType: "date" },              // Ngày cập nhật gần nhất (nhớ gán lại mỗi lần sửa)
+
+        // ---------- Các phiên bản bán (mỗi phiên bản = 1 SKU) ----------
+        variants: {                                   // [BẮT BUỘC] Danh sách phiên bản có thể mua
+          bsonType: "array",
+          minItems: 1,                                // Phải có ít nhất 1 phiên bản
+          items: {
             bsonType: "object",
-            required: ["name", "slug", "categoryId", "variants"],
+            required: ["sku", "price", "stock", "color"],   // Mỗi phiên bản bắt buộc có 4 field này
             properties: {
-                name: { bsonType: "string" },
-                slug: { bsonType: "string" },
-                categoryId: { bsonType: "objectId" },
-                description: { bsonType: "string" },
-                images: { bsonType: "array" },
-                specs: { bsonType: "object" },
-                isActive: { bsonType: "bool" },
-                createdAt: { bsonType: "date" },
-                variants: {
+              sku: { bsonType: "string" },            // [BẮT BUỘC] Mã quản lý kho, không được trùng. VD: "MBN-8-256-SLV"
+              price: { bsonType: "number", minimum: 0 },  // [BẮT BUỘC] Giá bán của phiên bản này (VNĐ), không âm
+              stock: { bsonType: "number", minimum: 0 },  // [BẮT BUỘC] Số lượng tồn kho, không âm. 0 = hết hàng
+              options: { bsonType: "object" },        // Tùy chọn cấu hình, thay đổi theo loại thiết bị. VD: { ram: "8GB", storage: "256GB" }
+
+              // ---------- Màu và ảnh riêng của phiên bản ----------
+              color: {                                // [BẮT BUỘC] Màu của phiên bản này
+                bsonType: "object",
+                required: ["name", "hex", "images"],
+                properties: {
+                  name: { bsonType: "string" },       // [BẮT BUỘC] Tên màu hiển thị. VD: "Bạc", "Đen"
+                  hex: {                              // [BẮT BUỘC] Mã màu để vẽ chấm màu. Phải đúng dạng #RRGGBB. VD: "#e3e4e5"
+                    bsonType: "string",
+                    pattern: "^#[0-9a-fA-F]{6}$"
+                  },
+                  images: {                           // [BẮT BUỘC] Ảnh riêng của màu này (hiện khi khách chọn màu)
                     bsonType: "array",
-                    minItems: 1,
+                    minItems: 1,                      // Ít nhất 1 ảnh
                     items: {
-                        bsonType: "object",
-                        required: ["sku", "price", "stock"],
-                        properties: {
-                            sku: { bsonType: "string" },
-                            color: { bsonType: "string" },
-                            storage: { bsonType: "string" },
-                            price: { bsonType: "number", minimum: 0 },
-                            stock: { bsonType: "number", minimum: 0 }
-                        }
+                      bsonType: "object",
+                      required: ["url"],
+                      properties: {
+                        url: { bsonType: "string" },  // [BẮT BUỘC] Đường dẫn ảnh
+                        alt: { bsonType: "string" }   // Chữ mô tả ảnh (hỗ trợ SEO và người khiếm thị)
+                      }
                     }
+                  }
                 }
+              }
             }
+          }
         }
+      }
     }
+  }
 })
 
 db.createCollection("users", {

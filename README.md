@@ -48,12 +48,13 @@ Mở các file vừa tạo và điền giá trị:
 PORT=4000
 MONGODB_URI=<chuoi-ket-noi-mongodb-cua-ban>
 FRONTEND_URL=http://localhost:3000
+JWT_SECRET=<chuoi-bi-mat-ngau-nhien>
 ```
 
 `frontend/.env.local`
 
 ```
-NEXT_PUBLIC_API_URL=http://localhost:4000
+NEXT_PUBLIC_API_URL=http://localhost:4000/api
 ```
 
 ### 2. Cài thư viện
@@ -93,3 +94,18 @@ npm run dev
 - **Không kết nối được MongoDB**: kiểm tra lại `MONGODB_URI`.
 - **Lỗi CORS**: kiểm tra `FRONTEND_URL` trong `backend/.env`.
 - **Sửa `.env` không có tác dụng**: tắt server (`Ctrl + C`) rồi chạy lại.
+
+## Các module chính
+
+- `backend/src/products` và `frontend/src/features/products`: danh sách, chi tiết và API sản phẩm.
+- `backend/src/categories` và `frontend/src/features/categories`: danh sách và API danh mục.
+- `backend/src/auth` và `frontend/src/features/auth`: đăng ký, đăng nhập; mật khẩu được băm trước khi lưu.
+- `backend/src/users` và `frontend/src/features/users`: xem và cập nhật hồ sơ cá nhân.
+
+API đọc sản phẩm/danh mục công khai. Tạo, sửa, xóa sản phẩm/danh mục yêu cầu tài khoản admin. Tài khoản đăng ký mới có vai trò `customer`; để cấp quyền admin trong môi trường phát triển, chạy trong mongosh:
+
+```javascript
+db.users.updateOne({ email: "admin@example.com" }, { $set: { role: "admin" } })
+```
+
+Các endpoint API nằm dưới tiền tố `/api`.
