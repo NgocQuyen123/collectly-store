@@ -89,11 +89,16 @@ db.createCollection("users", {
     validator: {
         $jsonSchema: {
             bsonType: "object",
-            required: ["name", "email", "role"],
+            required: ["name", "role"],
             properties: {
                 name: { bsonType: "string" },
                 email: { bsonType: "string" },
+                username: { bsonType: "string" },
                 passwordHash: { bsonType: "string" },
+                passwordResetOtpHash: { bsonType: "string" },
+                passwordResetOtpExpiresAt: { bsonType: "date" },
+                passwordResetOtpSentAt: { bsonType: "date" },
+                passwordResetOtpAttempts: { bsonType: "number", minimum: 0 },
                 phone: { bsonType: "string" },
                 role: { enum: ["customer", "admin"] },
                 createdAt: { bsonType: "date" },
@@ -186,6 +191,11 @@ db.createCollection("orders", {
 db.categories.createIndex({ slug: 1 }, { unique: true })
 db.products.createIndex({ slug: 1 }, { unique: true })
 db.products.createIndex({ categoryId: 1 })
-db.users.createIndex({ email: 1 }, { unique: true })
+// Cập nhật index email cũ để tài khoản username không cần email.
+if (db.users.getIndexes().some(index => index.name === "email_1" && !index.sparse)) {
+    db.users.dropIndex("email_1")
+}
+db.users.createIndex({ email: 1 }, { unique: true, sparse: true })
+db.users.createIndex({ username: 1 }, { unique: true, sparse: true })
 db.carts.createIndex({ userId: 1 }, { unique: true })
 db.orders.createIndex({ userId: 1, createdAt: -1 })
