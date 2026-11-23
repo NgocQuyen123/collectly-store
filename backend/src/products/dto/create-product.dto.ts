@@ -4,43 +4,35 @@ import {
   IsArray,
   IsBoolean,
   IsMongoId,
-  IsObject,
+  IsNotEmpty,
+  IsOptional,
   IsString,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { ProductVariantDto } from './product-variant.dto';
 
-// Mirrors required fields and field types in database/db.js.
 export class CreateProductDto {
   @IsString()
+  @IsNotEmpty()
   name: string;
 
   @IsString()
+  @IsNotEmpty()
   slug: string;
 
-  @IsMongoId()
+  @IsMongoId({ message: 'categoryId phải là Mongo ObjectId hợp lệ' })
   categoryId: string;
 
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsString()
   description?: string;
 
-  // db.js constrains images to an array, but does not constrain its item types.
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsArray()
-  images?: unknown[];
-
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsObject()
-  specs?: Record<string, unknown>;
-
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsBoolean()
   isActive?: boolean;
 
   @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(1, { message: 'Sản phẩm cần ít nhất một phiên bản' })
   @ValidateNested({ each: true })
   @Type(() => ProductVariantDto)
   variants: ProductVariantDto[];
