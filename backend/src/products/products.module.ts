@@ -1,10 +1,21 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Product, ProductSchema } from './schemas/product.schema';
+import { Category, CategorySchema } from '../categories/schemas/category.schema';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { AdminGuard } from '../common/auth/admin.guard';
 
-@Module({ imports: [MongooseModule.forFeature([{ name: Product.name, schema: ProductSchema }])], controllers: [ProductsController], providers: [ProductsService, JwtAuthGuard, AdminGuard], exports: [ProductsService] })
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Product.name, schema: ProductSchema },
+      { name: Category.name, schema: CategorySchema },
+    ]),
+  ],
+  controllers: [ProductsController],
+  providers: [ProductsService, JwtAuthGuard, AdminGuard],
+  exports: [ProductsService],
+})
 export class ProductsModule {}

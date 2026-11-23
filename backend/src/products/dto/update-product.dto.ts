@@ -4,45 +4,36 @@ import {
   IsArray,
   IsBoolean,
   IsMongoId,
-  IsObject,
+  IsOptional,
   IsString,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { ProductVariantDto } from './product-variant.dto';
 
 export class UpdateProductDto {
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsString()
   name?: string;
 
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsString()
   slug?: string;
 
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsMongoId()
+  @IsOptional()
+  @IsMongoId({ message: 'categoryId phải là Mongo ObjectId hợp lệ' })
   categoryId?: string;
 
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsString()
   description?: string;
 
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsArray()
-  images?: unknown[];
-
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsObject()
-  specs?: Record<string, unknown>;
-
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsBoolean()
   isActive?: boolean;
 
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(1, { message: 'Sản phẩm cần ít nhất một phiên bản' })
   @ValidateNested({ each: true })
   @Type(() => ProductVariantDto)
   variants?: ProductVariantDto[];
