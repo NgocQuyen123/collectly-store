@@ -13,9 +13,10 @@ import { AdminGuard } from '../common/auth/admin.guard';
       { name: Product.name, schema: ProductSchema },
       { name: Category.name, schema: CategorySchema },
     ]),
+    UsersModule,
   ],
   controllers: [ProductsController],
   providers: [ProductsService, JwtAuthGuard, AdminGuard],
   exports: [ProductsService],
 })
-export class ProductsModule {}
+export class ProductsModule { }

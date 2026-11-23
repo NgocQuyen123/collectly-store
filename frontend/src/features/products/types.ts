@@ -1,17 +1,38 @@
+export type VariantImage = {
+  url: string;
+  alt?: string;
+};
+
+export type VariantColor = {
+  name: string;
+  hex: string;
+  images: VariantImage[];
+};
+
 export type ProductVariant = {
   sku: string;
-  color?: string;
-  storage?: string;
   price: number;
   stock: number;
+  options?: Record<string, string>;
+  color: VariantColor & string;
+  storage?: string;
+};
+
+export type ProductCategoryPopulated = {
+  _id: string;
+  name: string;
+  slug: string;
+  parentId?: string | null;
 };
 
 export type Product = {
   _id: string;
   name: string;
   slug: string;
-  categoryId: { _id: string; name: string; slug: string } | string;
+  categoryId: ProductCategoryPopulated | string;
   description?: string;
-  images: unknown[];
+  isActive: boolean;
   variants: ProductVariant[];
+  createdAt?: string;
+  updatedAt?: string;
 };
