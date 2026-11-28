@@ -6,6 +6,7 @@ import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { AdminGuard } from '../common/auth/admin.guard';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [

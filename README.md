@@ -49,6 +49,13 @@ PORT=4000
 MONGODB_URI=<chuoi-ket-noi-mongodb-cua-ban>
 FRONTEND_URL=http://localhost:3000
 JWT_SECRET=<chuoi-bi-mat-ngau-nhien>
+OTP_HASH_SECRET=<chuoi-bi-mat-ngau-nhien-khac>
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=<email-gmail-cua-ban>
+SMTP_PASSWORD=<google-app-password>
+SMTP_FROM=<email-gmail-cua-ban>
 ```
 
 `frontend/.env.local`
@@ -56,6 +63,8 @@ JWT_SECRET=<chuoi-bi-mat-ngau-nhien>
 ```
 NEXT_PUBLIC_API_URL=http://localhost:4000/api
 ```
+
+Để gửi OTP đặt lại mật khẩu, bật xác minh 2 bước cho tài khoản Google, tạo App Password và điền vào `SMTP_PASSWORD`. Không dùng mật khẩu Gmail thông thường và không commit `backend/.env` lên Git.
 
 ### 2. Cài thư viện
 
@@ -100,6 +109,7 @@ npm run dev
 - `backend/src/products` và `frontend/src/features/products`: danh sách, chi tiết và API sản phẩm.
 - `backend/src/categories` và `frontend/src/features/categories`: danh sách và API danh mục.
 - `backend/src/auth` và `frontend/src/features/auth`: đăng ký, đăng nhập; mật khẩu được băm trước khi lưu.
+- Quên mật khẩu: gửi OTP qua Gmail SMTP; mã hết hạn sau 10 phút và bị xóa sau khi đổi mật khẩu thành công.
 - `backend/src/users` và `frontend/src/features/users`: xem và cập nhật hồ sơ cá nhân.
 
 API đọc sản phẩm/danh mục công khai. Tạo, sửa, xóa sản phẩm/danh mục yêu cầu tài khoản admin. Tài khoản đăng ký mới có vai trò `customer`; để cấp quyền admin trong môi trường phát triển, chạy trong mongosh:

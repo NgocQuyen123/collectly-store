@@ -1,10 +1,15 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { UsersService } from '../../users/users.service';
 
 @Injectable()
 export class AdminGuard implements CanActivate {
-  canActivate(context: ExecutionContext) {
+  constructor(private readonly users: UsersService) {}
+
+  async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest();
     if (request.user?.role !== 'admin') throw new ForbiddenException('Chỉ quản trị viên được thực hiện thao tác này');
+    const account = await this.users.findRoleById(request.user.sub);
+    if (account?.role !== 'admin') throw new ForbiddenException('Tài khoản không còn quyền quản trị.');
     return true;
   }
 }

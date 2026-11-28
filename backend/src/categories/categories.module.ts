@@ -5,6 +5,7 @@ import { CategoriesController } from './categories.controller';
 import { CategoriesService } from './categories.service';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { AdminGuard } from '../common/auth/admin.guard';
+import { UsersModule } from '../users/users.module';
 
-@Module({ imports: [MongooseModule.forFeature([{ name: Category.name, schema: CategorySchema }])], controllers: [CategoriesController], providers: [CategoriesService, JwtAuthGuard, AdminGuard], exports: [CategoriesService] })
+@Module({ imports: [MongooseModule.forFeature([{ name: Category.name, schema: CategorySchema }]), UsersModule], controllers: [CategoriesController], providers: [CategoriesService, JwtAuthGuard], exports: [CategoriesService] })
 export class CategoriesModule {}

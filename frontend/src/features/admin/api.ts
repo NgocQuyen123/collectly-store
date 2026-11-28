@@ -133,4 +133,4 @@ export const createAdminAccount = (account: {
   username?: string;
   password: string;
   role: "customer" | "admin";
-}) => api<AdminAccount>("/auth/admin/accounts", { method: "POST", body: JSON.stringify(account) });
+}) => api<AdminAccount>("/auth/admin/acc
