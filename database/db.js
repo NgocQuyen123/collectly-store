@@ -89,11 +89,16 @@ db.createCollection("users", {
     validator: {
         $jsonSchema: {
             bsonType: "object",
-            required: ["name", "email", "role"],
+            required: ["name", "role"],
             properties: {
                 name: { bsonType: "string" },
                 email: { bsonType: "string" },
+                username: { bsonType: "string" },
                 passwordHash: { bsonType: "string" },
+                passwordResetOtpHash: { bsonType: "string" },
+                passwordResetOtpExpiresAt: { bsonType: "date" },
+                passwordResetOtpSentAt: { bsonType: "date" },
+                passwordResetOtpAttempts: { bsonType: "number", minimum: 0 },
                 phone: { bsonType: "string" },
                 role: { enum: ["customer", "admin"] },
                 createdAt: { bsonType: "date" },
@@ -150,6 +155,19 @@ db.createCollection("orders", {
                 totalPrice: { bsonType: "number", minimum: 0 },
                 paymentMethod: { enum: ["cod", "bank"] },
                 status: { enum: ["pending", "confirmed", "shipping", "delivered", "cancelled"] },
+                // === SEPAY: CAC TRUONG MOI TRONG ORDERS ===
+                paymentStatus: { enum: ["pending", "paid", "expired"] },
+                code: { bsonType: "string" },
+                source: { bsonType: "string" },
+                metadata: { bsonType: "object" },
+                expiresAt: { bsonType: "date" },
+                paidAt: { bsonType: "date" },
+                sepayTransactionId: { bsonType: "string" },
+                referenceCode: { bsonType: "string" },
+                receivedAmount: { bsonType: "number", minimum: 0 },
+                manualReview: { bsonType: "bool" },
+                manualReviewReason: { bsonType: "string" },
+                // === HET CAC TRUONG SEPAY ===
                 createdAt: { bsonType: "date" },
                 shippingAddress: {
                     bsonType: "object",
@@ -183,9 +201,38 @@ db.createCollection("orders", {
     }
 })
 
+// === SEPAY: COLLECTION MOI DE LUU WEBHOOK VA CHONG XU LY TRUNG ===
+db.createCollection("webhook_logs", {
+    validator: {
+        $jsonSchema: {
+            bsonType: "object",
+            required: ["transactionId", "status"],
+            properties: {
+                transactionId: { bsonType: "string" },
+                status: { enum: ["processing", "processed", "ignored", "manual_review", "failed"] },
+                code: { bsonType: "string" },
+                transferType: { bsonType: "string" },
+                payload: { bsonType: "object" },
+                error: { bsonType: "string" },
+                createdAt: { bsonType: "date" },
+                updatedAt: { bsonType: "date" }
+            }
+        }
+    }
+})
+// === HET COLLECTION MOI webhook_logs ===
+
 db.categories.createIndex({ slug: 1 }, { unique: true })
 db.products.createIndex({ slug: 1 }, { unique: true })
 db.products.createIndex({ categoryId: 1 })
-db.users.createIndex({ email: 1 }, { unique: true })
+// Cập nhật index email cũ để tài khoản username không cần email.
+if (db.users.getIndexes().some(index => index.name === "email_1" && !index.sparse)) {
+    db.users.dropIndex("email_1")
+}
+db.users.createIndex({ email: 1 }, { unique: true, sparse: true })
+db.users.createIndex({ username: 1 }, { unique: true, sparse: true })
 db.carts.createIndex({ userId: 1 }, { unique: true })
 db.orders.createIndex({ userId: 1, createdAt: -1 })
+// === SEPAY: CAC INDEX MOI, DAM BAO MA DON VA MA GIAO DICH KHONG BI TRUNG ===
+db.orders.createIndex({ code: 1 }, { unique: true, sparse: true })
+db.webhook_logs.createIndex({ transactionId: 1 }, { unique: true })
