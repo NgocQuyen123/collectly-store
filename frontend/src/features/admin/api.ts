@@ -2,13 +2,30 @@ import { api } from "@/lib/api";
 import type { Product } from "@/features/products/types";
 import type { Category } from "@/features/categories/types";
 
-export type NewProduct = {
+export type AdminProductVariantPayload = {
+  sku: string;
+  price: number;
+  stock: number;
+  options?: Record<string, string>;
+  color: {
+    name: string;
+    hex: string;
+    images: { url: string; alt?: string }[];
+  };
+};
+
+export type CreateProductPayload = {
   name: string;
   slug: string;
   categoryId: string;
-  description: string;
-  variants: { sku: string; price: number; stock: number }[];
+  description?: string;
+  isActive?: boolean;
+  variants: AdminProductVariantPayload[];
 };
+
+export type UpdateProductPayload = Partial<CreateProductPayload>;
+
+export type NewProduct = CreateProductPayload;
 
 export type NewCategory = {
   name: string;
@@ -27,19 +44,65 @@ export type AdminAccount = {
   createdAt?: string;
 };
 
-/** Lấy danh sách sản phẩm đang hiển thị để quản trị viên theo dõi. */
-export const getAdminProducts = () => api<Product[]>("/products");
+/** Lấy danh sách sản phẩm quản trị với bộ lọc (mặc định includeInactive=true). */
+export const getAdminProducts = (params?: {
+  categoryId?: string;
+  search?: string;
+  includeInactive?: boolean;
+}) => {
+  const query = new URLSearchParams();
+  query.set(
+    "includeInactive",
+    params?.includeInactive !== undefined ? String(params.includeInactive) : "true",
+  );
+  if (params?.categoryId) query.set("categoryId", params.categoryId);
+  if (params?.search) query.set("search", params.search);
+  return api<Product[]>(`/products?${query.toString()}`);
+};
+
+/** Lấy chi tiết một sản phẩm cho trang chỉnh sửa. */
+export const getAdminProduct = (id: string) => api<Product>(`/products/${id}`);
 
 /** Lấy danh sách danh mục hiện có. */
 export const getAdminCategories = () => api<Category[]>("/categories");
 
-/** Tạo sản phẩm mới bằng API đã được backend giới hạn cho admin. */
-export const createAdminProduct = (product: NewProduct) =>
+/** Tạo sản phẩm mới với schema chuẩn MongoDB. */
+export const createAdminProduct = (product: CreateProductPayload) =>
   api<Product>("/products", { method: "POST", body: JSON.stringify(product) });
+
+/** Cập nhật sản phẩm theo id. */
+export const updateAdminProduct = (id: string, product: UpdateProductPayload) =>
+  api<Product>(`/products/${id}`, { method: "PATCH", body: JSON.stringify(product) });
 
 /** Xóa sản phẩm bằng API đã được backend giới hạn cho admin. */
 export const deleteAdminProduct = (id: string) =>
-  api<{ deleted: boolean }>(`/products/${id}`, { method: "DELETE" });
+  api<{ deleted: boolean; message?: string }>(`/products/${id}`, { method: "DELETE" });
+
+const configuredApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+const API_URL = configuredApiUrl.endsWith("/api") ? configuredApiUrl : `${configuredApiUrl}/api`;
+
+/** Tải file ảnh lên Cloudinary qua POST /products/upload mà không ghi đè Content-Type. */
+export async function uploadAdminProductImage(file: File): Promise<{ url: string; publicId: string }> {
+  const token = typeof window === "undefined" ? null : localStorage.getItem("collectly-token");
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_URL}/products/upload`, {
+    method: "POST",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const message = Array.isArray(body?.message) ? body.message.join(", ") : body?.message;
+    throw new Error(message ?? "Không thể tải ảnh lên Cloudinary. Hãy kiểm tra kết nối.");
+  }
+
+  return response.json();
+}
 
 /** Tạo danh mục mới bằng API đã được backend giới hạn cho admin. */
 export const createAdminCategory = (category: NewCategory) =>
@@ -70,4 +133,4 @@ export const createAdminAccount = (account: {
   username?: string;
   password: string;
   role: "customer" | "admin";
-}) => api<AdminAccount>("/auth/admin/accounts", { method: "POST", body: JSON.stringify(account) });
+}) => api<AdminAccount>("/auth/admin/acc

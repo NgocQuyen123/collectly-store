@@ -14,9 +14,10 @@ import { UsersModule } from '../users/users.module';
       { name: Product.name, schema: ProductSchema },
       { name: Category.name, schema: CategorySchema },
     ]),
+    UsersModule,
   ],
   controllers: [ProductsController],
   providers: [ProductsService, JwtAuthGuard, AdminGuard],
   exports: [ProductsService],
 })
-export class ProductsModule {}
+export class ProductsModule { }

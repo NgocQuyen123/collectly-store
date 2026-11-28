@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
-const adminNavigation = [
-  { label: "Tổng quan", href: "/admin/dashboard", icon: "dashboard" },
-  { label: "Sản phẩm", href: "/admin/products", icon: "products" },
-  { label: "Danh mục", href: "/admin/categories", icon: "categories" },
+const productNavigation = [
+  { label: "Tất cả sản phẩm", href: "/admin/products" },
+  { label: "Thêm sản phẩm", href: "/admin/products/new" },
 ] as const;
+
 const accountNavigation = [
   { label: "Tất cả tài khoản", href: "/admin/accounts" },
   { label: "Thêm tài khoản", href: "/admin/accounts/new" },
@@ -37,7 +37,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const [adminName, setAdminName] = useState("");
+  const [productsOpen, setProductsOpen] = useState(() => pathname.startsWith("/admin/products"));
   const [accountsOpen, setAccountsOpen] = useState(() => pathname.startsWith("/admin/accounts"));
+
+  // Keep submenu open if navigated to that section
+  useEffect(() => {
+    if (pathname.startsWith("/admin/products")) {
+      setProductsOpen(true);
+    }
+    if (pathname.startsWith("/admin/accounts")) {
+      setAccountsOpen(true);
+    }
+  }, [pathname]);
 
   /** Chặn người chưa đăng nhập hoặc không có role admin khỏi các trang quản trị. */
   useEffect(() => {
@@ -75,12 +86,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="admin-root min-h-screen bg-[#f0f0f1] text-[#1d2327]">
       <header className="flex h-8 items-center justify-between bg-[#1d1d1d] px-4 text-[13px] text-white">
-        <Link className="font-semibold text-white hover:text-[#72aee6]" href="/admin/dashboard">
+        <Link className="font-semibold text-white hover:text-[#72aee6] cursor-pointer" href="/admin/dashboard">
           Collectly Store <span className="font-normal text-[#a7aaad]">— Quản trị</span>
         </Link>
         <div className="flex items-center gap-4">
           <span className="hidden text-[#c3c4c7] sm:inline">Xin chào, {adminName}</span>
-          <button className="text-[#f0f0f1] hover:text-[#72aee6]" onClick={handleLogout} type="button">
+          <button className="text-[#f0f0f1] hover:text-[#72aee6] cursor-pointer" onClick={handleLogout} type="button">
             Đăng xuất
           </button>
         </div>
@@ -89,25 +100,78 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-[calc(100vh-32px)]">
         <aside className="hidden w-40 shrink-0 bg-[#1d1d1d] pt-3 text-[13px] text-white md:block">
           <nav aria-label="Điều hướng quản trị" className="space-y-0.5">
-            {adminNavigation.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  className={`relative flex items-center gap-3 px-4 py-2.5 text-white transition-colors ${
-                    active ? "bg-[#3858e9] font-medium" : "hover:bg-[#2c2c2c]"
-                  }`}
-                  href={item.href}
+            {/* Dashboard */}
+            <Link
+              className={`relative flex items-center gap-3 px-4 py-2.5 text-white transition-colors cursor-pointer ${
+                pathname === "/admin/dashboard" ? "bg-[#3858e9] font-medium" : "hover:bg-[#2c2c2c]"
+              }`}
+              href="/admin/dashboard"
+            >
+              <AdminMenuIcon name="dashboard" />
+              Tổng quan
+            </Link>
+
+            {/* Sản phẩm Submenu */}
+            <div>
+              <button
+                aria-expanded={productsOpen}
+                className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-white transition-colors cursor-pointer ${
+                  pathname.startsWith("/admin/products") ? "bg-[#2c2c2c]" : "hover:bg-[#2c2c2c]"
+                }`}
+                onClick={() => setProductsOpen((open) => !open)}
+                type="button"
+              >
+                <AdminMenuIcon name="products" />
+                <span className="flex-1">Sản phẩm</span>
+                <svg
+                  aria-hidden="true"
+                  className={`size-3 transition-transform ${productsOpen ? "rotate-180" : ""}`}
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
                 >
-                  <AdminMenuIcon name={item.icon} />
-                  {item.label}
-                </Link>
-              );
-            })}
+                  <path d="m2 4 4 4 4-4" />
+                </svg>
+              </button>
+              {productsOpen && (
+                <ul className="bg-[#2c2c2c] py-1">
+                  {productNavigation.map((item) => {
+                    const isItemActive = pathname === item.href;
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          aria-current={isItemActive ? "page" : undefined}
+                          className={`block py-2 pl-12 pr-3 text-[12px] text-white hover:bg-[#383838] cursor-pointer ${
+                            isItemActive ? "font-semibold text-[#72aee6]" : ""
+                          }`}
+                          href={item.href}
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {/* Danh mục */}
+            <Link
+              className={`relative flex items-center gap-3 px-4 py-2.5 text-white transition-colors cursor-pointer ${
+                pathname === "/admin/categories" ? "bg-[#3858e9] font-medium" : "hover:bg-[#2c2c2c]"
+              }`}
+              href="/admin/categories"
+            >
+              <AdminMenuIcon name="categories" />
+              Danh mục
+            </Link>
+
+            {/* Tài khoản Submenu */}
             <div>
               <button
                 aria-expanded={accountsOpen}
-                className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-white transition-colors ${
+                className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-white transition-colors cursor-pointer ${
                   pathname.startsWith("/admin/accounts") ? "bg-[#2c2c2c]" : "hover:bg-[#2c2c2c]"
                 }`}
                 onClick={() => setAccountsOpen((open) => !open)}
@@ -115,7 +179,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
               >
                 <AdminMenuIcon name="accounts" />
                 <span className="flex-1">Tài khoản</span>
-                <svg aria-hidden="true" className={`size-3 transition-transform ${accountsOpen ? "rotate-180" : ""}`} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m2 4 4 4 4-4" /></svg>
+                <svg
+                  aria-hidden="true"
+                  className={`size-3 transition-transform ${accountsOpen ? "rotate-180" : ""}`}
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="m2 4 4 4 4-4" />
+                </svg>
               </button>
               {accountsOpen && (
                 <ul className="bg-[#2c2c2c] py-1">
@@ -123,8 +196,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     <li key={item.href}>
                       <Link
                         aria-current={pathname === item.href ? "page" : undefined}
-                        className={`block py-2 pl-12 pr-3 text-[12px] text-white hover:bg-[#383838] ${
-                          pathname === item.href ? "font-semibold" : ""
+                        className={`block py-2 pl-12 pr-3 text-[12px] text-white hover:bg-[#383838] cursor-pointer ${
+                          pathname === item.href ? "font-semibold text-[#72aee6]" : ""
                         }`}
                         href={item.href}
                       >
@@ -139,20 +212,65 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </aside>
 
         <section className="min-w-0 flex-1">
+          {/* Mobile responsive navigation */}
           <nav aria-label="Điều hướng quản trị" className="flex gap-1 overflow-x-auto border-b border-[#c3c4c7] bg-white px-4 py-2 text-[13px] md:hidden">
-            {adminNavigation.map((item) => (
-              <Link className={`whitespace-nowrap px-3 py-2 ${pathname === item.href ? "border-b-2 border-[#2271b1] font-semibold text-[#1d2327]" : "text-[#50575e]"}`} href={item.href} key={item.href}>
-                {item.label}
-              </Link>
-            ))}
-            <button className="whitespace-nowrap px-3 py-2 text-[#50575e]" onClick={() => setAccountsOpen((open) => !open)} type="button">
+            <Link
+              className={`whitespace-nowrap px-3 py-2 cursor-pointer ${
+                pathname === "/admin/dashboard" ? "border-b-2 border-[#2271b1] font-semibold text-[#1d2327]" : "text-[#50575e]"
+              }`}
+              href="/admin/dashboard"
+            >
+              Tổng quan
+            </Link>
+
+            <button
+              className="whitespace-nowrap px-3 py-2 text-[#50575e] cursor-pointer"
+              onClick={() => setProductsOpen((open) => !open)}
+              type="button"
+            >
+              Sản phẩm {productsOpen ? "▴" : "▾"}
+            </button>
+            {productsOpen &&
+              productNavigation.map((item) => (
+                <Link
+                  key={item.href}
+                  className={`whitespace-nowrap px-3 py-2 cursor-pointer ${
+                    pathname === item.href ? "font-semibold text-[#3858e9]" : "text-[#50575e]"
+                  }`}
+                  href={item.href}
+                >
+                  {item.label}
+                </Link>
+              ))}
+
+            <Link
+              className={`whitespace-nowrap px-3 py-2 cursor-pointer ${
+                pathname === "/admin/categories" ? "border-b-2 border-[#2271b1] font-semibold text-[#1d2327]" : "text-[#50575e]"
+              }`}
+              href="/admin/categories"
+            >
+              Danh mục
+            </Link>
+
+            <button
+              className="whitespace-nowrap px-3 py-2 text-[#50575e] cursor-pointer"
+              onClick={() => setAccountsOpen((open) => !open)}
+              type="button"
+            >
               Tài khoản {accountsOpen ? "▴" : "▾"}
             </button>
-            {accountsOpen && accountNavigation.map((item) => (
-              <Link className={`whitespace-nowrap px-3 py-2 ${pathname === item.href ? "font-semibold text-[#3858e9]" : "text-[#50575e]"}`} href={item.href} key={item.href}>
-                {item.label}
-              </Link>
-            ))}
+            {accountsOpen &&
+              accountNavigation.map((item) => (
+                <Link
+                  key={item.href}
+                  className={`whitespace-nowrap px-3 py-2 cursor-pointer ${
+                    pathname === item.href ? "font-semibold text-[#3858e9]" : "text-[#50575e]"
+                  }`}
+                  href={item.href}
+                >
+                  {item.label}
+                </Link>
+              ))}
           </nav>
           <main className="px-4 py-5 sm:px-5">{children}</main>
         </section>
