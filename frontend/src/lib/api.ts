@@ -1,15 +1,21 @@
-const configuredApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
-const API_URL = configuredApiUrl.endsWith("/api") ? configuredApiUrl : `${configuredApiUrl}/api`;
+function withApiPrefix(configuredUrl: string) {
+  const url = configuredUrl.replace(/\/+$/, "");
+  return url.endsWith("/api") ? url : `${url}/api`;
+}
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = typeof window === "undefined" ? null : localStorage.getItem("collectly-token");
-  const response = await fetch(`${API_URL}${path}`, {
+// Product, account, auth, and admin requests use the local backend during development.
+const API_URL = withApiPrefix(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000");
+// Payment creation/status can use the public tunnel independently from ordinary API traffic.
+const PAYMENT_API_URL = withApiPrefix(process.env.NEXT_PUBLIC_PAYMENT_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000");
+
+async function requestApi<T>(baseUrl: string, path: string, init: RequestInit, authenticated: boolean): Promise<T> {
+  const token = authenticated && typeof window !== "undefined" ? localStorage.getItem("collectly-token") : null;
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
+    headers,
     cache: "no-store",
   });
   if (!response.ok) {
@@ -19,3 +25,15 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return response.json() as Promise<T>;
 }
+
+/** Requests for ordinary local application data. */
+export const api = <T>(path: string, init: RequestInit = {}) =>
+  requestApi<T>(API_URL, path, init, true);
+
+/** Authenticated requests for creating online payments through the public backend tunnel. */
+export const paymentApi = <T>(path: string, init: RequestInit = {}) =>
+  requestApi<T>(PAYMENT_API_URL, path, init, true);
+
+/** Public payment status polling; omitting auth avoids an unnecessary CORS preflight. */
+export const publicPaymentApi = <T>(path: string, init: RequestInit = {}) =>
+  requestApi<T>(PAYMENT_API_URL, path, init, false);

@@ -44,6 +44,44 @@ export type AdminAccount = {
   createdAt?: string;
 };
 
+export type AdminOrder = {
+  _id: string;
+  code?: string;
+  userId: string;
+  items: {
+    productId: string;
+    sku: string;
+    name: string;
+    price: number;
+    quantity: number;
+    color?: string;
+    storage?: string;
+    image?: string;
+  }[];
+  shippingAddress: { receiver: string; phone: string; detail: string };
+  totalPrice: number;
+  status: string;
+  paymentMethod: string;
+  paymentStatus: "pending" | "paid" | "expired" | string;
+  createdAt: string;
+  updatedAt?: string;
+  expiresAt?: string;
+  paidAt?: string;
+  sepayTransactionId?: string;
+  referenceCode?: string;
+  receivedAmount?: number;
+  manualReview?: boolean;
+  manualReviewReason?: string;
+  source?: string;
+};
+
+export type AdminOrdersResponse = {
+  data: AdminOrder[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
 /** Lấy danh sách sản phẩm quản trị với bộ lọc (mặc định includeInactive=true). */
 export const getAdminProducts = (params?: {
   categoryId?: string;
@@ -114,6 +152,23 @@ export const deleteAdminCategory = (id: string) =>
 
 /** Lấy toàn bộ tài khoản; backend chỉ trả dữ liệu này cho admin đã đăng nhập. */
 export const getAdminAccounts = () => api<AdminAccount[]>("/users");
+
+/** Lấy danh sách đơn hàng phân trang, chỉ dành cho quản trị viên đã đăng nhập. */
+export const getAdminOrders = (params?: {
+  search?: string;
+  paymentStatus?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}) => {
+  const query = new URLSearchParams();
+  if (params?.search) query.set("search", params.search);
+  if (params?.paymentStatus) query.set("paymentStatus", params.paymentStatus);
+  if (params?.status) query.set("status", params.status);
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.limit) query.set("limit", String(params.limit));
+  return api<AdminOrdersResponse>(`/admin/orders?${query.toString()}`);
+};
 
 /** Xóa các tài khoản đã chọn; API loại trừ tài khoản admin đang thao tác. */
 export const deleteAdminAccounts = (ids: string[]) =>

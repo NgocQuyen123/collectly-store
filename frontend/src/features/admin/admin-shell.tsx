@@ -15,7 +15,7 @@ const accountNavigation = [
 ] as const;
 
 /** Vẽ biểu tượng gọn, tương ứng với chức năng của từng mục menu admin. */
-function AdminMenuIcon({ name }: { name: "dashboard" | "products" | "categories" | "accounts" }) {
+function AdminMenuIcon({ name }: { name: "dashboard" | "products" | "categories" | "accounts" | "orders" }) {
   if (name === "dashboard") {
     return <svg aria-hidden="true" className="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13a9 9 0 1 1 18 0"/><path d="M12 13 17 8"/><path d="M5 18h14"/><circle cx="12" cy="13" r="1" fill="currentColor"/></svg>;
   }
@@ -26,6 +26,10 @@ function AdminMenuIcon({ name }: { name: "dashboard" | "products" | "categories"
 
   if (name === "accounts") {
     return <svg aria-hidden="true" className="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14a5.5 5.5 0 0 1 3.5 5.1v.9"/></svg>;
+  }
+
+  if (name === "orders") {
+    return <svg aria-hidden="true" className="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3h12a2 2 0 0 1 2 2v16l-4-2-4 2-4-2-4 2V5a2 2 0 0 1 2-2Z"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>;
   }
 
   return <svg aria-hidden="true" className="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11Z"/><path d="M3 9h18"/></svg>;
@@ -109,6 +113,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
             >
               <AdminMenuIcon name="dashboard" />
               Tổng quan
+            </Link>
+
+            {/* Đơn hàng */}
+            <Link
+              className={`relative flex items-center gap-3 px-4 py-2.5 text-white transition-colors cursor-pointer ${
+                pathname === "/admin/orders" ? "bg-[#3858e9] font-medium" : "hover:bg-[#2c2c2c]"
+              }`}
+              href="/admin/orders"
+            >
+              <AdminMenuIcon name="orders" />
+              Đơn hàng
             </Link>
 
             {/* Sản phẩm Submenu */}
@@ -250,6 +265,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
               href="/admin/categories"
             >
               Danh mục
+            </Link>
+
+            <Link
+              className={`whitespace-nowrap px-3 py-2 cursor-pointer ${
+                pathname === "/admin/orders" ? "border-b-2 border-[#2271b1] font-semibold text-[#1d2327]" : "text-[#50575e]"
+              }`}
+              href="/admin/orders"
+            >
+              Đơn hàng
             </Link>
 
             <button
