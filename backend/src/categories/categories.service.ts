@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Category, CategoryDocument } from './schemas/category.schema';
@@ -14,11 +14,27 @@ export class CategoriesService {
     if (!category) throw new NotFoundException('Không tìm thấy danh mục');
     return category;
   }
-  create(dto: CreateCategoryDto) { return this.categories.create(dto); }
+  async create(dto: CreateCategoryDto) {
+    try {
+      return await this.categories.create(dto);
+    } catch (error) {
+      this.handleWriteError(error);
+    }
+  }
   async update(id: string, dto: UpdateCategoryDto) {
-    const category = await this.categories.findByIdAndUpdate(id, dto, { new: true, runValidators: true });
-    if (!category) throw new NotFoundException('Không tìm thấy danh mục');
-    return category;
+    try {
+      const category = await this.categories.findByIdAndUpdate(id, dto, { new: true, runValidators: true });
+      if (!category) throw new NotFoundException('Không tìm thấy danh mục');
+      return category;
+    } catch (error) {
+      this.handleWriteError(error);
+    }
+  }
+  private handleWriteError(error: unknown): never {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+      throw new ConflictException('Slug danh mục đã tồn tại');
+    }
+    throw error;
   }
   async remove(id: string) {
     const category = await this.categories.findByIdAndDelete(id);

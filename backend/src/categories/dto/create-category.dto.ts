@@ -1,4 +1,5 @@
-import { IsMongoId, IsNumber, IsString, ValidateIf } from 'class-validator';
+import { IsMongoId, IsNumber, IsString, Matches, ValidateIf } from 'class-validator';
+import { CATEGORY_IMAGE_PATTERN } from '../category-image';
 
 // Mirrors the categories $jsonSchema in database/db.js.
 export class CreateCategoryDto {
@@ -14,6 +15,7 @@ export class CreateCategoryDto {
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
+  @Matches(CATEGORY_IMAGE_PATTERN, { message: 'image phải là URL ảnh Cloudinary (https://res.cloudinary.com/.../image/upload/...) hoặc chuỗi rỗng' })
   image?: string;
 
   @ValidateIf((_object, value) => value !== undefined)

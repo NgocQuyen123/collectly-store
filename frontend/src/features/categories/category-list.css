@@ -1,0 +1,81 @@
+.collectly-category-list {
+  display: flex;
+  gap: 24px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 4px 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  list-style: none;
+}
+
+.collectly-category-item {
+  flex: 0 0 160px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.collectly-category-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.collectly-category-link:focus-visible,
+.collectly-category-list:focus-visible {
+  outline: 2px solid #57722f;
+  outline-offset: 2px;
+}
+
+.collectly-category-visual {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #edf0e7;
+}
+
+.collectly-category-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.collectly-category-placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  border: 1px solid #b6c3a5;
+  border-radius: 16px;
+  background: #d4ddc9;
+  color: #526345;
+  font: 52px Georgia, serif;
+}
+
+.collectly-category-name {
+  width: 100%;
+  color: #20241f;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .collectly-category-list { gap: 16px; }
+  .collectly-category-item { flex-basis: 120px; }
+  .collectly-category-name { font-size: 14px; }
+  .collectly-category-placeholder { font-size: 40px; }
+}
