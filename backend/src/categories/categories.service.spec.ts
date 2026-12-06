@@ -1,10 +1,12 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
 import { CategoriesService } from './categories.service';
 import { CategoryDocument } from './schemas/category.schema';
 
 // These unit tests exercise write error translation without loading the ESM database adapter.
 jest.mock('@nestjs/mongoose', () => ({ InjectModel: () => () => undefined }));
+jest.mock('@nestjs/config', () => ({ ConfigService: class { get() { return undefined; } } }));
 jest.mock('./schemas/category.schema', () => ({ Category: class Category {} }));
 
 describe('CategoriesService write failures', () => {
@@ -13,7 +15,7 @@ describe('CategoriesService write failures', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    service = new CategoriesService(model as unknown as Model<CategoryDocument>);
+    service = new CategoriesService(model as unknown as Model<CategoryDocument>, new ConfigService());
   });
 
   it('returns 409 when MongoDB rejects a duplicate slug on create', async () => {

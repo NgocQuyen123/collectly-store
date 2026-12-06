@@ -104,9 +104,36 @@ export async function uploadAdminProductImage(file: File): Promise<{ url: string
   return response.json();
 }
 
+/** Tải ảnh danh mục lên Cloudinary bằng token admin và FormData. */
+export async function uploadAdminCategoryImage(file: File): Promise<{ url: string; publicId: string }> {
+  const token = typeof window === "undefined" ? null : localStorage.getItem("collectly-token");
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_URL}/categories/upload`, {
+    method: "POST",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const message = Array.isArray(body?.message) ? body.message.join(", ") : body?.message;
+    throw new Error(message ?? "Không thể tải ảnh lên Cloudinary. Hãy kiểm tra kết nối.");
+  }
+
+  return response.json();
+}
+
 /** Tạo danh mục mới bằng API đã được backend giới hạn cho admin. */
 export const createAdminCategory = (category: NewCategory) =>
   api<Category>("/categories", { method: "POST", body: JSON.stringify(category) });
+
+/** Cập nhật danh mục bằng API chỉ dành cho admin. */
+export const updateAdminCategory = (id: string, category: NewCategory) =>
+  api<Category>(`/categories/${id}`, { method: "PATCH", body: JSON.stringify(category) });
 
 /** Xóa danh mục bằng API đã được backend giới hạn cho admin. */
 export const deleteAdminCategory = (id: string) =>
