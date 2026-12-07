@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, uploadFile } from "@/lib/api";
 import type { Product } from "@/features/products/types";
 import type { Category } from "@/features/categories/types";
 
@@ -83,16 +83,9 @@ export type AdminOrdersResponse = {
 };
 
 /** Lấy danh sách sản phẩm quản trị với bộ lọc (mặc định includeInactive=true). */
-export const getAdminProducts = (params?: {
-  categoryId?: string;
-  search?: string;
-  includeInactive?: boolean;
-}) => {
+export const getAdminProducts = (params?: { categoryId?: string; search?: string; includeInactive?: boolean }) => {
   const query = new URLSearchParams();
-  query.set(
-    "includeInactive",
-    params?.includeInactive !== undefined ? String(params.includeInactive) : "true",
-  );
+  query.set("includeInactive", params?.includeInactive !== undefined ? String(params.includeInactive) : "true");
   if (params?.categoryId) query.set("categoryId", params.categoryId);
   if (params?.search) query.set("search", params.search);
   return api<Product[]>(`/products?${query.toString()}`);
@@ -116,39 +109,27 @@ export const updateAdminProduct = (id: string, product: UpdateProductPayload) =>
 export const deleteAdminProduct = (id: string) =>
   api<{ deleted: boolean; message?: string }>(`/products/${id}`, { method: "DELETE" });
 
-const configuredApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
-const API_URL = configuredApiUrl.endsWith("/api") ? configuredApiUrl : `${configuredApiUrl}/api`;
+type UploadedImage = { url: string; publicId: string };
+const UPLOAD_ERROR = "Không thể tải ảnh lên Cloudinary. Hãy kiểm tra kết nối.";
 
-/** Tải file ảnh lên Cloudinary qua POST /products/upload mà không ghi đè Content-Type. */
-export async function uploadAdminProductImage(file: File): Promise<{ url: string; publicId: string }> {
-  const token = typeof window === "undefined" ? null : localStorage.getItem("collectly-token");
-  const formData = new FormData();
-  formData.append("file", file);
+/** Tải file ảnh lên Cloudinary qua POST /products/upload. */
+export const uploadAdminProductImage = (file: File) =>
+  uploadFile<UploadedImage>("/products/upload", file, UPLOAD_ERROR);
 
-  const response = await fetch(`${API_URL}/products/upload`, {
-    method: "POST",
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const message = Array.isArray(body?.message) ? body.message.join(", ") : body?.message;
-    throw new Error(message ?? "Không thể tải ảnh lên Cloudinary. Hãy kiểm tra kết nối.");
-  }
-
-  return response.json();
-}
+/** Tải ảnh danh mục lên Cloudinary qua POST /categories/upload. */
+export const uploadAdminCategoryImage = (file: File) =>
+  uploadFile<UploadedImage>("/categories/upload", file, UPLOAD_ERROR);
 
 /** Tạo danh mục mới bằng API đã được backend giới hạn cho admin. */
 export const createAdminCategory = (category: NewCategory) =>
   api<Category>("/categories", { method: "POST", body: JSON.stringify(category) });
 
+/** Cập nhật danh mục bằng API chỉ dành cho admin. */
+export const updateAdminCategory = (id: string, category: NewCategory) =>
+  api<Category>(`/categories/${id}`, { method: "PATCH", body: JSON.stringify(category) });
+
 /** Xóa danh mục bằng API đã được backend giới hạn cho admin. */
-export const deleteAdminCategory = (id: string) =>
-  api<{ deleted: boolean }>(`/categories/${id}`, { method: "DELETE" });
+export const deleteAdminCategory = (id: string) => api<{ deleted: boolean }>(`/categories/${id}`, { method: "DELETE" });
 
 /** Lấy toàn bộ tài khoản; backend chỉ trả dữ liệu này cho admin đã đăng nhập. */
 export const getAdminAccounts = () => api<AdminAccount[]>("/users");

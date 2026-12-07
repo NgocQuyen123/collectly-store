@@ -1,4 +1,6 @@
+import type { SessionUser } from "@/lib/auth-storage";
+
 export type Session = {
   accessToken: string;
-  user: { id: string; name: string; email?: string; role: "customer" | "admin" };
+  user: SessionUser;
 };

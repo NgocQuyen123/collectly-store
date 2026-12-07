@@ -48,7 +48,8 @@ export class ProductVariant {
   @Prop({ type: VariantColorSchema, required: true })
   color: VariantColor;
 }
-export const ProductVariantSchema = SchemaFactory.createForClass(ProductVariant);
+export const ProductVariantSchema =
+  SchemaFactory.createForClass(ProductVariant);
 
 export type ProductDocument = HydratedDocument<Product>;
 
@@ -57,7 +58,13 @@ export class Product {
   @Prop({ required: true, trim: true })
   name: string;
 
-  @Prop({ required: true, unique: true, lowercase: true, trim: true, index: true })
+  @Prop({
+    required: true,
+    unique: true,
+    lowercase: true,
+    trim: true,
+    index: true,
+  })
   slug: string;
 
   @Prop({

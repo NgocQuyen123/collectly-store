@@ -12,22 +12,28 @@ import {
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
+import { CurrentUser } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import type { TokenPayload } from '../common/auth/jwt';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentsService } from './payments.service';
-import type { SepayPayload } from './payments.service';
+import type { SepayPayload } from './sepay-payload';
+import { SepayWebhookService } from './sepay-webhook.service';
 
 @Controller()
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(
+    private readonly payments: PaymentsService,
+    private readonly sepayWebhook: SepayWebhookService,
+  ) {}
 
   @Post('payments')
   @UseGuards(JwtAuthGuard)
   createPayment(
     @Body() dto: CreatePaymentDto,
-    @Req() request: { user: { sub: string } },
+    @CurrentUser() user: TokenPayload,
   ) {
-    return this.payments.createPayment(dto, request.user.sub, request.user.sub);
+    return this.payments.createPayment(dto, user.sub, user.sub);
   }
 
   @Get('payments/:code/status')
@@ -43,6 +49,11 @@ export class PaymentsController {
     @Req() request: RawBodyRequest<Request>,
     @Body() payload: SepayPayload,
   ) {
-    return this.payments.receiveSepayWebhook(signature, timestamp, request.rawBody, payload);
+    return this.sepayWebhook.handle(
+      signature,
+      timestamp,
+      request.rawBody,
+      payload,
+    );
   }
 }

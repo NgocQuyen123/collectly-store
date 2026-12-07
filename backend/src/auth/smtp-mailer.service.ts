@@ -1,23 +1,30 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 
 @Injectable()
 export class SmtpMailerService {
+  constructor(private readonly config: ConfigService) {}
+
   async sendPasswordResetCode(email: string, name: string, code: string) {
-    const host = process.env.SMTP_HOST;
-    const user = process.env.SMTP_USER;
+    const host = this.config.get<string>('SMTP_HOST');
+    const user = this.config.get<string>('SMTP_USER');
     // Google displays App Passwords grouped with spaces; SMTP auth needs the compact value.
-    const password = process.env.SMTP_PASSWORD?.replace(/\s/g, '');
-    const port = Number(process.env.SMTP_PORT || 465);
-    const from = process.env.SMTP_FROM || user;
+    const password = this.config
+      .get<string>('SMTP_PASSWORD')
+      ?.replace(/\s/g, '');
+    const port = Number(this.config.get<string>('SMTP_PORT') || 465);
+    const from = this.config.get<string>('SMTP_FROM') || user;
     if (!host || !user || !password || !from || !Number.isInteger(port)) {
-      throw new ServiceUnavailableException('SMTP chưa được cấu hình. Hãy kiểm tra các biến SMTP trong backend/.env.');
+      throw new ServiceUnavailableException(
+        'SMTP chưa được cấu hình. Hãy kiểm tra các biến SMTP trong backend/.env.',
+      );
     }
 
     const transporter = nodemailer.createTransport({
       host,
       port,
-      secure: process.env.SMTP_SECURE !== 'false',
+      secure: this.config.get<string>('SMTP_SECURE') !== 'false',
       auth: { user, pass: password },
     });
 
@@ -32,7 +39,15 @@ export class SmtpMailerService {
 }
 
 function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character] ?? character);
+  return value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[character] ?? character,
+  );
 }

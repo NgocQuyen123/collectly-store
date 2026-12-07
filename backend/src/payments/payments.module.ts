@@ -1,23 +1,21 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { OrdersModule } from '../orders/orders.module';
 import { UsersModule } from '../users/users.module';
-import { Product, ProductSchema } from '../products/schemas/product.schema';
 import { PaymentsController } from './payments.controller';
-import { AdminOrdersController } from './admin-orders.controller';
 import { PaymentsService } from './payments.service';
-import { Order, OrderSchema } from './schemas/order.schema';
 import { WebhookLog, WebhookLogSchema } from './schemas/webhook-log.schema';
+import { SepayWebhookService } from './sepay-webhook.service';
 
 @Module({
   imports: [
-    UsersModule,
     MongooseModule.forFeature([
-      { name: Product.name, schema: ProductSchema },
-      { name: Order.name, schema: OrderSchema },
       { name: WebhookLog.name, schema: WebhookLogSchema },
     ]),
+    OrdersModule,
+    UsersModule,
   ],
-  controllers: [PaymentsController, AdminOrdersController],
-  providers: [PaymentsService],
+  controllers: [PaymentsController],
+  providers: [PaymentsService, SepayWebhookService],
 })
 export class PaymentsModule {}
