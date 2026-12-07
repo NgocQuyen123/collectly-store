@@ -1,4 +1,4 @@
-﻿# Collectly Store
+# Collectly Store
 
 Website thương mại điện tử bán thiết bị công nghệ, xây dựng trong học phần **Cơ sở dữ liệu phi quan hệ (NoSQL)**. Project gồm giao diện khách hàng bằng Next.js, REST API bằng NestJS và cơ sở dữ liệu MongoDB.
 
@@ -6,17 +6,28 @@ Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng 
 
 **Phạm vi báo cáo:** tổng hợp các đợt triển khai danh mục, sửa dependency injection, kiểm chứng HTTP/UI và xử lý cổng bị chiếm. Cập nhật mới nhất ngày **06/12/2026** bổ sung upload ảnh danh mục Cloudinary và điều hướng admin. Kết quả các đợt cũ được giữ bên dưới và có ghi ngày; các chức năng khác không mặc định là đã kiểm thử thành công.
 
-| Hạng mục | Trạng thái bàn giao |
-| --- | --- |
-| Backend danh mục và phân quyền | Upload thật 200, tạo bằng URL vừa upload 201; thiếu token 401, customer 403, file sai/thiếu/quá 5 MB 400 |
-| Lỗi DI khi khởi động | Đã sửa wiring, khởi động thành công trong đợt kiểm tra |
-| Giao diện danh mục | Menu, preview, tạo/sửa, ảnh ở danh sách admin và `/categories` đạt bằng Edge thật; menu kiểm tra desktop và 390 × 844 |
-| Build / unit test | Backend build qua; 3 suite danh mục / 34 test qua; frontend build bị chặn bởi component đơn hàng bị thiếu |
-| Lint frontend | 6 file sửa/tạo trong đợt mới qua; không chạy lint toàn frontend trong đợt này |
-| Dữ liệu kiểm thử | Đã xóa 2 tài khoản, 3 danh mục và 3 ảnh Cloudinary tạm của đợt mới; kiểm tra không còn bản ghi tạm |
-| Server kiểm thử do agent mở | Đã dừng backend và frontend sau khi xử lý xung đột cổng; không khẳng định trạng thái các server người dùng tự mở |
+| Hạng mục                       | Trạng thái bàn giao                                                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Backend danh mục và phân quyền | Upload thật 200, tạo bằng URL vừa upload 201; thiếu token 401, customer 403, file sai/thiếu/quá 5 MB 400              |
+| Lỗi DI khi khởi động           | Đã sửa wiring, khởi động thành công trong đợt kiểm tra                                                                |
+| Giao diện danh mục             | Menu, preview, tạo/sửa, ảnh ở danh sách admin và `/categories` đạt bằng Edge thật; menu kiểm tra desktop và 390 × 844 |
+| Build / unit test              | Backend build qua; 3 suite danh mục / 34 test qua; frontend build bị chặn bởi component đơn hàng bị thiếu             |
+| Lint frontend                  | 6 file sửa/tạo trong đợt mới qua; không chạy lint toàn frontend trong đợt này                                         |
+| Dữ liệu kiểm thử               | Đã xóa 2 tài khoản, 3 danh mục và 3 ảnh Cloudinary tạm của đợt mới; kiểm tra không còn bản ghi tạm                    |
+| Server kiểm thử do agent mở    | Đã dừng backend và frontend sau khi xử lý xung đột cổng; không khẳng định trạng thái các server người dùng tự mở      |
 
 **Quy ước cập nhật báo cáo:** sau mỗi nhiệm vụ trong project, cập nhật file này với phần đã làm, file thay đổi, kết quả kiểm tra thực tế và việc còn tồn tại trước khi kết thúc.
+
+### Cập nhật API tra cứu Tỉnh/TP, Phường/Xã, Cước vận chuyển và Luồng Checkout (ViettelPost + SePay/COD)
+
+- **Đã làm:**
+  - Tạo module `LocationsModule` (`backend/src/locations/`) với `ViettelPostClient` dùng chung và các endpoint công khai `GET /api/locations/provinces`, `GET /api/locations/wards?provinceId=<id>` và `GET /api/locations/provinces/:provinceId/wards` (hỗ trợ `search`, `refresh=true`/`1`), cache TTL và gộp request đồng thời.
+  - Tạo module `ShippingModule` (`backend/src/shipping/`) cung cấp `POST /api/shipping/prices` (`getPriceAllNlp`) và `POST /api/shipping/price` (`getPrice` theo ID) kèm header `Token`, `Content-Type: application/json;charset=UTF-8` và `Cookie`.
+  - Mở rộng `PaymentsModule` (`POST /api/payments`, `Order` schema) tích hợp `ShippingService`: server tự tính lại cước vận chuyển ViettelPost; nếu `paymentMethod: 'bank'` (online) truyền `MONEY_COLLECTION = 0` và cộng `shippingFee` vào `totalPrice` + QR SePay; nếu `paymentMethod: 'cod'` truyền `MONEY_COLLECTION = subtotal`, lưu tách `subtotal`, `shippingFee`, `codAmount = subtotal` và không tạo QR SePay.
+  - Mở khóa đặt hàng trên trang chi tiết sản phẩm (`product-detail.tsx`) để chuyển sang trang `/checkout` (`frontend/src/app/checkout/page.tsx`, `frontend/src/features/payments/checkout-page.tsx`) chọn Tỉnh/TP → Phường/Xã, gói dịch vụ ViettelPost, phương thức thanh toán Online/COD và hiển thị QR SePay + polling trạng thái.
+- **File thay đổi / tạo:** `backend/src/locations/*`, `backend/src/shipping/*`, `backend/src/payments/schemas/order.schema.ts`, `backend/src/payments/dto/create-payment.dto.ts`, `backend/src/payments/payments.module.ts`, `backend/src/payments/payments.service.ts`, `backend/src/payments/payments.service.spec.ts`, `backend/src/app.module.ts`, `backend/.env.example`, `frontend/src/features/locations/api.ts`, `frontend/src/features/shipping/api.ts`, `frontend/src/features/payments/api.ts`, `frontend/src/features/payments/checkout-page.tsx`, `frontend/src/features/products/types.ts`, `frontend/src/features/products/product-detail.tsx`, `frontend/src/features/users/types.ts`, `frontend/src/app/checkout/page.tsx`, `PROJECT_OVERVIEW.md` (và bổ sung các biến `VIETTELPOST_*` / `PROVINCES_CACHE_TTL_MS` vào `backend/.env`).
+- **Kiểm tra thực tế:** Backend ESLint các file liên quan không báo lỗi; backend `npm test -- --runInBand` đạt 6 suite / 43 test (mock `fetch` và model); backend `npm run build` thành công. Frontend `npx --no-install tsc --noEmit` và ESLint các thư mục liên quan không báo lỗi; frontend `npm run build` bị lỗi `EPERM` khi `unlink` trong `.next\build\chunks`.
+- **Việc còn tồn tại:** Chưa điền `VIETTELPOST_TOKEN` thật và chưa chạy kiểm chứng mạng/E2E giữa frontend–backend–ViettelPost–MongoDB; cần chạy lại `npm run build` trong `frontend/` ngoài môi trường bị khóa file `.next` nếu dùng bản build production.
 
 ## Admin danh mục — upload Cloudinary và menu Sản phẩm (06/12/2026)
 
@@ -31,37 +42,37 @@ Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng 
 
 ### File thay đổi
 
-| Trạng thái | File |
-| --- | --- |
-| Sửa | `backend/src/categories/categories.controller.ts`, `categories.service.ts`, `categories.service.spec.ts` |
-| Tạo | `backend/src/categories/categories.upload.spec.ts` |
-| Sửa | `backend/.env.example` |
-| Sửa | `frontend/src/features/admin/api.ts`, `admin-categories.tsx`, `admin-shell.tsx` |
-| Tạo | `frontend/src/features/admin/categories/category-form.tsx` |
-| Sửa | `frontend/src/app/admin/(protected)/categories/page.tsx` |
-| Tạo | `frontend/src/app/admin/(protected)/categories/new/page.tsx` |
-| Cập nhật | `PROJECT_OVERVIEW.md` |
+| Trạng thái | File                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| Sửa        | `backend/src/categories/categories.controller.ts`, `categories.service.ts`, `categories.service.spec.ts` |
+| Tạo        | `backend/src/categories/categories.upload.spec.ts`                                                       |
+| Sửa        | `backend/.env.example`                                                                                   |
+| Sửa        | `frontend/src/features/admin/api.ts`, `admin-categories.tsx`, `admin-shell.tsx`                          |
+| Tạo        | `frontend/src/features/admin/categories/category-form.tsx`                                               |
+| Sửa        | `frontend/src/app/admin/(protected)/categories/page.tsx`                                                 |
+| Tạo        | `frontend/src/app/admin/(protected)/categories/new/page.tsx`                                             |
+| Cập nhật   | `PROJECT_OVERVIEW.md`                                                                                    |
 
 ### Kết quả kiểm tra thực tế
 
-| Kiểm tra | Kết quả |
-| --- | --- |
-| Backend `npm run build` | **Đạt** |
-| Backend `npm test -- --runInBand categories` | **Đạt: 3 suite, 34 test**; gồm CRUD cũ, validation URL và upload (thiếu/sai file, giới hạn 5 MB, thiếu cấu hình, stream buffer, kết quả/lỗi Cloudinary) |
-| `POST /api/categories/upload` bằng admin, file PNG thật | **200**, có `publicId`, URL khớp `https://res.cloudinary.com/<cloud>/image/upload/...` |
-| `POST /api/categories` bằng URL vừa upload | **201**, ảnh lưu đúng URL |
-| Upload không token / token customer | **401 / 403** |
-| Upload file `text/plain` / thiếu file / lớn hơn 5 MB | **400 / 400 / 400**, thông báo rõ |
-| Edge thật, đăng nhập admin | **Đạt** qua form đăng nhập; không giả lập API hoặc guard |
-| Menu desktop 1440 × 1000 và mobile 390 × 844 | **Đạt**, có đủ 4 link dưới Sản phẩm, không còn Danh mục độc lập; trang không tràn ngang |
-| Chọn file → preview → lưu → danh sách admin | **Đạt**, ảnh blob tải được, upload **200**, tạo **201**, ảnh Cloudinary tải được và đúng URL đã lưu |
-| Form với file không phải ảnh | **Đạt**, upload **400**, có thông báo và không gửi POST tạo danh mục |
-| Chỉnh sửa từ danh sách bằng form chung | **Đạt**, tên được cập nhật, giữ ảnh hiện có |
-| `/categories` phía client | **Đạt**, hiện danh mục vừa tạo/sửa; ảnh tải được và khớp URL trong API |
-| Lint 6 file frontend sửa/tạo | **Đạt** qua `npm run lint --` với danh sách file cụ thể |
-| Frontend `npm run build` | **Không đạt**: route `src/app/admin/(protected)/orders/page.tsx` có sẵn import `@/features/admin/admin-orders`, nhưng component không tồn tại |
-| Frontend `npx --no-install tsc --noEmit` | **Không đạt**: cùng lỗi component đơn hàng và `src/features/payments/api.ts` import `paymentApi`/`publicPaymentApi` không được export từ `@/lib/api`; không có lỗi báo tại các file sửa/tạo |
-| Dọn dữ liệu | **Đạt**: tổng 3 danh mục được xóa qua API (200); 2 tài khoản tạm được xóa, kiểm tra còn 0 tài khoản/danh mục tạm; 3 ảnh Cloudinary xóa trả `ok` |
+| Kiểm tra                                                | Kết quả                                                                                                                                                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend `npm run build`                                 | **Đạt**                                                                                                                                                                                     |
+| Backend `npm test -- --runInBand categories`            | **Đạt: 3 suite, 34 test**; gồm CRUD cũ, validation URL và upload (thiếu/sai file, giới hạn 5 MB, thiếu cấu hình, stream buffer, kết quả/lỗi Cloudinary)                                     |
+| `POST /api/categories/upload` bằng admin, file PNG thật | **200**, có `publicId`, URL khớp `https://res.cloudinary.com/<cloud>/image/upload/...`                                                                                                      |
+| `POST /api/categories` bằng URL vừa upload              | **201**, ảnh lưu đúng URL                                                                                                                                                                   |
+| Upload không token / token customer                     | **401 / 403**                                                                                                                                                                               |
+| Upload file `text/plain` / thiếu file / lớn hơn 5 MB    | **400 / 400 / 400**, thông báo rõ                                                                                                                                                           |
+| Edge thật, đăng nhập admin                              | **Đạt** qua form đăng nhập; không giả lập API hoặc guard                                                                                                                                    |
+| Menu desktop 1440 × 1000 và mobile 390 × 844            | **Đạt**, có đủ 4 link dưới Sản phẩm, không còn Danh mục độc lập; trang không tràn ngang                                                                                                     |
+| Chọn file → preview → lưu → danh sách admin             | **Đạt**, ảnh blob tải được, upload **200**, tạo **201**, ảnh Cloudinary tải được và đúng URL đã lưu                                                                                         |
+| Form với file không phải ảnh                            | **Đạt**, upload **400**, có thông báo và không gửi POST tạo danh mục                                                                                                                        |
+| Chỉnh sửa từ danh sách bằng form chung                  | **Đạt**, tên được cập nhật, giữ ảnh hiện có                                                                                                                                                 |
+| `/categories` phía client                               | **Đạt**, hiện danh mục vừa tạo/sửa; ảnh tải được và khớp URL trong API                                                                                                                      |
+| Lint 6 file frontend sửa/tạo                            | **Đạt** qua `npm run lint --` với danh sách file cụ thể                                                                                                                                     |
+| Frontend `npm run build`                                | **Không đạt**: route `src/app/admin/(protected)/orders/page.tsx` có sẵn import `@/features/admin/admin-orders`, nhưng component không tồn tại                                               |
+| Frontend `npx --no-install tsc --noEmit`                | **Không đạt**: cùng lỗi component đơn hàng và `src/features/payments/api.ts` import `paymentApi`/`publicPaymentApi` không được export từ `@/lib/api`; không có lỗi báo tại các file sửa/tạo |
+| Dọn dữ liệu                                             | **Đạt**: tổng 3 danh mục được xóa qua API (200); 2 tài khoản tạm được xóa, kiểm tra còn 0 tài khoản/danh mục tạm; 3 ảnh Cloudinary xóa trả `ok`                                             |
 
 Lần upload đầu trong sandbox trả 400 với `Unknown error`; khi chạy backend kiểm thử ngoài sandbox, upload thật thành công. Tải CDN trực tiếp trong sandbox báo `EACCES`, ngoài sandbox trả 200 với `image/png`. Kiểm chứng UI thành công dùng Edge ẩn với hồ sơ riêng, tắt extension/proxy; dùng frontend dev vì production build bị chặn bởi lỗi nêu trên. Không gặp lỗi thiếu cấu hình Cloudinary và không suy đoán giá trị cấu hình từ `.env`.
 
@@ -105,19 +116,19 @@ Cập nhật ngày **23/11/2026** — **lịch sử kiểm chứng**, không tha
 
 ### File đã sửa / tạo trong đợt này
 
-| Trạng thái | File |
-| --- | --- |
-| Sửa | `backend/src/categories/categories.service.ts` |
-| Sửa | `backend/src/categories/dto/create-category.dto.ts` |
-| Sửa | `backend/src/categories/dto/update-category.dto.ts` |
-| Sửa | `backend/src/categories/schemas/category.schema.ts` |
-| Tạo | `backend/src/categories/category-image.ts` |
-| Tạo | `backend/src/categories/categories.service.spec.ts` |
-| Tạo | `backend/src/categories/dto/category-image.spec.ts` |
-| Sửa wiring | `backend/src/products/products.module.ts` — thêm `UsersModule` vào `imports` |
-| Sửa | `frontend/src/features/categories/category-list.tsx` |
-| Tạo, sau đó đổi tên từ `category-list.module.css` | `frontend/src/features/categories/category-list.css` |
-| Tạo / cập nhật | `PROJECT_OVERVIEW.md` — báo cáo tổng hợp và hướng dẫn chạy |
+| Trạng thái                                        | File                                                                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Sửa                                               | `backend/src/categories/categories.service.ts`                               |
+| Sửa                                               | `backend/src/categories/dto/create-category.dto.ts`                          |
+| Sửa                                               | `backend/src/categories/dto/update-category.dto.ts`                          |
+| Sửa                                               | `backend/src/categories/schemas/category.schema.ts`                          |
+| Tạo                                               | `backend/src/categories/category-image.ts`                                   |
+| Tạo                                               | `backend/src/categories/categories.service.spec.ts`                          |
+| Tạo                                               | `backend/src/categories/dto/category-image.spec.ts`                          |
+| Sửa wiring                                        | `backend/src/products/products.module.ts` — thêm `UsersModule` vào `imports` |
+| Sửa                                               | `frontend/src/features/categories/category-list.tsx`                         |
+| Tạo, sau đó đổi tên từ `category-list.module.css` | `frontend/src/features/categories/category-list.css`                         |
+| Tạo / cập nhật                                    | `PROJECT_OVERVIEW.md` — báo cáo tổng hợp và hướng dẫn chạy                   |
 
 ### Sửa lỗi khởi động backend
 
@@ -133,17 +144,17 @@ MongoDB tại `localhost:27017` kết nối được. Đã kiểm tra các khóa
 
 ### Kết quả kiểm tra thực tế
 
-| Kiểm tra | Kết quả |
-| --- | --- |
-| Backend `npm run build` | Thành công |
-| Backend `npm test -- --runInBand` | Thành công: 3 test suite, 25 test |
-| Backend `npm run start:prod` | Thành công sau khi bổ sung wiring `UsersModule` |
-| `GET http://localhost:4000/api` | HTTP **200**, body `Hello World!` |
-| Frontend `npm run build` | Thành công, có route `/categories` |
-| Frontend `npm run lint` | Thất bại: 4 lỗi `react-hooks/set-state-in-effect` trong `admin-accounts.tsx`, `admin-categories.tsx`, `admin-products.tsx`, `admin-shell.tsx`; các file này thuộc phạm vi không được sửa |
-| Frontend `npx --no-install eslint src/features/categories src/app/categories` | Thành công |
-| `GET http://localhost:3000/categories` | HTTP **200**; đây là trang frontend, không phải API danh mục |
-| `GET http://localhost:4000/api/categories` | HTTP **200**, đọc được dữ liệu từ MongoDB |
+| Kiểm tra                                                                      | Kết quả                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend `npm run build`                                                       | Thành công                                                                                                                                                                               |
+| Backend `npm test -- --runInBand`                                             | Thành công: 3 test suite, 25 test                                                                                                                                                        |
+| Backend `npm run start:prod`                                                  | Thành công sau khi bổ sung wiring `UsersModule`                                                                                                                                          |
+| `GET http://localhost:4000/api`                                               | HTTP **200**, body `Hello World!`                                                                                                                                                        |
+| Frontend `npm run build`                                                      | Thành công, có route `/categories`                                                                                                                                                       |
+| Frontend `npm run lint`                                                       | Thất bại: 4 lỗi `react-hooks/set-state-in-effect` trong `admin-accounts.tsx`, `admin-categories.tsx`, `admin-products.tsx`, `admin-shell.tsx`; các file này thuộc phạm vi không được sửa |
+| Frontend `npx --no-install eslint src/features/categories src/app/categories` | Thành công                                                                                                                                                                               |
+| `GET http://localhost:3000/categories`                                        | HTTP **200**; đây là trang frontend, không phải API danh mục                                                                                                                             |
+| `GET http://localhost:4000/api/categories`                                    | HTTP **200**, đọc được dữ liệu từ MongoDB                                                                                                                                                |
 
 Frontend build, lint toàn project và lint riêng danh mục đã được chạy lại trong đợt sửa CSS: build và lint danh mục thành công; lint toàn project vẫn có 4 lỗi admin nêu trên. Backend build/test đã chạy lại thành công trong đợt sửa DI, không chạy lại trong đợt chỉ sửa CSS.
 
@@ -151,17 +162,17 @@ Frontend build, lint toàn project và lint riêng danh mục đã được ch�
 
 Đã đăng ký hai tài khoản kiểm thử qua API, dùng mongosh cấp một tài khoản thành `admin`, rồi đăng nhập lại để nhận token mới. Bảng dưới là mã HTTP thực tế, không suy ra từ unit test.
 
-| Thao tác | Điều kiện | HTTP / kết quả thực tế |
-| --- | --- | --- |
-| `GET /api/categories` | Không token | **200** |
-| `POST /api/categories` | Không token | **401** |
-| `POST /api/categories` | Token customer | **403** |
-| `POST /api/categories` | Admin, ảnh `https://res.cloudinary.com/demo/image/upload/sample.jpg` | **201** |
-| `POST /api/categories` | Admin, `image: ""` | **201** |
-| `POST /api/categories` | Admin, slug trùng | **409** |
-| `PATCH /api/categories/:id` | Admin sửa tên danh mục | **200** |
-| `DELETE /api/categories/:id` | Admin | **200**, body `{ "deleted": true }` |
-| `GET /api/categories/:id` | ID vừa xóa | **404** |
+| Thao tác                     | Điều kiện                                                            | HTTP / kết quả thực tế              |
+| ---------------------------- | -------------------------------------------------------------------- | ----------------------------------- |
+| `GET /api/categories`        | Không token                                                          | **200**                             |
+| `POST /api/categories`       | Không token                                                          | **401**                             |
+| `POST /api/categories`       | Token customer                                                       | **403**                             |
+| `POST /api/categories`       | Admin, ảnh `https://res.cloudinary.com/demo/image/upload/sample.jpg` | **201**                             |
+| `POST /api/categories`       | Admin, `image: ""`                                                   | **201**                             |
+| `POST /api/categories`       | Admin, slug trùng                                                    | **409**                             |
+| `PATCH /api/categories/:id`  | Admin sửa tên danh mục                                               | **200**                             |
+| `DELETE /api/categories/:id` | Admin                                                                | **200**, body `{ "deleted": true }` |
+| `GET /api/categories/:id`    | ID vừa xóa                                                           | **404**                             |
 
 ### Sửa CSS và kiểm chứng UI mới nhất
 
@@ -171,17 +182,17 @@ Frontend build, lint toàn project và lint riêng danh mục đã được ch�
 
 Đã mở bản build mới tại `http://localhost:3000/categories` trong Chrome ở desktop **1440 × 1000** và **390 × 844**, dùng **8 danh mục tạm tạo qua API thật**: có ảnh Cloudinary hợp lệ, ảnh rỗng và URL Cloudinary không tồn tại để kiểm tra lỗi tải. Backend `/api/categories` trả **200**.
 
-| Tiêu chí | Desktop | 390 × 844 |
-| --- | --- | --- |
-| Ảnh Cloudinary tải thành công | Đạt | Đạt |
-| Ảnh ở trên tên | Đạt | Đạt |
-| Thứ tự danh mục khớp API | Đạt | Đạt |
-| Bấm danh mục chuyển đúng `/products?category=<id>` | Đạt | Đạt |
-| Hàng ngang cuộn được | Đạt: `scrollWidth` 1456 > `clientWidth` 1120, cuộn thực tế 188 px | Đạt: `scrollWidth` 1080 > `clientWidth` 333, cuộn thực tế 140 px |
-| Kích thước mục cố định, không co giãn | Đạt: rộng 160 px | Đạt: rộng 120 px |
-| Ảnh rỗng hiện ô dự phòng đúng | Đạt: 160 × 160 px, có nền, chữ `D` căn giữa | Đạt: 120 × 120 px, có nền, chữ `D` căn giữa |
-| URL ảnh tải lỗi hiện ô dự phòng đúng | Đạt: 160 × 160 px, có nền, chữ `L` căn giữa | Đạt: 120 × 120 px, có nền, chữ `L` căn giữa |
-| Trang không tràn ngang | Đạt | Đạt |
+| Tiêu chí                                           | Desktop                                                           | 390 × 844                                                        |
+| -------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Ảnh Cloudinary tải thành công                      | Đạt                                                               | Đạt                                                              |
+| Ảnh ở trên tên                                     | Đạt                                                               | Đạt                                                              |
+| Thứ tự danh mục khớp API                           | Đạt                                                               | Đạt                                                              |
+| Bấm danh mục chuyển đúng `/products?category=<id>` | Đạt                                                               | Đạt                                                              |
+| Hàng ngang cuộn được                               | Đạt: `scrollWidth` 1456 > `clientWidth` 1120, cuộn thực tế 188 px | Đạt: `scrollWidth` 1080 > `clientWidth` 333, cuộn thực tế 140 px |
+| Kích thước mục cố định, không co giãn              | Đạt: rộng 160 px                                                  | Đạt: rộng 120 px                                                 |
+| Ảnh rỗng hiện ô dự phòng đúng                      | Đạt: 160 × 160 px, có nền, chữ `D` căn giữa                       | Đạt: 120 × 120 px, có nền, chữ `D` căn giữa                      |
+| URL ảnh tải lỗi hiện ô dự phòng đúng               | Đạt: 160 × 160 px, có nền, chữ `L` căn giữa                       | Đạt: 120 × 120 px, có nền, chữ `L` căn giữa                      |
+| Trang không tràn ngang                             | Đạt                                                               | Đạt                                                              |
 
 Đã kiểm tra DOM, computed style, kích thước, khả năng cuộn, thao tác chuyển trang và ảnh chụp màn hình thực tế. Cả hai kích thước đều dùng `display: flex`, `overflow-x: auto`; thứ tự khớp API và các ô dự phòng bằng kích thước ô ảnh thật. Không còn tiêu chí UI nào của nhiệm vụ sửa CSS chưa được kiểm chứng.
 
@@ -191,18 +202,18 @@ Frontend build, lint toàn project và lint riêng danh mục đã được ch�
 
 Các phiên bản dưới đây lấy từ `package.json` của project.
 
-| Thành phần | Công nghệ | Vai trò |
-| --- | --- | --- |
-| Frontend | Next.js `16.4.5`, React `19.3.0`, TypeScript | Giao diện bằng App Router |
-| Giao diện | Tailwind CSS 4, CSS tùy chỉnh | Bố cục, màu sắc, responsive |
-| Backend | NestJS 11, TypeScript | REST API tổ chức theo module |
-| Dữ liệu | MongoDB, Mongoose `^9.12.0` | Schema, lưu trữ và truy vấn document |
-| Cấu hình | `@nestjs/config`, file `.env` | Nạp biến môi trường backend |
-| Validation | `class-validator`, `class-transformer` | Kiểm tra DTO và dữ liệu lồng nhau |
-| Xác thực | JWT HS256, `node:crypto` | Ký token; băm mật khẩu bằng scrypt với salt ngẫu nhiên |
-| Chất lượng mã | ESLint, Prettier ở backend | Kiểm tra và định dạng mã nguồn |
-| Kiểm thử backend | Jest, Supertest | Unit test và e2e test |
-| Dịch vụ có sẵn trong backend | Cloudinary, Multer, Nodemailer | Upload ảnh sản phẩm và gửi email khôi phục mật khẩu; không được thêm trong các đợt sửa danh mục |
+| Thành phần                   | Công nghệ                                    | Vai trò                                                                                         |
+| ---------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Frontend                     | Next.js `16.4.5`, React `19.3.0`, TypeScript | Giao diện bằng App Router                                                                       |
+| Giao diện                    | Tailwind CSS 4, CSS tùy chỉnh                | Bố cục, màu sắc, responsive                                                                     |
+| Backend                      | NestJS 11, TypeScript                        | REST API tổ chức theo module                                                                    |
+| Dữ liệu                      | MongoDB, Mongoose `^9.12.0`                  | Schema, lưu trữ và truy vấn document                                                            |
+| Cấu hình                     | `@nestjs/config`, file `.env`                | Nạp biến môi trường backend                                                                     |
+| Validation                   | `class-validator`, `class-transformer`       | Kiểm tra DTO và dữ liệu lồng nhau                                                               |
+| Xác thực                     | JWT HS256, `node:crypto`                     | Ký token; băm mật khẩu bằng scrypt với salt ngẫu nhiên                                          |
+| Chất lượng mã                | ESLint, Prettier ở backend                   | Kiểm tra và định dạng mã nguồn                                                                  |
+| Kiểm thử backend             | Jest, Supertest                              | Unit test và e2e test                                                                           |
+| Dịch vụ có sẵn trong backend | Cloudinary, Multer, Nodemailer               | Upload ảnh sản phẩm và gửi email khôi phục mật khẩu; không được thêm trong các đợt sửa danh mục |
 
 Frontend và backend có `package.json`, lockfile riêng; cần chạy các lệnh npm trong thư mục tương ứng.
 
@@ -236,11 +247,11 @@ Frontend và backend có `package.json`, lockfile riêng; cần chạy các lệ
 - `ValidationPipe` toàn cục kiểm tra DTO và loại bỏ trường không được khai báo trong DTO.
 - CORS cho phép origin cấu hình qua `FRONTEND_URL`.
 
-| Đối tượng | Quyền hiện có |
-| --- | --- |
-| Chưa đăng nhập | Xem sản phẩm/danh mục, đăng ký, đăng nhập |
-| `customer` | Quyền công khai; xem và cập nhật hồ sơ của mình |
-| `admin` | Các quyền trên; tạo, sửa, xóa sản phẩm/danh mục qua API |
+| Đối tượng      | Quyền hiện có                                           |
+| -------------- | ------------------------------------------------------- |
+| Chưa đăng nhập | Xem sản phẩm/danh mục, đăng ký, đăng nhập               |
+| `customer`     | Quyền công khai; xem và cập nhật hồ sơ của mình         |
+| `admin`        | Các quyền trên; tạo, sửa, xóa sản phẩm/danh mục qua API |
 
 Tài khoản đăng ký công khai mới có vai trò `customer`. Đã có giao diện quản trị riêng tại `/admin`; admin có API tạo tài khoản với vai trò được chỉ định, xem danh sách, sửa vai trò và xóa tài khoản.
 
@@ -297,6 +308,22 @@ collectly-store/
 │   │   │   │   └── update-category.dto.ts     # Dữ liệu sửa danh mục
 │   │   │   └── schemas/
 │   │   │       └── category.schema.ts         # Schema MongoDB của danh mục
+│   │   ├── locations/                         # Tra cứu địa giới hành chính (ViettelPost)
+│   │   │   ├── locations.controller.ts        # Endpoint lấy danh sách tỉnh/thành, phường/xã
+│   │   │   ├── locations.module.ts            # Đăng ký thành phần module locations
+│   │   │   ├── locations.service.ts           # Gọi API ngoài, cache TTL và chuẩn hóa dữ liệu
+│   │   │   ├── locations.service.spec.ts      # Unit test LocationsService và LocationsController
+│   │   │   ├── locations.types.ts             # Kiểu dữ liệu Tỉnh/TP và Phường/Xã
+│   │   │   └── viettelpost.client.ts          # HTTP client dùng chung cho API ViettelPost
+│   │   ├── shipping/                          # Tra cứu cước vận chuyển (ViettelPost)
+│   │   │   ├── dto/
+│   │   │   │   ├── calculate-shipping-price.dto.ts # Dữ liệu tra cứu cước theo địa chỉ chi tiết
+│   │   │   │   └── calculate-shipping-price-by-ids.dto.ts # Dữ liệu tính cước theo ID địa giới
+│   │   │   ├── shipping.controller.ts         # Endpoint tính cước vận chuyển
+│   │   │   ├── shipping.module.ts             # Đăng ký thành phần module shipping
+│   │   │   ├── shipping.service.ts            # Gọi getPriceAllNlp và chuẩn hóa kết quả
+│   │   │   ├── shipping.service.spec.ts       # Unit test ShippingService và ShippingController
+│   │   │   └── shipping.types.ts              # Kiểu dữ liệu cước và địa chỉ chuẩn hóa
 │   │   ├── common/
 │   │   │   └── auth/                          # Thành phần xác thực dùng chung
 │   │   │       ├── admin.guard.ts             # Kiểm tra quyền admin
@@ -417,19 +444,19 @@ collectly-store/
 
 ### Cách tổ chức mã nguồn
 
-| Nhóm file / thư mục | Vai trò |
-| --- | --- |
-| Backend `*.module.ts` | Đăng ký controller, service và model; ghép các module nghiệp vụ |
-| Backend `*.controller.ts` | Khai báo HTTP endpoint, nhận dữ liệu và áp dụng guard |
-| Backend `*.service.ts` | Xử lý nghiệp vụ, truy vấn database hoặc gọi dịch vụ gửi email |
-| Backend `dto/` | Khai báo cấu trúc và validation dữ liệu đầu vào |
-| Backend `schemas/` | Định nghĩa document, trường dữ liệu và index bằng Mongoose |
-| Backend `common/auth/` | JWT, xác thực và phân quyền dùng chung |
-| Frontend `app/` | Tổ chức URL và layout bằng Next.js App Router |
-| Frontend `features/` | Giao diện, hàm API và kiểu dữ liệu của từng chức năng |
-| Frontend `components/` | Thành phần giao diện dùng chung giữa các trang |
-| Frontend `lib/api.ts` | Chuẩn hóa URL API, gửi token, đọc phản hồi và lỗi |
-| `database/db.js` | Thiết kế collection, validator và index trong mongosh |
+| Nhóm file / thư mục       | Vai trò                                                         |
+| ------------------------- | --------------------------------------------------------------- |
+| Backend `*.module.ts`     | Đăng ký controller, service và model; ghép các module nghiệp vụ |
+| Backend `*.controller.ts` | Khai báo HTTP endpoint, nhận dữ liệu và áp dụng guard           |
+| Backend `*.service.ts`    | Xử lý nghiệp vụ, truy vấn database hoặc gọi dịch vụ gửi email   |
+| Backend `dto/`            | Khai báo cấu trúc và validation dữ liệu đầu vào                 |
+| Backend `schemas/`        | Định nghĩa document, trường dữ liệu và index bằng Mongoose      |
+| Backend `common/auth/`    | JWT, xác thực và phân quyền dùng chung                          |
+| Frontend `app/`           | Tổ chức URL và layout bằng Next.js App Router                   |
+| Frontend `features/`      | Giao diện, hàm API và kiểu dữ liệu của từng chức năng           |
+| Frontend `components/`    | Thành phần giao diện dùng chung giữa các trang                  |
+| Frontend `lib/api.ts`     | Chuẩn hóa URL API, gửi token, đọc phản hồi và lỗi               |
+| `database/db.js`          | Thiết kế collection, validator và index trong mongosh           |
 
 Trong App Router, `(protected)` là route group nên không xuất hiện trong URL; `[id]` là đoạn đường dẫn động. Việc đặt tên nhóm `(protected)` không tự bảo vệ API: quyền truy cập còn được kiểm tra trong giao diện quản trị và các guard ở backend.
 
@@ -439,25 +466,25 @@ Các file môi trường riêng như `backend/.env`, `frontend/.env.local` đư�
 
 Địa chỉ mặc định: `http://localhost:3000`.
 
-| Đường dẫn | Nội dung |
-| --- | --- |
-| `/` | Trang chủ và danh sách sản phẩm |
-| `/products` | Danh sách sản phẩm đang hoạt động |
-| `/products?category=<id>` | Sản phẩm lọc theo ID danh mục |
-| `/products/[id]` | Chi tiết theo MongoDB ObjectId |
-| `/categories` | Danh sách danh mục |
-| `/register` | Đăng ký tài khoản |
-| `/login` | Đăng nhập |
-| `/users` | Hồ sơ; chuyển sang đăng nhập nếu chưa có token |
-| `/forgot-password` | Yêu cầu OTP và đặt lại mật khẩu |
-| `/admin` | Chuyển đến dashboard quản trị |
-| `/admin/login` | Đăng nhập quản trị |
-| `/admin/dashboard` | Tổng quan quản trị |
-| `/admin/categories` | Tất cả danh mục: danh sách có ảnh, sửa và xóa |
-| `/admin/categories/new` | Thêm danh mục, upload file ảnh hoặc nhập URL Cloudinary |
-| `/admin/products` | Quản lý sản phẩm |
-| `/admin/accounts` | Quản lý tài khoản |
-| `/admin/accounts/new` | Tạo tài khoản trong khu quản trị |
+| Đường dẫn                 | Nội dung                                                |
+| ------------------------- | ------------------------------------------------------- |
+| `/`                       | Trang chủ và danh sách sản phẩm                         |
+| `/products`               | Danh sách sản phẩm đang hoạt động                       |
+| `/products?category=<id>` | Sản phẩm lọc theo ID danh mục                           |
+| `/products/[id]`          | Chi tiết theo MongoDB ObjectId                          |
+| `/categories`             | Danh sách danh mục                                      |
+| `/register`               | Đăng ký tài khoản                                       |
+| `/login`                  | Đăng nhập                                               |
+| `/users`                  | Hồ sơ; chuyển sang đăng nhập nếu chưa có token          |
+| `/forgot-password`        | Yêu cầu OTP và đặt lại mật khẩu                         |
+| `/admin`                  | Chuyển đến dashboard quản trị                           |
+| `/admin/login`            | Đăng nhập quản trị                                      |
+| `/admin/dashboard`        | Tổng quan quản trị                                      |
+| `/admin/categories`       | Tất cả danh mục: danh sách có ảnh, sửa và xóa           |
+| `/admin/categories/new`   | Thêm danh mục, upload file ảnh hoặc nhập URL Cloudinary |
+| `/admin/products`         | Quản lý sản phẩm                                        |
+| `/admin/accounts`         | Quản lý tài khoản                                       |
+| `/admin/accounts/new`     | Tạo tài khoản trong khu quản trị                        |
 
 ## Cơ sở dữ liệu
 
@@ -465,21 +492,21 @@ Các file môi trường riêng như `backend/.env`, `frontend/.env.local` đư�
 
 Schema thực thi nằm trong `backend/src/*/schemas/`.
 
-| Collection | Các trường chính | Quan hệ / ràng buộc |
-| --- | --- | --- |
-| `categories` | `name`, `slug`, `parentId`, `image`, `order`, `createdAt`, `updatedAt` | `slug` duy nhất; `parentId` lưu ObjectId danh mục cha hoặc `null` |
-| `products` | `name`, `slug`, `categoryId`, `description`, `isActive`, `variants`, `createdAt`, `updatedAt` | `slug` duy nhất; `categoryId` tham chiếu `Category`, có index; ít nhất một biến thể |
-| `users` | `name`, `email`, `username`, `passwordHash`, `phone`, `role`, `addresses`, các trường OTP, `createdAt`, `updatedAt` | `email` và `username` có unique sparse index; vai trò `customer` hoặc `admin` |
+| Collection   | Các trường chính                                                                                                    | Quan hệ / ràng buộc                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `categories` | `name`, `slug`, `parentId`, `image`, `order`, `createdAt`, `updatedAt`                                              | `slug` duy nhất; `parentId` lưu ObjectId danh mục cha hoặc `null`                   |
+| `products`   | `name`, `slug`, `categoryId`, `description`, `isActive`, `variants`, `createdAt`, `updatedAt`                       | `slug` duy nhất; `categoryId` tham chiếu `Category`, có index; ít nhất một biến thể |
+| `users`      | `name`, `email`, `username`, `passwordHash`, `phone`, `role`, `addresses`, các trường OTP, `createdAt`, `updatedAt` | `email` và `username` có unique sparse index; vai trò `customer` hoặc `admin`       |
 
 Biến thể được nhúng trong `products.variants`:
 
-| Trường | Kiểu dữ liệu | Ý nghĩa |
-| --- | --- | --- |
-| `sku` | String, bắt buộc | Mã phiên bản |
-| `color` | Object, bắt buộc | `name`, mã `hex` dạng `#RRGGBB` và mảng `images` có ít nhất một phần tử `{ url, alt? }` |
-| `options` | Object, tùy chọn | Cấu hình linh hoạt, ví dụ RAM hoặc dung lượng |
-| `price` | Number ≥ 0, bắt buộc | Giá bán |
-| `stock` | Number ≥ 0, bắt buộc | Tồn kho |
+| Trường    | Kiểu dữ liệu         | Ý nghĩa                                                                                 |
+| --------- | -------------------- | --------------------------------------------------------------------------------------- |
+| `sku`     | String, bắt buộc     | Mã phiên bản                                                                            |
+| `color`   | Object, bắt buộc     | `name`, mã `hex` dạng `#RRGGBB` và mảng `images` có ít nhất một phần tử `{ url, alt? }` |
+| `options` | Object, tùy chọn     | Cấu hình linh hoạt, ví dụ RAM hoặc dung lượng                                           |
+| `price`   | Number ≥ 0, bắt buộc | Giá bán                                                                                 |
+| `stock`   | Number ≥ 0, bắt buộc | Tồn kho                                                                                 |
 
 `users.addresses` là mảng địa chỉ gồm `receiver`, `phone`, `detail`, `isDefault`. Schema đã có trường này nhưng API hồ sơ hiện chỉ cho sửa `name`, `phone`.
 
@@ -543,17 +570,17 @@ Nội dung `frontend/.env.local`:
 NEXT_PUBLIC_API_URL=http://localhost:4000/api
 ```
 
-| Biến | Ý nghĩa | Hành vi hiện tại |
-| --- | --- | --- |
-| `PORT` | Cổng backend | Mặc định `4000` |
-| `MONGODB_URI` | Kết nối database | Nếu trống/không có, dùng `mongodb://127.0.0.1:27017/collectly-store` |
-| `FRONTEND_URL` | Origin được CORS cho phép | Mặc định `http://localhost:3000` |
-| `JWT_SECRET` | Khóa ký/xác minh JWT | Cần cấu hình để đăng ký/đăng nhập hoạt động |
-| `OTP_HASH_SECRET` | Khóa băm OTP | Mã nguồn dùng `JWT_SECRET` nếu biến này không có; máy kiểm thử đã có khóa riêng |
-| `NEXT_PUBLIC_API_URL` | Địa chỉ API frontend gọi tới | Hàm API tự bổ sung `/api` nếu chưa có |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gửi email OTP | Cần thông tin thật để kiểm chứng gửi email; các giá trị mẫu được bỏ qua trong nhiệm vụ danh mục |
-| `GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Tích hợp đăng ký Google | Có mã nguồn, chưa kiểm chứng trong nhiệm vụ danh mục |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Upload ảnh sản phẩm và danh mục | API multipart upload trả URL Cloudinary; trường `image` danh mục lưu URL hoặc rỗng |
+| Biến                                                                               | Ý nghĩa                         | Hành vi hiện tại                                                                                |
+| ---------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `PORT`                                                                             | Cổng backend                    | Mặc định `4000`                                                                                 |
+| `MONGODB_URI`                                                                      | Kết nối database                | Nếu trống/không có, dùng `mongodb://127.0.0.1:27017/collectly-store`                            |
+| `FRONTEND_URL`                                                                     | Origin được CORS cho phép       | Mặc định `http://localhost:3000`                                                                |
+| `JWT_SECRET`                                                                       | Khóa ký/xác minh JWT            | Cần cấu hình để đăng ký/đăng nhập hoạt động                                                     |
+| `OTP_HASH_SECRET`                                                                  | Khóa băm OTP                    | Mã nguồn dùng `JWT_SECRET` nếu biến này không có; máy kiểm thử đã có khóa riêng                 |
+| `NEXT_PUBLIC_API_URL`                                                              | Địa chỉ API frontend gọi tới    | Hàm API tự bổ sung `/api` nếu chưa có                                                           |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gửi email OTP                   | Cần thông tin thật để kiểm chứng gửi email; các giá trị mẫu được bỏ qua trong nhiệm vụ danh mục |
+| `GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`                                 | Tích hợp đăng ký Google         | Có mã nguồn, chưa kiểm chứng trong nhiệm vụ danh mục                                            |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`             | Upload ảnh sản phẩm và danh mục | API multipart upload trả URL Cloudinary; trường `image` danh mục lưu URL hoặc rỗng              |
 
 Nếu dùng Atlas, thay `MONGODB_URI` bằng chuỗi kết nối của bạn và chỉ rõ database cần dùng.
 
@@ -620,34 +647,39 @@ Kiểm tra `http://localhost:4000/api` trả `Hello World!`, sau đó mở `http
 
 Base URL: `http://localhost:4000/api`. Body dùng `Content-Type: application/json`. `:id` là MongoDB ObjectId của bản ghi. Bảng dưới ghi đường dẫn đầy đủ từ host, không nối thêm `/api` lần nữa.
 
-| Phương thức | Endpoint | Quyền | Chức năng |
-| --- | --- | --- | --- |
-| GET | `/api` | Công khai | Trả chuỗi `Hello World!` |
-| POST | `/api/auth/register` | Công khai | Đăng ký, trả token và tài khoản |
-| POST | `/api/auth/login` | Công khai | Đăng nhập, trả token và tài khoản |
-| POST | `/api/auth/google/register` | Công khai | Xác minh credential Google theo cấu hình |
-| POST | `/api/auth/forgot-password` | Công khai | Yêu cầu gửi mã OTP |
-| POST | `/api/auth/verify-reset-otp` | Công khai | Xác minh OTP khôi phục |
-| POST | `/api/auth/reset-password` | Công khai | Đặt lại mật khẩu bằng OTP |
-| POST | `/api/auth/admin/accounts` | Admin | Tạo tài khoản với vai trò chỉ định |
-| GET | `/api/users` | Admin | Danh sách tài khoản |
-| PATCH | `/api/users/:id/role` | Admin | Cập nhật vai trò |
-| DELETE | `/api/users/bulk` | Admin | Xóa tài khoản được chọn, loại trừ tài khoản đang thao tác |
-| GET | `/api/users/me` | Đã đăng nhập | Xem hồ sơ của mình |
-| PATCH | `/api/users/me` | Đã đăng nhập | Sửa tên, số điện thoại |
-| GET | `/api/categories` | Công khai | Danh sách danh mục |
-| POST | `/api/categories/upload` | Admin | Upload một ảnh qua field `file`, JPEG/PNG/WebP tối đa 5 MB; trả 200 `{ url, publicId }` |
-| GET | `/api/categories/:id` | Công khai | Chi tiết danh mục |
-| POST | `/api/categories` | Admin | Tạo danh mục |
-| PATCH | `/api/categories/:id` | Admin | Cập nhật danh mục |
-| DELETE | `/api/categories/:id` | Admin | Xóa danh mục |
-| GET | `/api/products` | Công khai | Mặc định sản phẩm đang hoạt động; có `categoryId`, `name`, `search`, `includeInactive` |
-| GET | `/api/products/:id` | Công khai | Chi tiết sản phẩm |
-| POST | `/api/products` | Admin | Tạo sản phẩm |
-| PATCH | `/api/products/:id` | Admin | Cập nhật sản phẩm |
-| DELETE | `/api/products/:id` | Admin | Xóa sản phẩm |
-| POST | `/api/products/upload` | Admin | Upload một ảnh, multipart field `file` |
-| POST | `/api/products/upload-multiple` | Admin | Upload tối đa 10 ảnh, multipart field `files` |
+| Phương thức | Endpoint                                     | Quyền        | Chức năng                                                                               |
+| ----------- | -------------------------------------------- | ------------ | --------------------------------------------------------------------------------------- |
+| GET         | `/api`                                       | Công khai    | Trả chuỗi `Hello World!`                                                                |
+| POST        | `/api/auth/register`                         | Công khai    | Đăng ký, trả token và tài khoản                                                         |
+| POST        | `/api/auth/login`                            | Công khai    | Đăng nhập, trả token và tài khoản                                                       |
+| POST        | `/api/auth/google/register`                  | Công khai    | Xác minh credential Google theo cấu hình                                                |
+| POST        | `/api/auth/forgot-password`                  | Công khai    | Yêu cầu gửi mã OTP                                                                      |
+| POST        | `/api/auth/verify-reset-otp`                 | Công khai    | Xác minh OTP khôi phục                                                                  |
+| POST        | `/api/auth/reset-password`                   | Công khai    | Đặt lại mật khẩu bằng OTP                                                               |
+| POST        | `/api/auth/admin/accounts`                   | Admin        | Tạo tài khoản với vai trò chỉ định                                                      |
+| GET         | `/api/users`                                 | Admin        | Danh sách tài khoản                                                                     |
+| PATCH       | `/api/users/:id/role`                        | Admin        | Cập nhật vai trò                                                                        |
+| DELETE      | `/api/users/bulk`                            | Admin        | Xóa tài khoản được chọn, loại trừ tài khoản đang thao tác                               |
+| GET         | `/api/users/me`                              | Đã đăng nhập | Xem hồ sơ của mình                                                                      |
+| PATCH       | `/api/users/me`                              | Đã đăng nhập | Sửa tên, số điện thoại                                                                  |
+| GET         | `/api/categories`                            | Công khai    | Danh sách danh mục                                                                      |
+| POST        | `/api/categories/upload`                     | Admin        | Upload một ảnh qua field `file`, JPEG/PNG/WebP tối đa 5 MB; trả 200 `{ url, publicId }` |
+| GET         | `/api/categories/:id`                        | Công khai    | Chi tiết danh mục                                                                       |
+| POST        | `/api/categories`                            | Admin        | Tạo danh mục                                                                            |
+| PATCH       | `/api/categories/:id`                        | Admin        | Cập nhật danh mục                                                                       |
+| DELETE      | `/api/categories/:id`                        | Admin        | Xóa danh mục                                                                            |
+| GET         | `/api/products`                              | Công khai    | Mặc định sản phẩm đang hoạt động; có `categoryId`, `name`, `search`, `includeInactive`  |
+| GET         | `/api/products/:id`                          | Công khai    | Chi tiết sản phẩm                                                                       |
+| POST        | `/api/products`                              | Admin        | Tạo sản phẩm                                                                            |
+| PATCH       | `/api/products/:id`                          | Admin        | Cập nhật sản phẩm                                                                       |
+| DELETE      | `/api/products/:id`                          | Admin        | Xóa sản phẩm                                                                            |
+| POST        | `/api/products/upload`                       | Admin        | Upload một ảnh, multipart field `file`                                                  |
+| POST        | `/api/products/upload-multiple`              | Admin        | Upload tối đa 10 ảnh, multipart field `files`                                           |
+| GET         | `/api/locations/provinces`                   | Công khai    | Lấy danh sách Tỉnh/TP từ ViettelPost (`?search=`, `?refresh=true`)                      |
+| GET         | `/api/locations/wards`                       | Công khai    | Lấy danh sách Phường/Xã theo `?provinceId=` (`?search=`, `?refresh=true`)               |
+| GET         | `/api/locations/provinces/:provinceId/wards` | Công khai    | Alias lấy danh sách Phường/Xã theo `:provinceId`                                        |
+| POST        | `/api/shipping/prices`                       | Công khai    | Tra cứu danh sách dịch vụ và giá cước vận chuyển (`getPriceAllNlp`)                     |
+| POST        | `/api/shipping/price`                        | Công khai    | Tính cước vận chuyển theo ID địa giới và mã dịch vụ (`getPrice`)                        |
 
 API xóa danh mục trả `{ "deleted": true }`; xóa sản phẩm có thêm `message` và `id`. Danh sách trả mảng trực tiếp, chưa phân trang. API chi tiết sản phẩm hiện chưa kiểm tra `isActive`; danh sách mặc định lọc trạng thái nhưng có thể bỏ lọc qua `includeInactive=true`. Bảng này mô tả endpoint theo mã nguồn; chỉ các trường hợp trong bảng kiểm chứng HTTP danh mục phía trên đã được xác nhận trong phạm vi báo cáo.
 
@@ -689,11 +721,8 @@ Authorization: Bearer <accessToken>
 2. Mở mongosh/Compass, chọn đúng database trong `MONGODB_URI`, rồi cấp quyền cho tài khoản vừa tạo:
 
 ```javascript
-use("collectly-store")
-db.users.updateOne(
-  { email: "admin@example.com" },
-  { $set: { role: "admin" } }
-)
+use("collectly-store");
+db.users.updateOne({ email: "admin@example.com" }, { $set: { role: "admin" } });
 ```
 
 3. Đăng xuất và đăng nhập lại để nhận token có vai trò `admin`, vì vai trò được lưu trong JWT.
@@ -728,7 +757,10 @@ db.users.updateOne(
         "name": "Đen",
         "hex": "#000000",
         "images": [
-          { "url": "https://res.cloudinary.com/demo/image/upload/sample.jpg", "alt": "Ảnh minh họa demo" }
+          {
+            "url": "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+            "alt": "Ảnh minh họa demo"
+          }
         ]
       },
       "price": 15000000,
@@ -746,29 +778,29 @@ Thay `categoryId` bằng ObjectId danh mục con thực gồm 24 ký tự hex. �
 
 ### Backend — chạy trong `backend/`
 
-| Lệnh | Mục đích |
-| --- | --- |
-| `npm run start:dev` | Chạy API, theo dõi thay đổi mã nguồn |
-| `npm run start:debug` | Chế độ debug và watch |
-| `npm run build` | Biên dịch vào `dist/` |
-| `npm run start:prod` | Chạy bản build bằng `node dist/main` |
-| `npm run lint` | Kiểm tra ESLint, tự sửa lỗi có thể sửa |
-| `npm run format` | Định dạng mã nguồn và test bằng Prettier |
-| `npm test` | Unit test |
-| `npm run test:watch` | Unit test ở chế độ watch |
-| `npm run test:cov` | Test và thu thập coverage |
-| `npm run test:e2e` | E2e test theo `test/jest-e2e.json` |
+| Lệnh                  | Mục đích                                 |
+| --------------------- | ---------------------------------------- |
+| `npm run start:dev`   | Chạy API, theo dõi thay đổi mã nguồn     |
+| `npm run start:debug` | Chế độ debug và watch                    |
+| `npm run build`       | Biên dịch vào `dist/`                    |
+| `npm run start:prod`  | Chạy bản build bằng `node dist/main`     |
+| `npm run lint`        | Kiểm tra ESLint, tự sửa lỗi có thể sửa   |
+| `npm run format`      | Định dạng mã nguồn và test bằng Prettier |
+| `npm test`            | Unit test                                |
+| `npm run test:watch`  | Unit test ở chế độ watch                 |
+| `npm run test:cov`    | Test và thu thập coverage                |
+| `npm run test:e2e`    | E2e test theo `test/jest-e2e.json`       |
 
 Test hiện có gồm unit test `AppController`, unit test xử lý lỗi tạo/sửa danh mục và validation ảnh, cùng e2e test phản hồi `Hello World!`. Lần chạy unit test gần nhất qua 3 suite với 25 test; chưa kiểm thử đầy đủ nghiệp vụ auth, sản phẩm, danh mục và hồ sơ qua API thật. E2e khởi tạo `AppModule` nên cần MongoDB truy cập được. Test không gọi bootstrap ở `main.ts`, vì vậy kiểm tra `/`; server thật sử dụng `/api`.
 
 ### Frontend — chạy trong `frontend/`
 
-| Lệnh | Mục đích |
-| --- | --- |
-| `npm run dev` | Chạy môi trường phát triển |
-| `npm run build` | Build frontend |
-| `npm start` | Chạy bản đã build |
-| `npm run lint` | Kiểm tra ESLint |
+| Lệnh            | Mục đích                   |
+| --------------- | -------------------------- |
+| `npm run dev`   | Chạy môi trường phát triển |
+| `npm run build` | Build frontend             |
+| `npm start`     | Chạy bản đã build          |
+| `npm run lint`  | Kiểm tra ESLint            |
 
 Frontend chưa cấu hình script test tự động. Để chạy bản build: thực hiện `npm run build` rồi `npm run start:prod` ở backend; `npm run build` rồi `npm start` ở frontend. Vẫn cần cấu hình môi trường và MongoDB.
 
@@ -787,16 +819,16 @@ Frontend chưa cấu hình script test tự động. Để chạy bản build: t
 
 ## Lỗi thường gặp
 
-| Hiện tượng | Cách kiểm tra / xử lý |
-| --- | --- |
-| Không kết nối được MongoDB | Kiểm tra dịch vụ, URI, tên database; với Atlas kiểm tra tài khoản và quyền truy cập mạng |
-| Đăng ký/đăng nhập lỗi `JWT_SECRET` | Điền khóa trong `backend/.env`, khởi động lại backend |
-| Frontend không tải dữ liệu | Kiểm tra backend và `NEXT_PUBLIC_API_URL` đúng host/cổng |
-| Lỗi CORS | Đặt `FRONTEND_URL` đúng origin frontend, gồm giao thức và cổng |
-| Cổng bị chiếm (`EADDRINUSE`) | Dừng tiến trình chiếm cổng hoặc đổi cổng; cập nhật URL API/CORS tương ứng |
-| API trả `401` | Kiểm tra Bearer token; đăng nhập lại nếu hết hạn |
-| API quản trị trả `403` | Kiểm tra vai trò; đăng nhập lại sau khi cấp quyền admin |
-| Document bị từ chối do validation | Đối chiếu validator trong database với DTO/schema hiện tại; `variants[].color` backend là object, tài khoản backend có thể dùng username không có email |
-| Trùng khóa `E11000` | Kiểm tra email hoặc slug đã tồn tại |
-| Không thấy sản phẩm | Kiểm tra dữ liệu, `isActive`, `categoryId` đang lọc |
-| Sửa `.env` chưa có tác dụng | Khởi động lại server; build lại frontend khi đổi biến `NEXT_PUBLIC_*` nếu chạy từ bản build |
+| Hiện tượng                         | Cách kiểm tra / xử lý                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Không kết nối được MongoDB         | Kiểm tra dịch vụ, URI, tên database; với Atlas kiểm tra tài khoản và quyền truy cập mạng                                                                |
+| Đăng ký/đăng nhập lỗi `JWT_SECRET` | Điền khóa trong `backend/.env`, khởi động lại backend                                                                                                   |
+| Frontend không tải dữ liệu         | Kiểm tra backend và `NEXT_PUBLIC_API_URL` đúng host/cổng                                                                                                |
+| Lỗi CORS                           | Đặt `FRONTEND_URL` đúng origin frontend, gồm giao thức và cổng                                                                                          |
+| Cổng bị chiếm (`EADDRINUSE`)       | Dừng tiến trình chiếm cổng hoặc đổi cổng; cập nhật URL API/CORS tương ứng                                                                               |
+| API trả `401`                      | Kiểm tra Bearer token; đăng nhập lại nếu hết hạn                                                                                                        |
+| API quản trị trả `403`             | Kiểm tra vai trò; đăng nhập lại sau khi cấp quyền admin                                                                                                 |
+| Document bị từ chối do validation  | Đối chiếu validator trong database với DTO/schema hiện tại; `variants[].color` backend là object, tài khoản backend có thể dùng username không có email |
+| Trùng khóa `E11000`                | Kiểm tra email hoặc slug đã tồn tại                                                                                                                     |
+| Không thấy sản phẩm                | Kiểm tra dữ liệu, `isActive`, `categoryId` đang lọc                                                                                                     |
+| Sửa `.env` chưa có tác dụng        | Khởi động lại server; build lại frontend khi đổi biến `NEXT_PUBLIC_*` nếu chạy từ bản build                                                             |

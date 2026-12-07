@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   HttpException,
@@ -13,10 +14,19 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { isValidObjectId, Model, Types } from 'mongoose';
-import { CreatePaymentDto } from './dto/create-payment.dto';
-import { Order, OrderDocument } from './schemas/order.schema';
+import {
+  CreatePaymentDto,
+  PaymentShippingAddressDto,
+  PaymentShippingOptionDto,
+} from './dto/create-payment.dto';
+import {
+  Order,
+  OrderDocument,
+  OrderShippingInfo,
+} from './schemas/order.schema';
 import { WebhookLog, WebhookLogDocument } from './schemas/webhook-log.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
+import { ShippingService } from '../shipping/shipping.service';
 
 export type SepayPayload = {
   id: string | number;
@@ -32,25 +42,36 @@ export type SepayPayload = {
 };
 
 type PaymentResponse = {
+  paymentMethod: 'bank' | 'cod';
   code: string;
+  subtotal: number;
+  shippingFee: number;
+  codAmount: number;
   amount: number;
-  qrUrl: string;
-  bank: string;
-  accountNumber: string;
-  expiresAt: Date;
+  qrUrl?: string;
+  bank?: string;
+  accountNumber?: string;
+  expiresAt?: Date;
+  shipping?: OrderShippingInfo;
 };
 
 @Injectable()
 export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PaymentsService.name);
-  private readonly rateBuckets = new Map<string, { startedAt: number; count: number }>();
+  private readonly rateBuckets = new Map<
+    string,
+    { startedAt: number; count: number }
+  >();
   private expirationTimer?: NodeJS.Timeout;
 
   constructor(
-    @InjectModel(Product.name) private readonly products: Model<ProductDocument>,
+    @InjectModel(Product.name)
+    private readonly products: Model<ProductDocument>,
     @InjectModel(Order.name) private readonly orders: Model<OrderDocument>,
-    @InjectModel(WebhookLog.name) private readonly webhookLogs: Model<WebhookLogDocument>,
+    @InjectModel(WebhookLog.name)
+    private readonly webhookLogs: Model<WebhookLogDocument>,
     private readonly config: ConfigService,
+    private readonly shippingService: ShippingService,
   ) {}
 
   onModuleInit() {
@@ -88,13 +109,17 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       this.rateBuckets.set(key, { startedAt: now, count: 1 });
       if (this.rateBuckets.size > 10_000) {
         for (const [entryKey, entry] of this.rateBuckets) {
-          if (now - entry.startedAt >= 60_000) this.rateBuckets.delete(entryKey);
+          if (now - entry.startedAt >= 60_000)
+            this.rateBuckets.delete(entryKey);
         }
       }
       return;
     }
     if (bucket.count >= 10) {
-      throw new HttpException('Vui lòng thử tạo thanh toán lại sau một phút.', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        'Vui lòng thử tạo thanh toán lại sau một phút.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     bucket.count += 1;
   }
@@ -102,7 +127,8 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   private makeOrderCode() {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     let suffix = '';
-    for (let index = 0; index < 8; index += 1) suffix += alphabet[randomInt(alphabet.length)];
+    for (let index = 0; index < 8; index += 1)
+      suffix += alphabet[randomInt(alphabet.length)];
     return `${this.orderPrefix}${suffix}`;
   }
 
@@ -117,21 +143,194 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     return url.toString();
   }
 
-  private makePaymentResponse(code: string, amount: number, expiresAt: Date): PaymentResponse {
+  private makePaymentResponse(params: {
+    paymentMethod: 'bank' | 'cod';
+    code: string;
+    subtotal: number;
+    shippingFee: number;
+    codAmount: number;
+    amount: number;
+    expiresAt?: Date;
+    shipping?: OrderShippingInfo;
+  }): PaymentResponse {
+    if (params.paymentMethod === 'cod') {
+      return {
+        paymentMethod: 'cod',
+        code: params.code,
+        subtotal: params.subtotal,
+        shippingFee: params.shippingFee,
+        codAmount: params.codAmount,
+        amount: params.amount,
+        shipping: params.shipping,
+      };
+    }
+
     return {
-      code,
-      amount,
-      qrUrl: this.makeQrUrl(amount, code),
+      paymentMethod: 'bank',
+      code: params.code,
+      subtotal: params.subtotal,
+      shippingFee: params.shippingFee,
+      codAmount: 0,
+      amount: params.amount,
+      qrUrl: this.makeQrUrl(params.amount, params.code),
       bank: this.bankName,
       accountNumber: this.bankAccount,
-      expiresAt,
+      expiresAt: params.expiresAt,
+      shipping: params.shipping,
     };
   }
 
-  async createPayment(dto: CreatePaymentDto, userId: string, rateLimitKey: string) {
+  private async resolveShippingQuote(
+    shippingDto: PaymentShippingOptionDto | undefined,
+    shippingAddress: PaymentShippingAddressDto,
+    subtotal: number,
+    totalQuantity: number,
+    paymentMethod: 'bank' | 'cod',
+  ): Promise<{
+    shippingFee: number;
+    shippingInfo?: OrderShippingInfo;
+    resolvedIds?: { provinceId?: number; districtId?: number; wardId?: number };
+  }> {
+    if (!shippingDto) {
+      return { shippingFee: 0 };
+    }
+
+    const productWeight =
+      shippingDto.productWeight ?? Math.max(100, totalQuantity * 300);
+    const moneyCollection = paymentMethod === 'cod' ? subtotal : 0;
+    const receiverProvince =
+      shippingDto.receiverProvince ?? shippingAddress.provinceId;
+    const receiverDistrict =
+      shippingDto.receiverDistrict ?? shippingAddress.districtId;
+    const receiverWard = shippingDto.receiverWard ?? shippingAddress.wardId;
+    const orderService = shippingDto.orderService?.trim();
+    const orderServiceAdd = shippingDto.orderServiceAdd?.trim() || '';
+
+    const canUseIds = Boolean(
+      receiverProvince && receiverDistrict && receiverWard && orderService,
+    );
+    if (shippingDto.mode === 'ids' && !canUseIds) {
+      throw new BadRequestException(
+        'Thiếu thông tin tỉnh/huyện/xã hoặc mã dịch vụ để tính cước theo ID',
+      );
+    }
+
+    if (
+      shippingDto.mode === 'ids' ||
+      (shippingDto.mode !== 'nlp' && canUseIds)
+    ) {
+      const quote = await this.shippingService.calculatePriceByIds({
+        senderProvince: shippingDto.senderProvince,
+        senderDistrict: shippingDto.senderDistrict,
+        senderWard: shippingDto.senderWard,
+        receiverProvince: receiverProvince!,
+        receiverDistrict: receiverDistrict!,
+        receiverWard: receiverWard!,
+        productType: shippingDto.productType ?? 'HH',
+        productWeight,
+        productPrice: subtotal,
+        moneyCollection,
+        nationalType: shippingDto.nationalType ?? 1,
+        productLength: shippingDto.productLength ?? 0,
+        productWidth: shippingDto.productWidth ?? 0,
+        productHeight: shippingDto.productHeight ?? 0,
+        orderService: orderService!,
+        orderServiceAdd,
+      });
+
+      return {
+        shippingFee: quote.moneyTotal,
+        shippingInfo: {
+          provider: 'viettelpost',
+          serviceCode: orderService!,
+          serviceName: shippingDto.serviceName?.trim() || orderService!,
+          orderServiceAdd: orderServiceAdd || undefined,
+          productWeight,
+          provinceId: receiverProvince,
+          districtId: receiverDistrict,
+          wardId: receiverWard,
+          moneyCollectionFee: quote.moneyCollectionFee,
+          moneyVat: quote.moneyVat,
+          kpiHt: quote.kpiHt,
+        },
+        resolvedIds: {
+          provinceId: receiverProvince,
+          districtId: receiverDistrict,
+          wardId: receiverWard,
+        },
+      };
+    }
+
+    const estimate = await this.shippingService.calculatePrices({
+      senderAddress: shippingDto.senderAddress,
+      receiverAddress: shippingAddress.detail,
+      receiverProvince,
+      productType: shippingDto.productType ?? 'HH',
+      productWeight,
+      productPrice: subtotal,
+      moneyCollection,
+      productLength: shippingDto.productLength ?? 0,
+      productWidth: shippingDto.productWidth ?? 0,
+      productHeight: shippingDto.productHeight ?? 0,
+      type: shippingDto.nationalType ?? 1,
+    });
+
+    if (estimate.services.length === 0) {
+      throw new BadRequestException(
+        'Không tìm thấy dịch vụ vận chuyển ViettelPost phù hợp cho địa chỉ này',
+      );
+    }
+
+    const selected = orderService
+      ? estimate.services.find(
+          (service) =>
+            service.serviceCode.toUpperCase() === orderService.toUpperCase(),
+        )
+      : [...estimate.services].sort((a, b) => a.fee - b.fee)[0];
+
+    if (!selected) {
+      throw new BadRequestException(
+        `Dịch vụ vận chuyển ${orderService} không khả dụng cho địa chỉ đã chọn`,
+      );
+    }
+
+    const resolvedProvince =
+      estimate.receiverAddress?.provinceId ?? receiverProvince;
+    const resolvedDistrict =
+      estimate.receiverAddress?.districtId ?? receiverDistrict;
+    const resolvedWard = estimate.receiverAddress?.wardId ?? receiverWard;
+
+    return {
+      shippingFee: selected.fee,
+      shippingInfo: {
+        provider: 'viettelpost',
+        serviceCode: selected.serviceCode,
+        serviceName: selected.serviceName,
+        orderServiceAdd: orderServiceAdd || undefined,
+        estimatedTime: selected.estimatedTime,
+        productWeight,
+        provinceId: resolvedProvince,
+        districtId: resolvedDistrict,
+        wardId: resolvedWard,
+      },
+      resolvedIds: {
+        provinceId: resolvedProvince,
+        districtId: resolvedDistrict,
+        wardId: resolvedWard,
+      },
+    };
+  }
+
+  async createPayment(
+    dto: CreatePaymentDto,
+    userId: string,
+    rateLimitKey: string,
+  ) {
     this.applyRateLimit(rateLimitKey || userId);
     if (Boolean(dto.orderId) === Boolean(dto.items)) {
-      throw new ConflictException('Chỉ gửi orderId hoặc items, không gửi đồng thời cả hai.');
+      throw new ConflictException(
+        'Chỉ gửi orderId hoặc items, không gửi đồng thời cả hai.',
+      );
     }
 
     if (dto.orderId) return this.createPaymentForExistingOrder(dto, userId);
@@ -140,29 +339,46 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     }
 
     const requestedItems = dto.items!;
-    const productIds = requestedItems.map((item) => new Types.ObjectId(item.productId));
+    const productIds = requestedItems.map(
+      (item) => new Types.ObjectId(item.productId),
+    );
     const foundProducts = await this.products
       .find({ _id: { $in: productIds }, isActive: true })
       .lean();
-    const productsById = new Map(foundProducts.map((product) => [product._id.toString(), product]));
+    const productsById = new Map(
+      foundProducts.map((product) => [product._id.toString(), product]),
+    );
     const orderItems: Array<Record<string, unknown>> = [];
-    let totalPrice = 0;
+    let subtotal = 0;
+    let totalQuantity = 0;
 
     for (const requested of requestedItems) {
       const product = productsById.get(requested.productId);
-      if (!product) throw new NotFoundException(`Không tìm thấy sản phẩm đang bán: ${requested.productId}`);
-      const variant = product.variants.find((item) => item.sku === requested.sku);
-      if (!variant) throw new NotFoundException(`Không tìm thấy SKU ${requested.sku} của sản phẩm.`);
+      if (!product)
+        throw new NotFoundException(
+          `Không tìm thấy sản phẩm đang bán: ${requested.productId}`,
+        );
+      const variant = product.variants.find(
+        (item) => item.sku === requested.sku,
+      );
+      if (!variant)
+        throw new NotFoundException(
+          `Không tìm thấy SKU ${requested.sku} của sản phẩm.`,
+        );
       if (variant.stock < requested.quantity) {
         throw new ConflictException(`SKU ${requested.sku} không đủ tồn kho.`);
       }
       if (!Number.isSafeInteger(variant.price) || variant.price < 0) {
-        throw new ConflictException(`Giá của SKU ${requested.sku} không hợp lệ.`);
+        throw new ConflictException(
+          `Giá của SKU ${requested.sku} không hợp lệ.`,
+        );
       }
 
       const lineTotal = variant.price * requested.quantity;
-      totalPrice += lineTotal;
-      if (!Number.isSafeInteger(totalPrice)) throw new ConflictException('Tổng tiền đơn hàng vượt giới hạn.');
+      subtotal += lineTotal;
+      totalQuantity += requested.quantity;
+      if (!Number.isSafeInteger(subtotal))
+        throw new ConflictException('Tổng tiền đơn hàng vượt giới hạn.');
       orderItems.push({
         productId: new Types.ObjectId(requested.productId),
         sku: variant.sku,
@@ -170,13 +386,35 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         price: variant.price,
         quantity: requested.quantity,
         color: variant.color?.name,
-        storage: typeof variant.options?.storage === 'string' ? variant.options.storage : undefined,
+        storage:
+          typeof variant.options?.storage === 'string'
+            ? variant.options.storage
+            : undefined,
         image: variant.color?.images?.[0]?.url,
       });
     }
 
+    const paymentMethod: 'bank' | 'cod' = dto.paymentMethod ?? 'bank';
+    const { shippingFee, shippingInfo, resolvedIds } =
+      await this.resolveShippingQuote(
+        dto.shipping,
+        dto.shippingAddress,
+        subtotal,
+        totalQuantity,
+        paymentMethod,
+      );
+
+    const totalPrice = subtotal + shippingFee;
+    const codAmount = paymentMethod === 'cod' ? subtotal : 0;
+    if (!Number.isSafeInteger(totalPrice)) {
+      throw new ConflictException('Tổng tiền đơn hàng vượt giới hạn.');
+    }
+
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + this.expirationMinutes * 60_000);
+    const expiresAt =
+      paymentMethod === 'bank'
+        ? new Date(now.getTime() + this.expirationMinutes * 60_000)
+        : undefined;
     const baseOrder = {
       userId: new Types.ObjectId(userId),
       items: orderItems,
@@ -184,35 +422,61 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         receiver: dto.shippingAddress.receiver.trim(),
         phone: dto.shippingAddress.phone.trim(),
         detail: dto.shippingAddress.detail.trim(),
+        provinceId: resolvedIds?.provinceId ?? dto.shippingAddress.provinceId,
+        provinceName: dto.shippingAddress.provinceName?.trim(),
+        districtId: resolvedIds?.districtId ?? dto.shippingAddress.districtId,
+        wardId: resolvedIds?.wardId ?? dto.shippingAddress.wardId,
+        wardName: dto.shippingAddress.wardName?.trim(),
       },
+      subtotal,
+      shippingFee,
+      codAmount,
+      ...(shippingInfo ? { shipping: shippingInfo } : {}),
       totalPrice,
       status: 'pending',
-      paymentMethod: 'bank',
+      paymentMethod,
       paymentStatus: 'pending' as const,
       source: dto.source?.trim(),
       metadata: dto.metadata,
-      expiresAt,
+      ...(expiresAt ? { expiresAt } : {}),
     };
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = this.makeOrderCode();
       try {
         await this.orders.create({ ...baseOrder, code });
-        return this.makePaymentResponse(code, totalPrice, expiresAt);
+        return this.makePaymentResponse({
+          paymentMethod,
+          code,
+          subtotal,
+          shippingFee,
+          codAmount,
+          amount: totalPrice,
+          expiresAt,
+          shipping: shippingInfo,
+        });
       } catch (error) {
         if (this.isDuplicateKey(error) && attempt < 4) continue;
         throw error;
       }
     }
-    throw new ConflictException('Không thể tạo mã đơn hàng duy nhất. Vui lòng thử lại.');
+    throw new ConflictException(
+      'Không thể tạo mã đơn hàng duy nhất. Vui lòng thử lại.',
+    );
   }
 
-  private async createPaymentForExistingOrder(dto: CreatePaymentDto, userId: string) {
-    if (!isValidObjectId(dto.orderId)) throw new NotFoundException('Không tìm thấy đơn hàng.');
-    const order = await this.orders.findOne({
-      _id: dto.orderId,
-      userId: new Types.ObjectId(userId),
-    }).exec();
+  private async createPaymentForExistingOrder(
+    dto: CreatePaymentDto,
+    userId: string,
+  ) {
+    if (!isValidObjectId(dto.orderId))
+      throw new NotFoundException('Không tìm thấy đơn hàng.');
+    const order = await this.orders
+      .findOne({
+        _id: dto.orderId,
+        userId: new Types.ObjectId(userId),
+      })
+      .exec();
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
     if (order.status !== 'pending' || order.paymentStatus === 'paid') {
       throw new ConflictException('Đơn hàng không còn chờ thanh toán.');
@@ -221,45 +485,95 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       throw new ConflictException('Đơn hàng đang chờ admin đối soát thủ công.');
     }
 
+    const subtotal = order.subtotal ?? order.totalPrice;
+    const shippingFee = order.shippingFee ?? 0;
+    const paymentMethod: 'bank' | 'cod' = dto.paymentMethod ?? 'bank';
+
     const now = new Date();
     if (
-      order.paymentStatus === 'pending' && order.code && order.expiresAt && order.expiresAt > now
+      paymentMethod === 'bank' &&
+      order.paymentMethod === 'bank' &&
+      order.paymentStatus === 'pending' &&
+      order.code &&
+      order.expiresAt &&
+      order.expiresAt > now
     ) {
-      return this.makePaymentResponse(order.code, order.totalPrice, order.expiresAt);
+      return this.makePaymentResponse({
+        paymentMethod: 'bank',
+        code: order.code,
+        subtotal,
+        shippingFee,
+        codAmount: 0,
+        amount: order.totalPrice,
+        expiresAt: order.expiresAt,
+        shipping: order.shipping,
+      });
     }
 
-    const expiresAt = new Date(now.getTime() + this.expirationMinutes * 60_000);
+    const expiresAt =
+      paymentMethod === 'bank'
+        ? new Date(now.getTime() + this.expirationMinutes * 60_000)
+        : undefined;
+    const codAmount = paymentMethod === 'cod' ? subtotal : 0;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = this.makeOrderCode();
       try {
         order.code = code;
-        order.paymentMethod = 'bank';
+        order.paymentMethod = paymentMethod;
         order.paymentStatus = 'pending';
+        order.codAmount = codAmount;
         order.expiresAt = expiresAt;
         order.source = dto.source?.trim() || order.source;
         if (dto.metadata) order.metadata = dto.metadata;
         await order.save();
-        return this.makePaymentResponse(code, order.totalPrice, expiresAt);
+        return this.makePaymentResponse({
+          paymentMethod,
+          code,
+          subtotal,
+          shippingFee,
+          codAmount,
+          amount: order.totalPrice,
+          expiresAt,
+          shipping: order.shipping,
+        });
       } catch (error) {
         if (this.isDuplicateKey(error) && attempt < 4) continue;
         throw error;
       }
     }
-    throw new ConflictException('Không thể tạo mã đơn hàng duy nhất. Vui lòng thử lại.');
+    throw new ConflictException(
+      'Không thể tạo mã đơn hàng duy nhất. Vui lòng thử lại.',
+    );
   }
 
   private isDuplicateKey(error: unknown) {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 11000
+    );
   }
 
   async getPaymentStatus(code: string) {
-    if (!new RegExp(`^${this.orderPrefix}[A-Z0-9]{8}$`).test(code)) return { status: 'not_found' as const };
-    const order = await this.orders.findOne({ code }, { paymentStatus: 1, expiresAt: 1 }).lean();
+    if (!new RegExp(`^${this.orderPrefix}[A-Z0-9]{8}$`).test(code))
+      return { status: 'not_found' as const };
+    const order = await this.orders
+      .findOne({ code }, { paymentStatus: 1, expiresAt: 1 })
+      .lean();
     if (!order) return { status: 'not_found' as const };
 
-    if (order.paymentStatus === 'pending' && order.expiresAt && order.expiresAt <= new Date()) {
+    if (
+      order.paymentStatus === 'pending' &&
+      order.expiresAt &&
+      order.expiresAt <= new Date()
+    ) {
       await this.orders.updateOne(
-        { _id: order._id, paymentStatus: 'pending', expiresAt: { $lte: new Date() } },
+        {
+          _id: order._id,
+          paymentStatus: 'pending',
+          expiresAt: { $lte: new Date() },
+        },
         { $set: { paymentStatus: 'expired' } },
       );
       return { status: 'expired' as const };
@@ -275,10 +589,19 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     limit?: string;
   }) {
     const page = Math.max(1, Number.parseInt(params.page || '1', 10) || 1);
-    const limit = Math.min(50, Math.max(1, Number.parseInt(params.limit || '20', 10) || 20));
+    const limit = Math.min(
+      50,
+      Math.max(1, Number.parseInt(params.limit || '20', 10) || 20),
+    );
     const filter: Record<string, unknown> = {};
     const validPaymentStatuses = ['pending', 'paid', 'expired'];
-    const validOrderStatuses = ['pending', 'confirmed', 'shipping', 'delivered', 'cancelled'];
+    const validOrderStatuses = [
+      'pending',
+      'confirmed',
+      'shipping',
+      'delivered',
+      'cancelled',
+    ];
 
     if (validPaymentStatuses.includes(params.paymentStatus || '')) {
       filter.paymentStatus = params.paymentStatus;
@@ -301,7 +624,9 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     const [data, total] = await Promise.all([
       this.orders
         .find(filter)
-        .select('code userId items shippingAddress totalPrice status paymentMethod paymentStatus createdAt updatedAt expiresAt paidAt sepayTransactionId referenceCode receivedAmount manualReview manualReviewReason source')
+        .select(
+          'code userId items shippingAddress subtotal shippingFee codAmount shipping totalPrice status paymentMethod paymentStatus createdAt updatedAt expiresAt paidAt sepayTransactionId referenceCode receivedAmount manualReview manualReviewReason source',
+        )
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -318,13 +643,19 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     rawBody: Buffer | undefined,
     payload: SepayPayload,
   ) {
-    const hmacFailure = this.getHmacFailureReason(signature, timestamp, rawBody);
+    const hmacFailure = this.getHmacFailureReason(
+      signature,
+      timestamp,
+      rawBody,
+    );
     if (hmacFailure) {
       this.logger.warn(`Rejected SePay webhook: ${hmacFailure}`);
       throw new UnauthorizedException('Invalid SePay webhook signature.');
     }
 
-    this.logger.log(`Received SePay webhook transaction ${String(payload?.id ?? 'unknown')}.`);
+    this.logger.log(
+      `Received SePay webhook transaction ${String(payload?.id ?? 'unknown')}.`,
+    );
     if (
       (typeof payload?.id !== 'number' && typeof payload?.id !== 'string') ||
       !Number.isFinite(Number(payload.id)) ||
@@ -347,22 +678,35 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       });
     } catch (error) {
       if (this.isDuplicateKey(error)) {
-        const previous = await this.webhookLogs.findOne({ transactionId }).lean();
+        const previous = await this.webhookLogs
+          .findOne({ transactionId })
+          .lean();
         if (!previous) return { success: true };
-        if (['processed', 'ignored', 'manual_review'].includes(previous.status)) {
+        if (
+          ['processed', 'ignored', 'manual_review'].includes(previous.status)
+        ) {
           return { success: true };
         }
-        const staleProcessing = previous.status === 'processing' &&
-          previous.updatedAt && previous.updatedAt < new Date(Date.now() - 120_000);
-        if (previous.status !== 'failed' && !staleProcessing) return { success: true };
-        const claimed = await this.webhookLogs.findOneAndUpdate(
-          { _id: previous._id, status: previous.status },
-          {
-            $set: { status: 'processing', payload, transferType: payload.transferType },
-            $unset: { error: 1 },
-          },
-          { new: true },
-        ).exec();
+        const staleProcessing =
+          previous.status === 'processing' &&
+          previous.updatedAt &&
+          previous.updatedAt < new Date(Date.now() - 120_000);
+        if (previous.status !== 'failed' && !staleProcessing)
+          return { success: true };
+        const claimed = await this.webhookLogs
+          .findOneAndUpdate(
+            { _id: previous._id, status: previous.status },
+            {
+              $set: {
+                status: 'processing',
+                payload,
+                transferType: payload.transferType,
+              },
+              $unset: { error: 1 },
+            },
+            { new: true },
+          )
+          .exec();
         if (!claimed) return { success: true };
         log = claimed;
       } else {
@@ -383,7 +727,11 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         return { success: true };
       }
       if (payload.accountNumber !== this.bankAccount) {
-        await finish('ignored', undefined, 'Destination account did not match configuration.');
+        await finish(
+          'ignored',
+          undefined,
+          'Destination account did not match configuration.',
+        );
         return { success: true };
       }
 
@@ -401,14 +749,19 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       }
 
       const now = new Date();
-      const transactionAt = this.parseSepayTransactionTime(payload.transactionDate);
+      const transactionAt = this.parseSepayTransactionTime(
+        payload.transactionDate,
+      );
       const paidBeforeDeadline = Boolean(
         order.expiresAt &&
-        (transactionAt ? transactionAt <= order.expiresAt : order.expiresAt > now),
+        (transactionAt
+          ? transactionAt <= order.expiresAt
+          : order.expiresAt > now),
       );
       const expired = !paidBeforeDeadline;
       const retryWasAlreadyExpired =
-        order.paymentStatus === 'expired' && Boolean(transactionAt && paidBeforeDeadline);
+        order.paymentStatus === 'expired' &&
+        Boolean(transactionAt && paidBeforeDeadline);
       if (order.paymentStatus === 'paid') {
         await finish('ignored', code, 'Order was already paid.');
         return { success: true };
@@ -419,14 +772,18 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         expired ||
         payload.transferAmount < order.totalPrice
       ) {
-        const reason = order.paymentStatus === 'expired' || expired
+        const reason =
+          order.paymentStatus === 'expired' || expired
             ? 'Payment arrived after the order expired.'
             : order.status !== 'pending'
               ? `Order fulfillment status is ${order.status}.`
               : order.paymentStatus !== 'pending'
-                ? `Order payment status is ${order.paymentStatus}.`
+                ? `Order payment status is ${String(order.paymentStatus)}.`
                 : 'Transfer amount is less than the order total.';
-        if (order.paymentStatus === 'pending' || order.paymentStatus === 'expired') {
+        if (
+          order.paymentStatus === 'pending' ||
+          order.paymentStatus === 'expired'
+        ) {
           await this.orders.updateOne(
             { _id: order._id, paymentStatus: { $in: ['pending', 'expired'] } },
             {
@@ -444,37 +801,42 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         } else {
           await finish('ignored', code, reason);
         }
-        this.logger.warn(`SePay transaction ${transactionId} requires review: ${reason}`);
+        this.logger.warn(
+          `SePay transaction ${transactionId} requires review: ${reason}`,
+        );
         return { success: true };
       }
 
-      const paid = await this.orders.findOneAndUpdate(
-        {
-          _id: order._id,
-          status: 'pending',
-          paymentStatus: retryWasAlreadyExpired ? 'expired' : 'pending',
-          expiresAt: transactionAt ? { $gte: transactionAt } : { $gt: now },
-          totalPrice: { $lte: payload.transferAmount },
-        },
-        {
-          $set: {
-            paymentStatus: 'paid',
-            paidAt: transactionAt ?? now,
-            sepayTransactionId: transactionId,
-            referenceCode: payload.referenceCode,
-            receivedAmount: payload.transferAmount,
-            manualReview: false,
+      const paid = await this.orders
+        .findOneAndUpdate(
+          {
+            _id: order._id,
+            status: 'pending',
+            paymentStatus: retryWasAlreadyExpired ? 'expired' : 'pending',
+            expiresAt: transactionAt ? { $gte: transactionAt } : { $gt: now },
+            totalPrice: { $lte: payload.transferAmount },
           },
-          $unset: { manualReviewReason: 1 },
-        },
-        { new: true },
-      ).exec();
+          {
+            $set: {
+              paymentStatus: 'paid',
+              paidAt: transactionAt ?? now,
+              sepayTransactionId: transactionId,
+              referenceCode: payload.referenceCode,
+              receivedAmount: payload.transferAmount,
+              manualReview: false,
+            },
+            $unset: { manualReviewReason: 1 },
+          },
+          { new: true },
+        )
+        .exec();
 
       if (!paid) {
         const current = await this.orders.findById(order._id).lean();
-        const reason = current?.paymentStatus === 'paid'
-          ? 'Order was paid by another transaction.'
-          : 'Order changed while this transaction was being processed.';
+        const reason =
+          current?.paymentStatus === 'paid'
+            ? 'Order was paid by another transaction.'
+            : 'Order changed while this transaction was being processed.';
         await finish('ignored', code, reason);
         return { success: true };
       }
@@ -482,14 +844,19 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       await finish('processed', code);
       return { success: true };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown processing error.';
-      this.logger.error(`Failed to process SePay transaction ${transactionId}: ${message}`);
+      const message =
+        error instanceof Error ? error.message : 'Unknown processing error.';
+      this.logger.error(
+        `Failed to process SePay transaction ${transactionId}: ${message}`,
+      );
       try {
         log.status = 'failed';
         log.error = message;
         await log.save();
       } catch {
-        this.logger.error(`Could not update webhook log for transaction ${transactionId}.`);
+        this.logger.error(
+          `Could not update webhook log for transaction ${transactionId}.`,
+        );
       }
       throw error;
     }
@@ -506,13 +873,16 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     const timestampSeconds = Number(timestamp);
     const signatureHex = signature?.match(/^sha256=([0-9a-f]{64})$/i)?.[1];
     if (!secret) return 'SEPAY_WEBHOOK_SECRET is not configured.';
-    if (!signature || !timestamp || !rawBody) return 'Signature headers or raw request body are missing.';
-    if (!Number.isInteger(timestampSeconds)) return 'X-SePay-Timestamp is not a Unix timestamp in seconds.';
+    if (!signature || !timestamp || !rawBody)
+      return 'Signature headers or raw request body are missing.';
+    if (!Number.isInteger(timestampSeconds))
+      return 'X-SePay-Timestamp is not a Unix timestamp in seconds.';
     const timestampAgeSeconds = Math.abs(Date.now() / 1000 - timestampSeconds);
     if (timestampAgeSeconds > 300) {
       return `X-SePay-Timestamp is outside the allowed 5-minute window (${Math.round(timestampAgeSeconds)} seconds).`;
     }
-    if (!signatureHex) return 'X-SePay-Signature does not use the expected sha256=<hex> format.';
+    if (!signatureHex)
+      return 'X-SePay-Signature does not use the expected sha256=<hex> format.';
 
     const expected = createHmac('sha256', secret)
       .update(timestamp)
@@ -520,7 +890,10 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       .update(rawBody)
       .digest();
     const actual = Buffer.from(signatureHex, 'hex');
-    if (actual.length !== expected.length || !timingSafeEqual(expected, actual)) {
+    if (
+      actual.length !== expected.length ||
+      !timingSafeEqual(expected, actual)
+    ) {
       return 'HMAC does not match the configured secret and raw request body.';
     }
     return undefined;
@@ -528,9 +901,14 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
 
   private findOrderCode(payload: SepayPayload) {
     let candidate: string | undefined;
-    const escapedPrefix = this.orderPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedPrefix = this.orderPrefix.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      '\\$&',
+    );
     if (payload.code === null) {
-      candidate = payload.content?.match(new RegExp(`${escapedPrefix}[A-Z0-9]{8}`, 'i'))?.[0];
+      candidate = payload.content?.match(
+        new RegExp(`${escapedPrefix}[A-Z0-9]{8}`, 'i'),
+      )?.[0];
     } else if (typeof payload.code === 'string') {
       candidate = payload.code;
     }
@@ -541,13 +919,25 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private parseSepayTransactionTime(value?: string) {
-    const match = value?.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+    const match = value?.match(
+      /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/,
+    );
     if (!match) return undefined;
 
-    const [, yearText, monthText, dayText, hourText, minuteText, secondText] = match;
-    const parts = [yearText, monthText, dayText, hourText, minuteText, secondText].map(Number);
+    const [, yearText, monthText, dayText, hourText, minuteText, secondText] =
+      match;
+    const parts = [
+      yearText,
+      monthText,
+      dayText,
+      hourText,
+      minuteText,
+      secondText,
+    ].map(Number);
     const [year, month, day, hour, minute, second] = parts;
-    const localTimeAsUtc = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+    const localTimeAsUtc = new Date(
+      Date.UTC(year, month - 1, day, hour, minute, second),
+    );
     if (
       localTimeAsUtc.getUTCFullYear() !== year ||
       localTimeAsUtc.getUTCMonth() !== month - 1 ||
@@ -565,15 +955,23 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
 
   private async expirePendingOrders() {
     try {
-      const result = await this.orders.updateMany(
-        { paymentStatus: 'pending', expiresAt: { $lte: new Date() } },
-        { $set: { paymentStatus: 'expired' } },
-      ).exec();
+      const result = await this.orders
+        .updateMany(
+          {
+            paymentMethod: 'bank',
+            paymentStatus: 'pending',
+            expiresAt: { $lte: new Date() },
+          },
+          { $set: { paymentStatus: 'expired' } },
+        )
+        .exec();
       if (result.modifiedCount > 0) {
         this.logger.log(`Expired ${result.modifiedCount} pending payment(s).`);
       }
     } catch (error) {
-      this.logger.error(`Could not expire pending payments: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      this.logger.error(
+        `Could not expire pending payments: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
     }
   }
 }

@@ -155,6 +155,19 @@ db.createCollection("orders", {
                 totalPrice: { bsonType: "number", minimum: 0 },
                 paymentMethod: { enum: ["cod", "bank"] },
                 status: { enum: ["pending", "confirmed", "shipping", "delivered", "cancelled"] },
+                // === SEPAY: CAC TRUONG MOI TRONG ORDERS ===
+                paymentStatus: { enum: ["pending", "paid", "expired"] },
+                code: { bsonType: "string" },
+                source: { bsonType: "string" },
+                metadata: { bsonType: "object" },
+                expiresAt: { bsonType: "date" },
+                paidAt: { bsonType: "date" },
+                sepayTransactionId: { bsonType: "string" },
+                referenceCode: { bsonType: "string" },
+                receivedAmount: { bsonType: "number", minimum: 0 },
+                manualReview: { bsonType: "bool" },
+                manualReviewReason: { bsonType: "string" },
+                // === HET CAC TRUONG SEPAY ===
                 createdAt: { bsonType: "date" },
                 shippingAddress: {
                     bsonType: "object",
@@ -188,6 +201,27 @@ db.createCollection("orders", {
     }
 })
 
+// === SEPAY: COLLECTION MOI DE LUU WEBHOOK VA CHONG XU LY TRUNG ===
+db.createCollection("webhook_logs", {
+    validator: {
+        $jsonSchema: {
+            bsonType: "object",
+            required: ["transactionId", "status"],
+            properties: {
+                transactionId: { bsonType: "string" },
+                status: { enum: ["processing", "processed", "ignored", "manual_review", "failed"] },
+                code: { bsonType: "string" },
+                transferType: { bsonType: "string" },
+                payload: { bsonType: "object" },
+                error: { bsonType: "string" },
+                createdAt: { bsonType: "date" },
+                updatedAt: { bsonType: "date" }
+            }
+        }
+    }
+})
+// === HET COLLECTION MOI webhook_logs ===
+
 db.categories.createIndex({ slug: 1 }, { unique: true })
 db.products.createIndex({ slug: 1 }, { unique: true })
 db.products.createIndex({ categoryId: 1 })
@@ -199,3 +233,6 @@ db.users.createIndex({ email: 1 }, { unique: true, sparse: true })
 db.users.createIndex({ username: 1 }, { unique: true, sparse: true })
 db.carts.createIndex({ userId: 1 }, { unique: true })
 db.orders.createIndex({ userId: 1, createdAt: -1 })
+// === SEPAY: CAC INDEX MOI, DAM BAO MA DON VA MA GIAO DICH KHONG BI TRUNG ===
+db.orders.createIndex({ code: 1 }, { unique: true, sparse: true })
+db.webhook_logs.createIndex({ transactionId: 1 }, { unique: true })
