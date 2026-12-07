@@ -4,108 +4,49 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { isValidObjectId, Model, Types } from 'mongoose';
-import { Readable } from 'stream';
-import { Category, CategoryDocument } from '../categories/schemas/category.schema';
+import { CategoriesService } from '../categories/categories.service';
+import { CloudinaryService } from '../common/cloudinary/cloudinary.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { ProductVariantDto } from './dto/product-variant.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Product, ProductDocument } from './schemas/product.schema';
 import 'multer';
 
+const PRODUCT_IMAGE_FOLDER = 'collectly-store/products';
+
+type MongoWriteError = {
+  code?: number;
+  message?: string;
+  keyPattern?: Record<string, unknown>;
+  errInfo?: { details?: unknown };
+};
+
 @Injectable()
 export class ProductsService {
   constructor(
-    @InjectModel(Product.name) private readonly products: Model<ProductDocument>,
-    @InjectModel(Category.name) private readonly categoryModel: Model<CategoryDocument>,
-    private readonly configService: ConfigService,
+    @InjectModel(Product.name)
+    private readonly products: Model<ProductDocument>,
+    private readonly categories: CategoriesService,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
-  private ensureCloudinaryConfig() {
-    const cloudName =
-      this.configService.get<string>('CLOUDINARY_CLOUD_NAME') ||
-      process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey =
-      this.configService.get<string>('CLOUDINARY_API_KEY') ||
-      process.env.CLOUDINARY_API_KEY;
-    const apiSecret =
-      this.configService.get<string>('CLOUDINARY_API_SECRET') ||
-      process.env.CLOUDINARY_API_SECRET;
-
-    if (!cloudName || !apiKey || !apiSecret) {
-      throw new BadRequestException(
-        'Chưa cấu hình thông tin Cloudinary (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET)',
-      );
-    }
-
-    cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret,
-    });
+  uploadImage(file?: Express.Multer.File) {
+    return this.cloudinary.uploadImage(file, PRODUCT_IMAGE_FOLDER);
   }
 
-  private validateImageFile(
-    file?: Express.Multer.File,
-  ): asserts file is Express.Multer.File {
-    if (!file || !file.buffer) {
-      throw new BadRequestException('Vui lòng chọn file ảnh để tải lên');
-    }
-
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedMimeTypes.includes(file.mimetype)) {
-      throw new BadRequestException(
-        `Định dạng file không hợp lệ (${file.mimetype}). Chỉ chấp nhận image/jpeg, image/png, image/webp`,
-      );
-    }
-
-    const maxSize = 5 * 1024 * 1024; // 5MB
-    if (file.size > maxSize) {
-      throw new BadRequestException(
-        `Dung lượng ảnh (${(file.size / (1024 * 1024)).toFixed(2)}MB) vượt quá giới hạn tối đa 5MB`,
-      );
-    }
-  }
-
-  async uploadImage(file?: Express.Multer.File): Promise<{ url: string; publicId: string }> {
-    this.validateImageFile(file);
-    this.ensureCloudinaryConfig();
-
-    return new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'collectly-store/products',
-          resource_type: 'image',
-        },
-        (error, result) => {
-          if (error || !result) {
-            return reject(
-              new BadRequestException(
-                `Upload ảnh lên Cloudinary thất bại: ${error?.message || 'Unknown error'}`,
-              ),
-            );
-          }
-          resolve({
-            url: result.secure_url,
-            publicId: result.public_id,
-          });
-        },
-      );
-
-      Readable.from(file.buffer).pipe(uploadStream);
-    });
-  }
-
-  async uploadImages(files?: Express.Multer.File[]): Promise<{ urls: string[] }> {
+  async uploadImages(
+    files?: Express.Multer.File[],
+  ): Promise<{ urls: string[] }> {
     if (!files || files.length === 0) {
-      throw new BadRequestException('Vui lòng chọn ít nhất một file ảnh để tải lên');
+      throw new BadRequestException(
+        'Vui lòng chọn ít nhất một file ảnh để tải lên',
+      );
     }
 
     for (const file of files) {
-      this.validateImageFile(file);
+      this.cloudinary.validateImageFile(file);
     }
 
     const uploadPromises = files.map((file) => this.uploadImage(file));
@@ -121,7 +62,7 @@ export class ProductsService {
       throw new BadRequestException('categoryId không hợp lệ');
     }
 
-    const category = await this.categoryModel.findById(categoryId).lean();
+    const category = await this.categories.findByIdOrNull(categoryId);
     if (!category) {
       throw new BadRequestException('Danh mục không tồn tại');
     }
@@ -148,7 +89,9 @@ export class ProductsService {
         throw new BadRequestException('Mã SKU không được để trống');
       }
       if (skuSet.has(sku)) {
-        throw new BadRequestException(`Mã SKU "${sku}" bị trùng lặp trong cùng sản phẩm`);
+        throw new BadRequestException(
+          `Mã SKU "${sku}" bị trùng lặp trong cùng sản phẩm`,
+        );
       }
       skuSet.add(sku);
     }
@@ -171,12 +114,16 @@ export class ProductsService {
     }
   }
 
-  private handleMongoError(error: any): never {
+  private handleMongoError(raw: unknown): never {
+    const error = raw as MongoWriteError | undefined;
     if (error?.code === 11000) {
       if (error.keyPattern?.slug || error.message?.includes('slug')) {
         throw new ConflictException('Slug sản phẩm đã tồn tại');
       }
-      if (error.keyPattern?.['variants.sku'] || error.message?.includes('sku')) {
+      if (
+        error.keyPattern?.['variants.sku'] ||
+        error.message?.includes('sku')
+      ) {
         throw new ConflictException('Mã SKU đã tồn tại trong hệ thống');
       }
       throw new ConflictException('Dữ liệu sản phẩm bị trùng lặp');
@@ -185,9 +132,11 @@ export class ProductsService {
       const details = error?.errInfo?.details
         ? JSON.stringify(error.errInfo.details)
         : error?.message;
-      throw new BadRequestException(`Dữ liệu không khớp schema database (code 121): ${details}`);
+      throw new BadRequestException(
+        `Dữ liệu không khớp schema database (code 121): ${details}`,
+      );
     }
-    throw error;
+    throw raw;
   }
 
   async findAll(params: {
@@ -240,11 +189,23 @@ export class ProductsService {
     return product;
   }
 
+  /** Dùng cho module khác (orders): lấy các sản phẩm đang bán theo danh sách ID. */
+  findActiveByIds(ids: string[]) {
+    return this.products
+      .find({
+        _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
+        isActive: true,
+      })
+      .lean();
+  }
+
   async create(dto: CreateProductDto) {
     await this.validateCategory(dto.categoryId);
 
     const normalizedSlug = dto.slug.trim().toLowerCase();
-    const existingSlug = await this.products.findOne({ slug: normalizedSlug }).lean();
+    const existingSlug = await this.products
+      .findOne({ slug: normalizedSlug })
+      .lean();
     if (existingSlug) {
       throw new ConflictException(`Slug "${dto.slug}" đã tồn tại`);
     }

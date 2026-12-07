@@ -12,13 +12,33 @@ import { CreateAccountDto } from './dto/create-account.dto';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
-  @Post('register') register(@Body() dto: RegisterDto) { return this.auth.register(dto); }
-  @Post('admin/accounts') @UseGuards(JwtAuthGuard, AdminGuard) createAccount(@Body() dto: CreateAccountDto) {
+  @Post('register') register(@Body() dto: RegisterDto) {
+    return this.auth.register(dto);
+  }
+  @Post('admin/accounts') @UseGuards(JwtAuthGuard, AdminGuard) createAccount(
+    @Body() dto: CreateAccountDto,
+  ) {
     return this.auth.createAccount(dto);
   }
-  @Post('google/register') registerWithGoogle(@Body('credential') credential: string) { return this.auth.registerWithGoogle(credential); }
-  @Post('login') login(@Body() dto: LoginDto) { return this.auth.login(dto); }
-  @Post('forgot-password') requestPasswordReset(@Body() dto: ForgotPasswordDto) { return this.auth.requestPasswordReset(dto); }
-  @Post('verify-reset-otp') verifyPasswordResetOtp(@Body() dto: VerifyResetOtpDto) { return this.auth.verifyPasswordResetOtp(dto); }
-  @Post('reset-password') resetPassword(@Body() dto: ResetPasswordDto) { return this.auth.resetPassword(dto); }
+  @Post('google/register') registerWithGoogle(
+    @Body('credential') credential: string,
+  ) {
+    return this.auth.registerWithGoogle(credential);
+  }
+  @Post('login') login(@Body() dto: LoginDto) {
+    return this.auth.login(dto);
+  }
+  @Post('forgot-password') requestPasswordReset(
+    @Body() dto: ForgotPasswordDto,
+  ) {
+    return this.auth.requestPasswordReset(dto);
+  }
+  @Post('verify-reset-otp') verifyPasswordResetOtp(
+    @Body() dto: VerifyResetOtpDto,
+  ) {
+    return this.auth.verifyPasswordResetOtp(dto);
+  }
+  @Post('reset-password') resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
+  }
 }

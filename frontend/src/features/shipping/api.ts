@@ -79,9 +79,7 @@ export const calculateShippingPrices = (request: CalculateShippingPricesRequest)
     body: JSON.stringify(request),
   });
 
-export const calculateShippingPriceByIds = (
-  request: CalculateShippingPriceByIdsRequest,
-) =>
+export const calculateShippingPriceByIds = (request: CalculateShippingPriceByIdsRequest) =>
   api<ShippingFeeQuote>("/shipping/price", {
     method: "POST",
     body: JSON.stringify(request),

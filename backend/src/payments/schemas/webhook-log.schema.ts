@@ -8,7 +8,10 @@ export class WebhookLog {
   @Prop({ required: true, unique: true, index: true })
   transactionId: string;
 
-  @Prop({ enum: ['processing', 'processed', 'ignored', 'manual_review', 'failed'], default: 'processing' })
+  @Prop({
+    enum: ['processing', 'processed', 'ignored', 'manual_review', 'failed'],
+    default: 'processing',
+  })
   status: string;
 
   @Prop() code?: string;

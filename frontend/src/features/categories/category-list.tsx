@@ -1,43 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { ErrorMessage, LoadingMessage } from "@/components/feedback";
-import { getCategories } from "./api";
-import type { Category } from "./types";
-// The project's Turbopack rule emits CSS as global styles, without CSS Module exports.
+import { CategoryImage } from "./components/category-image";
+import { useCategories } from "./hooks/useCategories";
+// Turbopack của dự án xuất CSS dạng global, không có export CSS Module.
 import "./category-list.css";
 
-function CategoryImage({ image, name }: { image?: string; name: string }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="collectly-category-visual">
-      {image && !failed ? (
-        // Use the remote URL directly without changing the shared Next.js image configuration.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" width={160} height={160} loading="lazy" onError={() => setFailed(true)} className="collectly-category-image" />
-      ) : (
-        <span className="collectly-category-placeholder" aria-hidden="true">{name.trim().charAt(0).toLocaleUpperCase("vi-VN") || "?"}</span>
-      )}
-    </span>
-  );
-}
-
+/** Dải danh mục cuộn ngang, mỗi mục dẫn tới /products?category=… */
 export function CategoryList() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active = true;
-    getCategories()
-      .then((data) => { if (active) setCategories(data); })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được danh mục."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
-  if (loading) return <div role="status"><LoadingMessage /></div>;
+  const { categories, error, loading } = useCategories();
+
+  if (loading)
+    return (
+      <div role="status">
+        <LoadingMessage />
+      </div>
+    );
   if (error) return <ErrorMessage>{error}</ErrorMessage>;
-  if (!categories.length) return <div className="empty-state"><span>◌</span><h2>Danh mục đang được cập nhật</h2><p>Quay lại sau để khám phá các bộ sưu tập mới.</p></div>;
+  if (!categories.length)
+    return (
+      <EmptyState
+        icon="◌"
+        title="Danh mục đang được cập nhật"
+        description="Quay lại sau để khám phá các bộ sưu tập mới."
+      />
+    );
+
   return (
     <ul className="collectly-category-list" aria-label="Danh mục sản phẩm" tabIndex={0}>
       {categories.map((category) => (

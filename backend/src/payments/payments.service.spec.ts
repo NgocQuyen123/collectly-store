@@ -1,20 +1,24 @@
 import { BadRequestException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Model } from 'mongoose';
-import type { ProductDocument } from '../products/schemas/product.schema';
+import { OrderCodeService } from '../orders/order-code.service';
+import { OrderItemsService } from '../orders/order-items.service';
+import type { OrderReconciliationService } from '../orders/order-reconciliation.service';
+import { OrderShippingQuoteService } from '../orders/order-shipping-quote.service';
+import { OrdersService } from '../orders/orders.service';
+import type { OrderDocument } from '../orders/schemas/order.schema';
+import type { ProductsService } from '../products/products.service';
 import type { ShippingService } from '../shipping/shipping.service';
 import { PaymentsService } from './payments.service';
-import type { OrderDocument } from './schemas/order.schema';
-import type { WebhookLogDocument } from './schemas/webhook-log.schema';
 
 jest.mock('@nestjs/config', () => ({ ConfigService: class ConfigService {} }));
 jest.mock('@nestjs/mongoose', () => ({ InjectModel: () => () => undefined }));
-jest.mock('./schemas/order.schema', () => ({ Order: class Order {} }));
-jest.mock('./schemas/webhook-log.schema', () => ({
-  WebhookLog: class WebhookLog {},
+jest.mock('../orders/schemas/order.schema', () => ({ Order: class Order {} }));
+jest.mock('../products/products.service', () => ({
+  ProductsService: class ProductsService {},
 }));
-jest.mock('../products/schemas/product.schema', () => ({
-  Product: class Product {},
+jest.mock('../shipping/shipping.service', () => ({
+  ShippingService: class ShippingService {},
 }));
 
 describe('PaymentsService shipping integration', () => {
@@ -22,40 +26,37 @@ describe('PaymentsService shipping integration', () => {
   const userId = '507f1f77bcf86cd799439022';
 
   function createService() {
-    const productModel = {
-      find: jest.fn().mockReturnValue({
-        lean: jest.fn().mockResolvedValue([
-          {
-            _id: { toString: () => productId },
-            name: 'iPhone 16 Pro',
-            isActive: true,
-            variants: [
-              {
-                sku: 'IP16P-256',
-                price: 25_000_000,
-                stock: 5,
-                color: {
-                  name: 'Titan Đen',
-                  hex: '#111111',
-                  images: [
-                    {
-                      url: 'https://res.cloudinary.com/demo/image/upload/a.jpg',
-                    },
-                  ],
-                },
-                options: { storage: '256GB' },
+    const productsService = {
+      findActiveByIds: jest.fn().mockResolvedValue([
+        {
+          _id: { toString: () => productId },
+          name: 'iPhone 16 Pro',
+          isActive: true,
+          variants: [
+            {
+              sku: 'IP16P-256',
+              price: 25_000_000,
+              stock: 5,
+              color: {
+                name: 'Titan Đen',
+                hex: '#111111',
+                images: [
+                  {
+                    url: 'https://res.cloudinary.com/demo/image/upload/a.jpg',
+                  },
+                ],
               },
-            ],
-          },
-        ]),
-      }),
+              options: { storage: '256GB' },
+            },
+          ],
+        },
+      ]),
     };
 
     const orderModel = {
       create: jest.fn((doc: Record<string, unknown>) => Promise.resolve(doc)),
     };
 
-    const webhookModel = {};
     const config = {
       get: jest.fn((key: string) => {
         const defaults: Record<string, string> = {
@@ -73,13 +74,17 @@ describe('PaymentsService shipping integration', () => {
       calculatePriceByIds: jest.fn(),
     };
 
-    const service = new PaymentsService(
-      productModel as unknown as Model<ProductDocument>,
+    const ordersService = new OrdersService(
       orderModel as unknown as Model<OrderDocument>,
-      webhookModel as unknown as Model<WebhookLogDocument>,
+      new OrderItemsService(productsService as unknown as ProductsService),
+      new OrderShippingQuoteService(
+        shippingService as unknown as ShippingService,
+      ),
+      new OrderCodeService(config),
+      {} as OrderReconciliationService,
       config,
-      shippingService as unknown as ShippingService,
     );
+    const service = new PaymentsService(ordersService, config);
 
     return { service, orderModel, shippingService };
   }

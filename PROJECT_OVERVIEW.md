@@ -18,6 +18,67 @@ Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng 
 
 **Quy ước cập nhật báo cáo:** sau mỗi nhiệm vụ trong project, cập nhật file này với phần đã làm, file thay đổi, kết quả kiểm tra thực tế và việc còn tồn tại trước khi kết thúc.
 
+## Tách component / use case để dễ bảo trì (07/12/2026, đợt 2)
+
+- **Đã làm (frontend):**
+  - UI kit admin dùng chung `features/admin/components/`: `AdminPageHeader`, `AdminAlert` (có nút đóng), `MetaBox`, `Pagination`, `TableStateRow`, `SlideOver`, `form-styles.ts`.
+  - `admin/orders` (360 dòng) → `hooks/useAdminOrders` + `OrderFilters`, `OrdersTable`, `OrderDetailDrawer`, `PaymentBadge`, `order-labels.ts`.
+  - `admin/accounts` (321 dòng) → `useAdminAccounts`, `useAccountSelection`, `AccountsToolbar`, `BulkActionsBar`, `AccountsTable`, `AccountRoleCell`; form tạo tài khoản sang `account-create-form.tsx`.
+  - `admin/products`:
+    - `variant-accordion` (589 dòng) → `VariantItem`, `VariantItemHeader`, `VariantPricingFields`, `VariantColorFields`, `VariantOptionsEditor`, `VariantImageGallery` + `variant-utils.ts`.
+    - `product-form` (479 dòng) → `useProductForm`, `useSlugEditor`, `ProductBasicInfo`, `SlugEditor`, `PublishBox`, `ProductPreviewCard`.
+    - `admin-products` → `useAdminProducts`.
+    - Logic thuần: `product-form-model.ts` (Product ↔ form, payload), `product-form-validation.ts`, `standard-options.ts`, `category-groups.ts` (bỏ logic gom danh mục bị lặp ở 2 nơi).
+    - `product-list-table` → `ProductListToolbar`, `ProductRow`.
+  - `admin-shell` (287 dòng) → `shell/admin-navigation.ts` (menu dạng cấu hình), `AdminSidebar`, `AdminMobileNav`, `AdminTopbar`, `useAdminGuard`, `useSubmenus`.
+  - `admin/categories` → `useAdminCategories`, `useCategoryForm`, `useCategoryImage`, `CategoryList`, `CategoryImageFields`.
+  - `auth-form` (385 dòng) → `LoginForm`, `RegisterForm`, `AuthLayout`, `GoogleSignupButton`, `useLoginForm`, `useRegisterForm`, `useSaveSession`.
+  - `forgot-password` → `useForgotPassword`, `useCountdown`, `OtpInput`, `otp.ts` (hàm thuần).
+  - Storefront:
+    - `ProductCard`, `VariantPicker`, `QuantityStepper`, `useProducts`, `useProductDetail`, `useCategories`.
+    - `components/empty-state.tsx`, `components/page-heading.tsx`.
+    - Trang chủ tách `features/home` (`HomeHero`, `FeaturedSection`, `Manifesto`).
+    - `app/page.tsx`, `app/products/page.tsx`, `app/categories/page.tsx` chỉ còn render component.
+  - `lib/format.ts` thêm `formatDateTime`; bỏ `formatVND`/`formatMoney` trùng lặp, dùng `money`. Prettier toàn `frontend/src`.
+- **Đã làm (backend):**
+  - `orders.service.ts` (396 → 209 dòng) tách theo use case:
+    - `order-items.service.ts`: kiểm kho, tính tiền.
+    - `order-code.ts` + `order-code.service.ts`: sinh mã, retry khi trùng; có spec.
+    - `order-reconciliation.service.ts`: `markPaid`, `flagForManualReview`, `expireIfOverdue`, `expirePendingBankOrders`.
+  - Webhook SePay và job hết hạn đơn gọi `OrderReconciliationService`.
+  - `isDuplicateKey` chuyển sang `common/mongo/mongo-errors.ts`.
+- **Thay đổi hành vi nhỏ (có chủ đích):**
+  - Thông báo admin thống nhất cỡ chữ 13px, có bóng nhẹ.
+  - Menu mobile admin dùng cùng cấu hình và thứ tự với sidebar. Bỏ link "Danh mục" lặp, vì đã có trong nhóm Sản phẩm.
+  - Sau khi bấm "Gửi lại mã" OTP, ô OTP được dựng lại và focus ô đầu.
+  - Form sản phẩm thu hồi URL blob của bản form mới nhất khi rời trang (trước đây chỉ của bản đầu tiên).
+  - API route, payload và nghiệp vụ không đổi.
+- **Kiểm tra thực tế:**
+  - Frontend: `npx tsc --noEmit` sạch, `npm run lint` sạch, `npm run build` thành công 22 route.
+  - Backend: `npx tsc --noEmit` sạch, ESLint sạch, `npx jest` 9 suite / 68 test qua (thêm `order-code.spec.ts`), `npm run build` qua.
+  - Chạy `node dist/main.js` trên cổng phụ (cổng 4000 đang có tiến trình khác của người dùng, không động tới). DI khởi tạo đủ module.
+    - `GET /api/products` 200.
+    - `GET /api/payments/:code/status` trả `not_found` đúng.
+    - `/api/admin/orders` 401 khi thiếu token.
+    - `POST /api/sepay-webhook` 401 khi sai chữ ký.
+- **Việc còn tồn tại:**
+  - Chưa kiểm thử bằng trình duyệt các màn admin, auth và checkout sau khi tách.
+  - Tồn kho vẫn chưa trừ/hoàn.
+  - `shipping.service.ts` khoảng 320 dòng.
+  - Một số trang khách dùng Tailwind thay vì class `globals.css`.
+  - Chi tiết xem mục 5 `docs/ARCHITECTURE.md`.
+
+## Refactor theo kiến trúc Modular Monolith + Feature-based (07/12/2026)
+
+- **Đã làm:**
+  - Viết chuẩn kiến trúc `docs/ARCHITECTURE.md`, luật cho AI/người đóng góp `AGENTS.md`, `CLAUDE.md`.
+  - Backend: tách module `orders` (collection `orders`: tạo đơn, cấp mã thanh toán, trạng thái, job hết hạn, đối soát, `GET /api/admin/orders`) khỏi `payments` (QR SePay, webhook, `webhook_logs`). `payments` gọi `OrdersService`; `orders` gọi `ProductsService.findActiveByIds`; `products` gọi `CategoriesService.findByIdOrNull` — không module nào còn inject Model của module khác.
+  - Backend `common/`: `CloudinaryService` dùng chung (bỏ code upload bị copy ở products/categories), `@CurrentUser()`, `FixedWindowRateLimiter`. Auth/SMTP/Mongo URI đọc qua `ConfigService`. Hàm thuần SePay tách ra `payments/sepay-payload.ts` kèm test.
+  - Frontend: `lib/auth-storage.ts` (thay mọi `localStorage` trực tiếp), `lib/api.ts` hỗ trợ `FormData` + `uploadFile` (bỏ 2 hàm upload tự `fetch`), `lib/format.ts` (formatter VND dùng chung). `checkout-page.tsx` 923 dòng tách thành 4 hook + 5 component. Màn admin chuyển vào thư mục con (`admin/orders/`, `admin/accounts/`, `admin/dashboard/`, `admin/products/`, `admin/categories/`). Sửa 7 lỗi ESLint có sẵn, format `profile.tsx`, `admin-orders.tsx`; thêm `frontend/.prettierrc`.
+  - Không đổi API route, payload hay hành vi nghiệp vụ.
+- **Kiểm tra thực tế:** backend `npx tsc --noEmit` sạch (trước có 2 lỗi trong spec), ESLint sạch, `npx jest` 8 suite / 64 test qua (thêm 11 test), `npm run build` qua; chạy `node dist/main` với MongoDB local: DI khởi tạo đủ module, `GET /api/categories`, `GET /api/products` (populate danh mục) trả dữ liệu, `GET /api/payments/:code/status` 200, `/api/admin/orders`, `/api/users/me`, `POST /api/payments` 401 khi thiếu token, `POST /api/sepay-webhook` 401 khi sai chữ ký. Frontend `npx tsc --noEmit` sạch, ESLint sạch (trước 7 lỗi), `npm run build` thành công 22 route.
+- **Việc còn tồn tại:** chưa kiểm thử trên trình duyệt luồng checkout/admin sau refactor; tồn kho vẫn chưa được trừ/hoàn; các component lớn đã được tách ở đợt 2 ở trên — xem mục 5 của `docs/ARCHITECTURE.md`. Prettier backend đã format lại toàn bộ `backend/src` (chỉ khoảng trắng/xuống dòng).
+
 ### Cập nhật API tra cứu Tỉnh/TP, Phường/Xã, Cước vận chuyển và Luồng Checkout (ViettelPost + SePay/COD)
 
 - **Đã làm:**

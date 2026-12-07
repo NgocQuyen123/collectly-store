@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AdminGuard } from '../common/auth/admin.guard';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
@@ -10,6 +22,7 @@ import 'multer';
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categories: CategoriesService) {}
+
   @Post('upload')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard, AdminGuard)
@@ -17,9 +30,32 @@ export class CategoriesController {
   uploadImage(@UploadedFile() file?: Express.Multer.File) {
     return this.categories.uploadImage(file);
   }
-  @Get() findAll() { return this.categories.findAll(); }
-  @Get(':id') findOne(@Param('id') id: string) { return this.categories.findOne(id); }
-  @Post() @UseGuards(JwtAuthGuard, AdminGuard) create(@Body() dto: CreateCategoryDto) { return this.categories.create(dto); }
-  @Patch(':id') @UseGuards(JwtAuthGuard, AdminGuard) update(@Param('id') id: string, @Body() dto: UpdateCategoryDto) { return this.categories.update(id, dto); }
-  @Delete(':id') @UseGuards(JwtAuthGuard, AdminGuard) remove(@Param('id') id: string) { return this.categories.remove(id); }
+
+  @Get()
+  findAll() {
+    return this.categories.findAll();
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.categories.findOne(id);
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  create(@Body() dto: CreateCategoryDto) {
+    return this.categories.create(dto);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  update(@Param('id') id: string, @Body() dto: UpdateCategoryDto) {
+    return this.categories.update(id, dto);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  remove(@Param('id') id: string) {
+    return this.categories.remove(id);
+  }
 }

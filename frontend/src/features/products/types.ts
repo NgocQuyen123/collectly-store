@@ -46,9 +46,6 @@ export function getVariantLabel(variant: ProductVariant): string {
         ? String((rawColor as { name?: unknown }).name ?? "")
         : "";
   const storage =
-    variant.storage ??
-    (typeof variant.options?.storage === "string"
-      ? variant.options.storage
-      : undefined);
+    variant.storage ?? (typeof variant.options?.storage === "string" ? variant.options.storage : undefined);
   return [colorName, storage].filter(Boolean).join(" · ") || variant.sku;
 }
