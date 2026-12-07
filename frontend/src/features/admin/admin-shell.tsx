@@ -7,6 +7,8 @@ import { useEffect, useState, type ReactNode } from "react";
 const productNavigation = [
   { label: "Tất cả sản phẩm", href: "/admin/products" },
   { label: "Thêm sản phẩm", href: "/admin/products/new" },
+  { label: "Tất cả danh mục", href: "/admin/categories" },
+  { label: "Thêm danh mục", href: "/admin/categories/new" },
 ] as const;
 
 const accountNavigation = [
@@ -41,34 +43,33 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const [adminName, setAdminName] = useState("");
-  const [productsOpen, setProductsOpen] = useState(() => pathname.startsWith("/admin/products"));
-  const [accountsOpen, setAccountsOpen] = useState(() => pathname.startsWith("/admin/accounts"));
-
-  // Keep submenu open if navigated to that section
-  useEffect(() => {
-    if (pathname.startsWith("/admin/products")) {
-      setProductsOpen(true);
-    }
-    if (pathname.startsWith("/admin/accounts")) {
-      setAccountsOpen(true);
-    }
-  }, [pathname]);
+  const inProducts = pathname.startsWith("/admin/products") || pathname.startsWith("/admin/categories");
+  const inAccounts = pathname.startsWith("/admin/accounts");
+  const [productsMenu, setProductsMenu] = useState({ pathname, open: inProducts });
+  const [accountsMenu, setAccountsMenu] = useState({ pathname, open: inAccounts });
+  const productsOpen = productsMenu.pathname === pathname ? productsMenu.open : inProducts;
+  const accountsOpen = accountsMenu.pathname === pathname ? accountsMenu.open : inAccounts;
 
   /** Chặn người chưa đăng nhập hoặc không có role admin khỏi các trang quản trị. */
   useEffect(() => {
-    const token = localStorage.getItem("collectly-token");
-    const rawUser = localStorage.getItem("collectly-user");
-    try {
-      const user = rawUser ? JSON.parse(rawUser) as { name?: string; role?: string } : null;
-      if (!token || user?.role !== "admin") {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const token = localStorage.getItem("collectly-token");
+      const rawUser = localStorage.getItem("collectly-user");
+      try {
+        const user = rawUser ? JSON.parse(rawUser) as { name?: string; role?: string } : null;
+        if (!token || user?.role !== "admin") {
+          router.replace("/admin/login");
+          return;
+        }
+        setAdminName(user.name ?? "Quản trị viên");
+        setReady(true);
+      } catch {
         router.replace("/admin/login");
-        return;
       }
-      setAdminName(user.name ?? "Quản trị viên");
-      setReady(true);
-    } catch {
-      router.replace("/admin/login");
-    }
+    });
+    return () => { active = false; };
   }, [router]);
 
   /** Xóa phiên hiện tại và đưa quản trị viên về màn hình đăng nhập admin. */
@@ -131,9 +132,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <button
                 aria-expanded={productsOpen}
                 className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-white transition-colors cursor-pointer ${
-                  pathname.startsWith("/admin/products") ? "bg-[#2c2c2c]" : "hover:bg-[#2c2c2c]"
+                  inProducts ? "bg-[#2c2c2c]" : "hover:bg-[#2c2c2c]"
                 }`}
-                onClick={() => setProductsOpen((open) => !open)}
+                onClick={() => setProductsMenu({ pathname, open: !productsOpen })}
                 type="button"
               >
                 <AdminMenuIcon name="products" />
@@ -171,17 +172,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            {/* Danh mục */}
-            <Link
-              className={`relative flex items-center gap-3 px-4 py-2.5 text-white transition-colors cursor-pointer ${
-                pathname === "/admin/categories" ? "bg-[#3858e9] font-medium" : "hover:bg-[#2c2c2c]"
-              }`}
-              href="/admin/categories"
-            >
-              <AdminMenuIcon name="categories" />
-              Danh mục
-            </Link>
-
             {/* Tài khoản Submenu */}
             <div>
               <button
@@ -189,7 +179,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-white transition-colors cursor-pointer ${
                   pathname.startsWith("/admin/accounts") ? "bg-[#2c2c2c]" : "hover:bg-[#2c2c2c]"
                 }`}
-                onClick={() => setAccountsOpen((open) => !open)}
+                onClick={() => setAccountsMenu({ pathname, open: !accountsOpen })}
                 type="button"
               >
                 <AdminMenuIcon name="accounts" />
@@ -240,7 +230,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
             <button
               className="whitespace-nowrap px-3 py-2 text-[#50575e] cursor-pointer"
-              onClick={() => setProductsOpen((open) => !open)}
+              onClick={() => setProductsMenu({ pathname, open: !productsOpen })}
               type="button"
             >
               Sản phẩm {productsOpen ? "▴" : "▾"}
@@ -278,7 +268,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
             <button
               className="whitespace-nowrap px-3 py-2 text-[#50575e] cursor-pointer"
-              onClick={() => setAccountsOpen((open) => !open)}
+              onClick={() => setAccountsMenu({ pathname, open: !accountsOpen })}
               type="button"
             >
               Tài khoản {accountsOpen ? "▴" : "▾"}
