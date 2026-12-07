@@ -1,4 +1,4 @@
-﻿# Collectly Store
+# Collectly Store
 
 Website thương mại điện tử bán thiết bị công nghệ, xây dựng trong học phần **Cơ sở dữ liệu phi quan hệ (NoSQL)**. Project gồm giao diện khách hàng bằng Next.js, REST API bằng NestJS và cơ sở dữ liệu MongoDB.
 
@@ -17,6 +17,17 @@ Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng 
 | Server kiểm thử do agent mở | Đã dừng backend và frontend sau khi xử lý xung đột cổng; không khẳng định trạng thái các server người dùng tự mở |
 
 **Quy ước cập nhật báo cáo:** sau mỗi nhiệm vụ trong project, cập nhật file này với phần đã làm, file thay đổi, kết quả kiểm tra thực tế và việc còn tồn tại trước khi kết thúc.
+
+### Cập nhật API tra cứu Tỉnh/TP, Phường/Xã, Cước vận chuyển và Luồng Checkout (ViettelPost + SePay/COD)
+
+- **Đã làm:**
+  - Tạo module `LocationsModule` (`backend/src/locations/`) với `ViettelPostClient` dùng chung và các endpoint công khai `GET /api/locations/provinces`, `GET /api/locations/wards?provinceId=<id>` và `GET /api/locations/provinces/:provinceId/wards` (hỗ trợ `search`, `refresh=true`/`1`), cache TTL và gộp request đồng thời.
+  - Tạo module `ShippingModule` (`backend/src/shipping/`) cung cấp `POST /api/shipping/prices` (`getPriceAllNlp`) và `POST /api/shipping/price` (`getPrice` theo ID) kèm header `Token`, `Content-Type: application/json;charset=UTF-8` và `Cookie`.
+  - Mở rộng `PaymentsModule` (`POST /api/payments`, `Order` schema) tích hợp `ShippingService`: server tự tính lại cước vận chuyển ViettelPost; nếu `paymentMethod: 'bank'` (online) truyền `MONEY_COLLECTION = 0` và cộng `shippingFee` vào `totalPrice` + QR SePay; nếu `paymentMethod: 'cod'` truyền `MONEY_COLLECTION = subtotal`, lưu tách `subtotal`, `shippingFee`, `codAmount = subtotal` và không tạo QR SePay.
+  - Mở khóa đặt hàng trên trang chi tiết sản phẩm (`product-detail.tsx`) để chuyển sang trang `/checkout` (`frontend/src/app/checkout/page.tsx`, `frontend/src/features/payments/checkout-page.tsx`) chọn Tỉnh/TP → Phường/Xã, gói dịch vụ ViettelPost, phương thức thanh toán Online/COD và hiển thị QR SePay + polling trạng thái.
+- **File thay đổi / tạo:** `backend/src/locations/*`, `backend/src/shipping/*`, `backend/src/payments/schemas/order.schema.ts`, `backend/src/payments/dto/create-payment.dto.ts`, `backend/src/payments/payments.module.ts`, `backend/src/payments/payments.service.ts`, `backend/src/payments/payments.service.spec.ts`, `backend/src/app.module.ts`, `backend/.env.example`, `frontend/src/features/locations/api.ts`, `frontend/src/features/shipping/api.ts`, `frontend/src/features/payments/api.ts`, `frontend/src/features/payments/checkout-page.tsx`, `frontend/src/features/products/types.ts`, `frontend/src/features/products/product-detail.tsx`, `frontend/src/features/users/types.ts`, `frontend/src/app/checkout/page.tsx`, `PROJECT_OVERVIEW.md` (và bổ sung các biến `VIETTELPOST_*` / `PROVINCES_CACHE_TTL_MS` vào `backend/.env`).
+- **Kiểm tra thực tế:** Backend ESLint các file liên quan không báo lỗi; backend `npm test -- --runInBand` đạt 6 suite / 43 test (mock `fetch` và model); backend `npm run build` thành công. Frontend `npx --no-install tsc --noEmit` và ESLint các thư mục liên quan không báo lỗi; frontend `npm run build` bị lỗi `EPERM` khi `unlink` trong `.next\build\chunks`.
+- **Việc còn tồn tại:** Chưa điền `VIETTELPOST_TOKEN` thật và chưa chạy kiểm chứng mạng/E2E giữa frontend–backend–ViettelPost–MongoDB; cần chạy lại `npm run build` trong `frontend/` ngoài môi trường bị khóa file `.next` nếu dùng bản build production.
 
 ## Mục lục
 
@@ -242,6 +253,22 @@ collectly-store/
 │   │   │   │   └── update-category.dto.ts     # Dữ liệu sửa danh mục
 │   │   │   └── schemas/
 │   │   │       └── category.schema.ts         # Schema MongoDB của danh mục
+│   │   ├── locations/                         # Tra cứu địa giới hành chính (ViettelPost)
+│   │   │   ├── locations.controller.ts        # Endpoint lấy danh sách tỉnh/thành, phường/xã
+│   │   │   ├── locations.module.ts            # Đăng ký thành phần module locations
+│   │   │   ├── locations.service.ts           # Gọi API ngoài, cache TTL và chuẩn hóa dữ liệu
+│   │   │   ├── locations.service.spec.ts      # Unit test LocationsService và LocationsController
+│   │   │   ├── locations.types.ts             # Kiểu dữ liệu Tỉnh/TP và Phường/Xã
+│   │   │   └── viettelpost.client.ts          # HTTP client dùng chung cho API ViettelPost
+│   │   ├── shipping/                          # Tra cứu cước vận chuyển (ViettelPost)
+│   │   │   ├── dto/
+│   │   │   │   ├── calculate-shipping-price.dto.ts # Dữ liệu tra cứu cước theo địa chỉ chi tiết
+│   │   │   │   └── calculate-shipping-price-by-ids.dto.ts # Dữ liệu tính cước theo ID địa giới
+│   │   │   ├── shipping.controller.ts         # Endpoint tính cước vận chuyển
+│   │   │   ├── shipping.module.ts             # Đăng ký thành phần module shipping
+│   │   │   ├── shipping.service.ts            # Gọi getPriceAllNlp và chuẩn hóa kết quả
+│   │   │   ├── shipping.service.spec.ts       # Unit test ShippingService và ShippingController
+│   │   │   └── shipping.types.ts              # Kiểu dữ liệu cước và địa chỉ chuẩn hóa
 │   │   ├── common/
 │   │   │   └── auth/                          # Thành phần xác thực dùng chung
 │   │   │       ├── admin.guard.ts             # Kiểm tra quyền admin
@@ -591,6 +618,11 @@ Base URL: `http://localhost:4000/api`. Body dùng `Content-Type: application/jso
 | DELETE | `/api/products/:id` | Admin | Xóa sản phẩm |
 | POST | `/api/products/upload` | Admin | Upload một ảnh, multipart field `file` |
 | POST | `/api/products/upload-multiple` | Admin | Upload tối đa 10 ảnh, multipart field `files` |
+| GET | `/api/locations/provinces` | Công khai | Lấy danh sách Tỉnh/TP từ ViettelPost (`?search=`, `?refresh=true`) |
+| GET | `/api/locations/wards` | Công khai | Lấy danh sách Phường/Xã theo `?provinceId=` (`?search=`, `?refresh=true`) |
+| GET | `/api/locations/provinces/:provinceId/wards` | Công khai | Alias lấy danh sách Phường/Xã theo `:provinceId` |
+| POST | `/api/shipping/prices` | Công khai | Tra cứu danh sách dịch vụ và giá cước vận chuyển (`getPriceAllNlp`) |
+| POST | `/api/shipping/price` | Công khai | Tính cước vận chuyển theo ID địa giới và mã dịch vụ (`getPrice`) |
 
 API xóa danh mục trả `{ "deleted": true }`; xóa sản phẩm có thêm `message` và `id`. Danh sách trả mảng trực tiếp, chưa phân trang. API chi tiết sản phẩm hiện chưa kiểm tra `isActive`; danh sách mặc định lọc trạng thái nhưng có thể bỏ lọc qua `includeInactive=true`. Bảng này mô tả endpoint theo mã nguồn; chỉ các trường hợp trong bảng kiểm chứng HTTP danh mục phía trên đã được xác nhận trong phạm vi báo cáo.
 

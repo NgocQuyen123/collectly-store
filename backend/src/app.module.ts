@@ -8,6 +8,8 @@ import { CategoriesModule } from './categories/categories.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { PaymentsModule } from './payments/payments.module';
+import { LocationsModule } from './locations/locations.module';
+import { ShippingModule } from './shipping/shipping.module';
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { PaymentsModule } from './payments/payments.module';
     AuthModule,
     UsersModule,
     PaymentsModule,
+    LocationsModule,
+    ShippingModule,
   ],
   controllers: [AppController],
   providers: [AppService],
