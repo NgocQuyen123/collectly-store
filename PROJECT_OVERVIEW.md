@@ -4,19 +4,74 @@ Website thương mại điện tử bán thiết bị công nghệ, xây dựng 
 
 Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng nhập và cập nhật hồ sơ. Backend có API quản trị sản phẩm/danh mục. Giỏ hàng và đơn hàng mới có thiết kế collection, chưa có chức năng sử dụng trên ứng dụng.
 
-**Phạm vi báo cáo:** tổng hợp các đợt triển khai danh mục, sửa dependency injection, kiểm chứng HTTP/UI và xử lý cổng bị chiếm. Các chức năng khác được mô tả theo mã nguồn hiện có, không mặc định là đã kiểm thử thành công. Lần hoàn chỉnh báo cáo này chỉ cập nhật tài liệu; không chạy lại build/test hoặc khởi động server.
+**Phạm vi báo cáo:** tổng hợp các đợt triển khai danh mục, sửa dependency injection, kiểm chứng HTTP/UI và xử lý cổng bị chiếm. Cập nhật mới nhất ngày **06/12/2026** bổ sung upload ảnh danh mục Cloudinary và điều hướng admin. Kết quả các đợt cũ được giữ bên dưới và có ghi ngày; các chức năng khác không mặc định là đã kiểm thử thành công.
 
 | Hạng mục | Trạng thái bàn giao |
 | --- | --- |
-| Backend danh mục và phân quyền | Đã kiểm chứng các trường hợp HTTP yêu cầu |
+| Backend danh mục và phân quyền | Upload thật 200, tạo bằng URL vừa upload 201; thiếu token 401, customer 403, file sai/thiếu/quá 5 MB 400 |
 | Lỗi DI khi khởi động | Đã sửa wiring, khởi động thành công trong đợt kiểm tra |
-| Giao diện danh mục | Đạt các tiêu chí desktop và 390 × 844 bằng dữ liệu thật |
-| Build / unit test | Backend và frontend build qua; backend 25 test qua |
-| Lint frontend | Danh mục qua; toàn frontend còn 4 lỗi trong admin |
-| Dữ liệu kiểm thử | Đã dọn toàn bộ tài khoản/danh mục tạm do các đợt kiểm thử tạo |
+| Giao diện danh mục | Menu, preview, tạo/sửa, ảnh ở danh sách admin và `/categories` đạt bằng Edge thật; menu kiểm tra desktop và 390 × 844 |
+| Build / unit test | Backend build qua; 3 suite danh mục / 34 test qua; frontend build bị chặn bởi component đơn hàng bị thiếu |
+| Lint frontend | 6 file sửa/tạo trong đợt mới qua; không chạy lint toàn frontend trong đợt này |
+| Dữ liệu kiểm thử | Đã xóa 2 tài khoản, 3 danh mục và 3 ảnh Cloudinary tạm của đợt mới; kiểm tra không còn bản ghi tạm |
 | Server kiểm thử do agent mở | Đã dừng backend và frontend sau khi xử lý xung đột cổng; không khẳng định trạng thái các server người dùng tự mở |
 
 **Quy ước cập nhật báo cáo:** sau mỗi nhiệm vụ trong project, cập nhật file này với phần đã làm, file thay đổi, kết quả kiểm tra thực tế và việc còn tồn tại trước khi kết thúc.
+
+## Admin danh mục — upload Cloudinary và menu Sản phẩm (06/12/2026)
+
+### Phần đã làm
+
+- Thêm `POST /api/categories/upload`, HTTP thành công **200**, trả `{ url, publicId }`; dùng `JwtAuthGuard`, `AdminGuard`, `FileInterceptor('file')`. Luồng service theo mẫu products: đọc cấu hình qua `ConfigService`/biến môi trường, kiểm tra JPEG/PNG/WebP tối đa 5 MB, dùng `upload_stream` từ buffer; thư mục `collectly-store/categories`.
+- Giữ 5 endpoint CRUD và validation `image` URL Cloudinary hoặc rỗng. Không sửa module products, auth, users, payments; không thêm thư viện.
+- Thêm 3 tên biến Cloudinary với giá trị trống vào `backend/.env.example`. Không mở, sửa hoặc in nội dung `backend/.env`; ứng dụng tự nạp cấu hình khi khởi động như luồng hiện có.
+- Tách `CategoryForm` dùng chung khi tạo/sửa: chọn file, xem trước bằng blob URL, giữ ô URL nhập tay, upload trước khi ghi danh mục. Upload lỗi hiển thị thông báo và không gọi API lưu. Sau upload thành công, giữ URL để thử lưu lại mà không upload trùng nếu ghi danh mục thất bại; thu hồi blob URL khi đổi ảnh/rời form.
+- `/admin/categories` là danh sách có ảnh, sửa và xóa; `/admin/categories/new` là form thêm mới. Bố cục hộp nội dung và sidebar theo style WordPress của trang sản phẩm.
+- Desktop/mobile bỏ link Danh mục độc lập. Submenu Sản phẩm có Tất cả sản phẩm, Thêm sản phẩm, Tất cả danh mục, Thêm danh mục; tự mở khi đi vào các route danh mục.
+
+### File thay đổi
+
+| Trạng thái | File |
+| --- | --- |
+| Sửa | `backend/src/categories/categories.controller.ts`, `categories.service.ts`, `categories.service.spec.ts` |
+| Tạo | `backend/src/categories/categories.upload.spec.ts` |
+| Sửa | `backend/.env.example` |
+| Sửa | `frontend/src/features/admin/api.ts`, `admin-categories.tsx`, `admin-shell.tsx` |
+| Tạo | `frontend/src/features/admin/categories/category-form.tsx` |
+| Sửa | `frontend/src/app/admin/(protected)/categories/page.tsx` |
+| Tạo | `frontend/src/app/admin/(protected)/categories/new/page.tsx` |
+| Cập nhật | `PROJECT_OVERVIEW.md` |
+
+### Kết quả kiểm tra thực tế
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Backend `npm run build` | **Đạt** |
+| Backend `npm test -- --runInBand categories` | **Đạt: 3 suite, 34 test**; gồm CRUD cũ, validation URL và upload (thiếu/sai file, giới hạn 5 MB, thiếu cấu hình, stream buffer, kết quả/lỗi Cloudinary) |
+| `POST /api/categories/upload` bằng admin, file PNG thật | **200**, có `publicId`, URL khớp `https://res.cloudinary.com/<cloud>/image/upload/...` |
+| `POST /api/categories` bằng URL vừa upload | **201**, ảnh lưu đúng URL |
+| Upload không token / token customer | **401 / 403** |
+| Upload file `text/plain` / thiếu file / lớn hơn 5 MB | **400 / 400 / 400**, thông báo rõ |
+| Edge thật, đăng nhập admin | **Đạt** qua form đăng nhập; không giả lập API hoặc guard |
+| Menu desktop 1440 × 1000 và mobile 390 × 844 | **Đạt**, có đủ 4 link dưới Sản phẩm, không còn Danh mục độc lập; trang không tràn ngang |
+| Chọn file → preview → lưu → danh sách admin | **Đạt**, ảnh blob tải được, upload **200**, tạo **201**, ảnh Cloudinary tải được và đúng URL đã lưu |
+| Form với file không phải ảnh | **Đạt**, upload **400**, có thông báo và không gửi POST tạo danh mục |
+| Chỉnh sửa từ danh sách bằng form chung | **Đạt**, tên được cập nhật, giữ ảnh hiện có |
+| `/categories` phía client | **Đạt**, hiện danh mục vừa tạo/sửa; ảnh tải được và khớp URL trong API |
+| Lint 6 file frontend sửa/tạo | **Đạt** qua `npm run lint --` với danh sách file cụ thể |
+| Frontend `npm run build` | **Không đạt**: route `src/app/admin/(protected)/orders/page.tsx` có sẵn import `@/features/admin/admin-orders`, nhưng component không tồn tại |
+| Frontend `npx --no-install tsc --noEmit` | **Không đạt**: cùng lỗi component đơn hàng và `src/features/payments/api.ts` import `paymentApi`/`publicPaymentApi` không được export từ `@/lib/api`; không có lỗi báo tại các file sửa/tạo |
+| Dọn dữ liệu | **Đạt**: tổng 3 danh mục được xóa qua API (200); 2 tài khoản tạm được xóa, kiểm tra còn 0 tài khoản/danh mục tạm; 3 ảnh Cloudinary xóa trả `ok` |
+
+Lần upload đầu trong sandbox trả 400 với `Unknown error`; khi chạy backend kiểm thử ngoài sandbox, upload thật thành công. Tải CDN trực tiếp trong sandbox báo `EACCES`, ngoài sandbox trả 200 với `image/png`. Kiểm chứng UI thành công dùng Edge ẩn với hồ sơ riêng, tắt extension/proxy; dùng frontend dev vì production build bị chặn bởi lỗi nêu trên. Không gặp lỗi thiếu cấu hình Cloudinary và không suy đoán giá trị cấu hình từ `.env`.
+
+### Việc còn tồn tại
+
+- Frontend production build chưa đạt do component đơn hàng bị thiếu. Người dùng đã chọn **giữ phạm vi danh mục và báo lỗi build**, không bổ sung component thông báo thay thế.
+- Type-check toàn frontend còn lỗi đơn hàng và payments đã nêu; giữ nguyên theo giới hạn nhiệm vụ. Các kết quả build frontend thành công trong mục lịch sử bên dưới thuộc phiên bản kiểm tra trước đây.
+- Luồng upload danh mục HTTP/UI đã kiểm chứng; cần xử lý các lỗi ngoài phạm vi trước khi kiểm chứng lại trên bản frontend production.
+
+Đã dừng các server và trình duyệt do agent mở, dọn file chứa phiên kiểm thử/hồ sơ trình duyệt tạm. Không commit, push hoặc đổi nhánh.
 
 ## Mục lục
 
@@ -35,7 +90,7 @@ Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng 
 
 ## Trạng thái triển khai danh mục sản phẩm
 
-Cập nhật ngày **23/11/2026**. Phần này ghi kết quả của đợt làm chức năng danh mục; trạng thái triển khai mã nguồn và kết quả kiểm chứng thực tế được ghi riêng.
+Cập nhật ngày **23/11/2026** — **lịch sử kiểm chứng**, không thay thế kết quả mới ngày 06/12/2026 ở trên. Phần này ghi kết quả của đợt làm chức năng danh mục; trạng thái triển khai mã nguồn và kết quả kiểm chứng thực tế được ghi riêng.
 
 ### Đã triển khai
 
@@ -398,7 +453,8 @@ Các file môi trường riêng như `backend/.env`, `frontend/.env.local` đư�
 | `/admin` | Chuyển đến dashboard quản trị |
 | `/admin/login` | Đăng nhập quản trị |
 | `/admin/dashboard` | Tổng quan quản trị |
-| `/admin/categories` | Quản lý danh mục |
+| `/admin/categories` | Tất cả danh mục: danh sách có ảnh, sửa và xóa |
+| `/admin/categories/new` | Thêm danh mục, upload file ảnh hoặc nhập URL Cloudinary |
 | `/admin/products` | Quản lý sản phẩm |
 | `/admin/accounts` | Quản lý tài khoản |
 | `/admin/accounts/new` | Tạo tài khoản trong khu quản trị |
@@ -497,7 +553,7 @@ NEXT_PUBLIC_API_URL=http://localhost:4000/api
 | `NEXT_PUBLIC_API_URL` | Địa chỉ API frontend gọi tới | Hàm API tự bổ sung `/api` nếu chưa có |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gửi email OTP | Cần thông tin thật để kiểm chứng gửi email; các giá trị mẫu được bỏ qua trong nhiệm vụ danh mục |
 | `GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Tích hợp đăng ký Google | Có mã nguồn, chưa kiểm chứng trong nhiệm vụ danh mục |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Upload ảnh sản phẩm | Có API upload; danh mục chỉ nhận URL string, không upload file |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Upload ảnh sản phẩm và danh mục | API multipart upload trả URL Cloudinary; trường `image` danh mục lưu URL hoặc rỗng |
 
 Nếu dùng Atlas, thay `MONGODB_URI` bằng chuỗi kết nối của bạn và chỉ rõ database cần dùng.
 
@@ -580,6 +636,7 @@ Base URL: `http://localhost:4000/api`. Body dùng `Content-Type: application/jso
 | GET | `/api/users/me` | Đã đăng nhập | Xem hồ sơ của mình |
 | PATCH | `/api/users/me` | Đã đăng nhập | Sửa tên, số điện thoại |
 | GET | `/api/categories` | Công khai | Danh sách danh mục |
+| POST | `/api/categories/upload` | Admin | Upload một ảnh qua field `file`, JPEG/PNG/WebP tối đa 5 MB; trả 200 `{ url, publicId }` |
 | GET | `/api/categories/:id` | Công khai | Chi tiết danh mục |
 | POST | `/api/categories` | Admin | Tạo danh mục |
 | PATCH | `/api/categories/:id` | Admin | Cập nhật danh mục |
@@ -718,7 +775,7 @@ Frontend chưa cấu hình script test tự động. Để chạy bản build: t
 ## Phạm vi chưa hoàn thiện
 
 - Giỏ hàng, tạo đơn, thanh toán, theo dõi đơn mới có thiết kế trong `database/db.js`; chưa có module API hoặc trang tương ứng. Nút đặt hàng trên trang chi tiết đang bị vô hiệu hóa.
-- Frontend còn 4 lỗi lint trong `admin-accounts.tsx`, `admin-categories.tsx`, `admin-products.tsx`, `admin-shell.tsx`, chưa sửa do ngoài phạm vi danh mục.
+- Lint riêng 6 file frontend trong đợt 06/12/2026 đạt, gồm `admin-categories.tsx` và `admin-shell.tsx`. Không chạy lại lint toàn project; lỗi `admin-accounts.tsx`/`admin-products.tsx` từng được ghi ở đợt cũ chưa được xử lý trong nhiệm vụ này. Frontend build/type-check còn lỗi đơn hàng và payments như báo cáo mới ở trên.
 - Frontend sản phẩm còn khai báo `color` dạng chuỗi/`storage`, khác với backend `color` object/`options`; cần đồng bộ và kiểm chứng riêng. Giao diện admin hiện có nhưng chưa được kiểm thử đầy đủ trong báo cáo này.
 - Chưa có phân trang hoặc bộ lọc giá/cấu hình; backend đã có tìm tên sản phẩm bằng `name`/`search`.
 - Backend đã có upload Cloudinary cho sản phẩm, nhưng chưa kiểm chứng upload thật trong các đợt này; frontend khách hàng chưa hiển thị bộ ảnh theo thiết kế backend. Chưa có giao diện quản lý địa chỉ.
