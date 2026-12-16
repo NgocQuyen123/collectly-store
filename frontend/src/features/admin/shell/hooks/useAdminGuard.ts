@@ -1,37 +1,33 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { clearSession, getStoredUser, getToken } from "@/lib/auth-storage";
+import { useEffect } from "react";
+import { clearSession, getStoredUser, getToken, isStaffUser, isTokenExpired } from "@/lib/auth-storage";
+import { useSession } from "@/lib/use-session";
+import { canAccess, type RequiredPermission } from "../admin-permissions";
 
-/** Chặn người chưa đăng nhập hoặc không có role admin; trả tên admin và hàm đăng xuất. */
+/** Chặn người chưa đăng nhập hoặc không phải admin/nhân viên; trả người dùng, hàm kiểm quyền và đăng xuất. */
 export function useAdminGuard() {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [adminName, setAdminName] = useState("");
+  const user = useSession();
 
   useEffect(() => {
-    let active = true;
-    // Đọc localStorage sau khi mount (tránh lệch SSR) và không setState đồng bộ trong effect.
-    queueMicrotask(() => {
-      if (!active) return;
-      const user = getStoredUser();
-      if (!getToken() || user?.role !== "admin") {
-        router.replace("/admin/login");
-        return;
-      }
-      setAdminName(user.name ?? "Quản trị viên");
-      setReady(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [router]);
+    const token = getToken();
+    // Phiên hết hạn (token sống 24 giờ) thì xoá luôn thông tin người dùng còn lưu, tránh hiện "Xin chào" mà gọi API bị 401.
+    if (token && isTokenExpired(token)) {
+      clearSession();
+      return;
+    }
+    if (!token || !isStaffUser(getStoredUser())) router.replace("/admin/login");
+  }, [router, user]);
 
-  function logout() {
-    clearSession();
-    router.replace("/admin/login");
-  }
-
-  return { ready, adminName, logout };
+  return {
+    ready: isStaffUser(user),
+    user,
+    can: (permission: RequiredPermission) => canAccess(user, permission),
+    logout() {
+      clearSession();
+      router.replace("/admin/login");
+    },
+  };
 }

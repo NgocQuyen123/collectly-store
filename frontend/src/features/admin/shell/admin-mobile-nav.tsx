@@ -1,21 +1,22 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { adminNavigation, type AdminNavGroup } from "./admin-navigation";
+import type { AdminNavEntry, AdminNavGroup } from "./admin-navigation";
 
 type AdminMobileNavProps = {
+  entries: AdminNavEntry[];
   pathname: string;
   isOpen: (group: AdminNavGroup) => boolean;
   onToggle: (group: AdminNavGroup) => void;
 };
 
 /** Thanh điều hướng cuộn ngang cho màn hình nhỏ (dưới md). */
-export function AdminMobileNav({ pathname, isOpen, onToggle }: AdminMobileNavProps) {
+export function AdminMobileNav({ entries, pathname, isOpen, onToggle }: AdminMobileNavProps) {
   return (
     <nav
       aria-label="Điều hướng quản trị"
       className="flex gap-1 overflow-x-auto border-b border-[#c3c4c7] bg-white px-4 py-2 text-[13px] md:hidden"
     >
-      {adminNavigation.map((entry) => {
+      {entries.map((entry) => {
         if (entry.kind === "link") {
           return (
             <Link

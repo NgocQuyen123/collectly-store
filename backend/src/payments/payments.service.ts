@@ -7,9 +7,11 @@ import type { OrderShippingInfo } from '../orders/schemas/order.schema';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 
 export type PaymentResponse = {
+  orderId: string;
   paymentMethod: 'bank' | 'cod';
   code: string;
   subtotal: number;
+  discount: number;
   shippingFee: number;
   codAmount: number;
   amount: number;
@@ -74,6 +76,8 @@ export class PaymentsService {
         shippingAddress: dto.shippingAddress,
         paymentMethod,
         shipping: dto.shipping,
+        couponCode: dto.couponCode,
+        note: dto.note,
         source: dto.source,
         metadata: dto.metadata,
       },
@@ -87,10 +91,20 @@ export class PaymentsService {
   }
 
   private toPaymentResponse(summary: OrderPaymentSummary): PaymentResponse {
-    const { paymentMethod, code, subtotal, shippingFee, amount, shipping } =
-      summary;
+    const {
+      orderId,
+      paymentMethod,
+      code,
+      subtotal,
+      discount,
+      shippingFee,
+      amount,
+      shipping,
+    } = summary;
     if (paymentMethod === 'cod') {
       return {
+        orderId,
+        discount,
         paymentMethod: 'cod',
         code,
         subtotal,
@@ -102,6 +116,8 @@ export class PaymentsService {
     }
 
     return {
+      orderId,
+      discount,
       paymentMethod: 'bank',
       code,
       subtotal,

@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { AdminMenuIcon, ChevronIcon } from "./admin-menu-icon";
-import { adminNavigation, isInGroup, type AdminNavGroup } from "./admin-navigation";
+import { isInGroup, type AdminNavEntry, type AdminNavGroup } from "./admin-navigation";
 
 type AdminSidebarProps = {
+  entries: AdminNavEntry[];
   pathname: string;
   isOpen: (group: AdminNavGroup) => boolean;
   onToggle: (group: AdminNavGroup) => void;
 };
 
 /** Sidebar desktop (ẩn dưới md). */
-export function AdminSidebar({ pathname, isOpen, onToggle }: AdminSidebarProps) {
+export function AdminSidebar({ entries, pathname, isOpen, onToggle }: AdminSidebarProps) {
   return (
     <aside className="hidden w-40 shrink-0 bg-[#1d1d1d] pt-3 text-[13px] text-white md:block">
       <nav aria-label="Điều hướng quản trị" className="space-y-0.5">
-        {adminNavigation.map((entry) =>
+        {entries.map((entry) =>
           entry.kind === "link" ? (
             <Link
               key={entry.href}

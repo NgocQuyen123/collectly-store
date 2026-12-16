@@ -8,7 +8,9 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { isDuplicateKey } from '../common/mongo/mongo-errors';
+import { NotificationsService } from '../notifications/notifications.service';
 import { OrderReconciliationService } from '../orders/order-reconciliation.service';
+import { PaymentMatchingService } from './payment-matching.service';
 import { WebhookLog, WebhookLogDocument } from './schemas/webhook-log.schema';
 import {
   findSepayOrderCode,
@@ -19,7 +21,7 @@ import {
 
 /**
  * Xử lý webhook giao dịch SePay: kiểm chữ ký, chống xử lý trùng qua `webhook_logs`,
- * rồi đối soát với đơn hàng (đã thanh toán / cần duyệt tay / bỏ qua).
+ * rồi khớp với đơn hàng qua `PaymentMatchingService` (đủ / thiếu / thừa / trễ / chưa khớp).
  */
 @Injectable()
 export class SepayWebhookService {
@@ -29,6 +31,8 @@ export class SepayWebhookService {
     @InjectModel(WebhookLog.name)
     private readonly webhookLogs: Model<WebhookLogDocument>,
     private readonly orders: OrderReconciliationService,
+    private readonly matching: PaymentMatchingService,
+    private readonly notifications: NotificationsService,
     private readonly config: ConfigService,
   ) {}
 
@@ -122,113 +126,68 @@ export class SepayWebhookService {
     }
 
     try {
-      const finish = async (status: string, code?: string, error?: string) => {
+      const finish = async (
+        status: string,
+        fields: Partial<WebhookLog> = {},
+      ) => {
         log.status = status;
-        if (code !== undefined) log.code = code;
-        if (error !== undefined) log.error = error;
+        Object.assign(log, fields);
         await log.save();
       };
+
+      const transactionAt = parseSepayTransactionTime(payload.transactionDate);
+      log.amount = payload.transferAmount;
+      log.content =
+        typeof payload.content === 'string'
+          ? payload.content.slice(0, 500)
+          : undefined;
+      log.transactionAt = transactionAt ?? new Date();
 
       if (payload.transferType !== 'in') {
         await finish('ignored');
         return { success: true };
       }
       if (payload.accountNumber !== this.bankAccount) {
-        await finish(
-          'ignored',
-          undefined,
-          'Destination account did not match configuration.',
-        );
+        await finish('ignored', {
+          error: 'Destination account did not match configuration.',
+        });
         return { success: true };
       }
 
+      // Không tìm thấy mã đơn → "chưa khớp", chờ admin gán tay (UC32 4a).
       const code = findSepayOrderCode(payload, this.orders.orderPrefix);
-      if (!code) {
-        await finish('ignored');
-        return { success: true };
-      }
-      log.code = code;
-
-      const order = await this.orders.findByCode(code);
+      const order = code ? await this.orders.findByCode(code) : null;
       if (!order) {
-        await finish('ignored', code, 'No matching order.');
+        await finish('manual_review', {
+          code,
+          matchStatus: 'unmatched',
+          note: code ? 'Không tìm thấy đơn hàng' : 'Nội dung không chứa mã đơn',
+        });
+        await this.notifications
+          .notifyStaff({
+            type: 'payment',
+            title: 'Giao dịch chưa khớp đơn',
+            body: `${payload.transferAmount.toLocaleString('vi-VN')}đ — ${String(payload.content ?? '')}`,
+            link: '/admin/transactions',
+          })
+          .catch(() => undefined);
         return { success: true };
       }
 
-      const now = new Date();
-      const transactionAt = parseSepayTransactionTime(payload.transactionDate);
-      const paidBeforeDeadline = Boolean(
-        order.expiresAt &&
-        (transactionAt
-          ? transactionAt <= order.expiresAt
-          : order.expiresAt > now),
-      );
-      const expired = !paidBeforeDeadline;
-      const retryWasAlreadyExpired =
-        order.paymentStatus === 'expired' &&
-        Boolean(transactionAt && paidBeforeDeadline);
-      if (order.paymentStatus === 'paid') {
-        await finish('ignored', code, 'Order was already paid.');
-        return { success: true };
-      }
-      if (
-        order.status !== 'pending' ||
-        (order.paymentStatus !== 'pending' && !retryWasAlreadyExpired) ||
-        expired ||
-        payload.transferAmount < order.totalPrice
-      ) {
-        const reason =
-          order.paymentStatus === 'expired' || expired
-            ? 'Payment arrived after the order expired.'
-            : order.status !== 'pending'
-              ? `Order fulfillment status is ${order.status}.`
-              : order.paymentStatus !== 'pending'
-                ? `Order payment status is ${String(order.paymentStatus)}.`
-                : 'Transfer amount is less than the order total.';
-        if (
-          order.paymentStatus === 'pending' ||
-          order.paymentStatus === 'expired'
-        ) {
-          await this.orders.flagForManualReview(order._id, {
-            expired,
-            reason,
-            transactionId,
-            referenceCode: payload.referenceCode,
-            receivedAmount: payload.transferAmount,
-          });
-          await finish('manual_review', code, reason);
-        } else {
-          await finish('ignored', code, reason);
-        }
-        this.logger.warn(
-          `SePay transaction ${transactionId} requires review: ${reason}`,
-        );
-        return { success: true };
-      }
-
-      const paid = await this.orders.markPaid({
-        orderId: order._id,
-        fromPaymentStatus: retryWasAlreadyExpired ? 'expired' : 'pending',
-        transactionAt,
-        now,
-        receivedAmount: payload.transferAmount,
+      const result = await this.matching.match(order, {
         transactionId,
+        amount: payload.transferAmount,
         referenceCode: payload.referenceCode,
+        at: log.transactionAt,
       });
-
-      if (!paid) {
-        const currentStatus = await this.orders.findPaymentStatusById(
-          order._id,
-        );
-        const reason =
-          currentStatus === 'paid'
-            ? 'Order was paid by another transaction.'
-            : 'Order changed while this transaction was being processed.';
-        await finish('ignored', code, reason);
-        return { success: true };
-      }
-
-      await finish('processed', code);
+      await finish(
+        result.matchStatus === 'matched' ? 'processed' : 'manual_review',
+        {
+          code: order.code,
+          matchStatus: result.matchStatus,
+          note: result.note,
+        },
+      );
       return { success: true };
     } catch (error) {
       const message =

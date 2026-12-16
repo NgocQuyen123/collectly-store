@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Category } from "@/features/categories/types";
-import { deleteAdminCategory, getAdminCategories } from "../../api";
+import { deleteAdminCategory, getAdminCategories } from "../api";
 
 const errorMessage = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
@@ -45,9 +45,13 @@ export function useAdminCategories(shouldLoad: boolean) {
     setDeletingId(category._id);
     resetMessages();
     try {
-      await deleteAdminCategory(category._id);
-      setCategories((items) => items.filter((item) => item._id !== category._id));
-      setNotice("Đã xóa danh mục.");
+      const result = await deleteAdminCategory(category._id);
+      if (result.deleted) {
+        setCategories((items) => items.filter((item) => item._id !== category._id));
+        setNotice("Đã xóa danh mục.");
+      } else {
+        setError(result.message ?? "Không thể xóa danh mục.");
+      }
     } catch (cause) {
       setError(errorMessage(cause, "Không thể xóa danh mục."));
     } finally {

@@ -10,13 +10,14 @@ import { useAdminCategories } from "./hooks/useAdminCategories";
 /** Màn quản trị danh mục: danh sách, hoặc form khi đang tạo (/new) / sửa. */
 export function AdminCategories({ initialMode = "list" }: { initialMode?: "list" | "create" }) {
   const router = useRouter();
-  const state = useAdminCategories(initialMode === "list");
+  const state = useAdminCategories(true);
 
   if (initialMode === "create" || state.editingCategory) {
     return (
       <CategoryForm
         key={state.editingCategory?._id ?? "new"}
         category={state.editingCategory ?? undefined}
+        categories={state.categories}
         onCancel={() => {
           state.closeEditor();
           router.push("/admin/categories");

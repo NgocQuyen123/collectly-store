@@ -1,75 +1,54 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getAdminOrders, type AdminOrder } from "../../api";
-import { ORDERS_PAGE_SIZE } from "../order-labels";
+import { useState } from "react";
+import { useRealtime } from "@/lib/realtime";
+import { useAdminAction } from "../../hooks/useAdminAction";
+import { useAdminList } from "../../hooks/useAdminList";
+import { createWaybills, getAdminOrders, printWaybills } from "../api";
+import type { AdminOrdersFilters } from "../types";
 
-/** Danh sách đơn hàng admin: tìm kiếm (debounce 300ms), lọc thanh toán, phân trang, làm mới. */
+const INITIAL: AdminOrdersFilters = {
+  search: "",
+  status: "",
+  paymentStatus: "",
+  paymentMethod: "",
+  from: "",
+  to: "",
+  manualReview: "",
+};
+
+/** Danh sách đơn admin (UC27): lọc, chọn nhiều, tạo / in vận đơn hàng loạt; tự làm mới khi có đơn mới. */
 export function useAdminOrders() {
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [total, setTotal] = useState(0);
-  const [error, setError] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [paymentStatus, setPaymentStatusState] = useState("");
-  const [page, setPage] = useState(1);
-  const [reloadToken, setReloadToken] = useState(0);
-  // Đang tải khi dữ liệu hiện có chưa ứng với bộ lọc/trang/lần làm mới hiện tại.
-  const queryKey = `${search}|${paymentStatus}|${page}|${reloadToken}`;
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const loading = loadedKey !== queryKey;
+  const list = useAdminList("admin-orders", INITIAL, getAdminOrders);
+  const [selected, setSelected] = useState<string[]>([]);
+  const action = useAdminAction();
+  useRealtime("notification", list.reload);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(1);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
-    let active = true;
-    getAdminOrders({
-      search: search || undefined,
-      paymentStatus: paymentStatus || undefined,
-      page,
-      limit: ORDERS_PAGE_SIZE,
-    })
-      .then((result) => {
-        if (!active) return;
-        setOrders(result.data);
-        setTotal(result.total);
-        setError("");
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Không tải được danh sách đơn hàng.");
-      })
-      .finally(() => {
-        if (active) setLoadedKey(queryKey);
-      });
-    return () => {
-      active = false;
-    };
-  }, [search, paymentStatus, page, queryKey]);
-
+  const ids = list.data?.data.map((order) => order._id) ?? [];
   return {
-    orders,
-    total,
-    error,
-    loading,
-    page,
-    paymentStatus,
-    searchInput,
-    setSearchInput,
-    setPage,
-    setPaymentStatus(value: string) {
-      setPaymentStatusState(value);
-      setPage(1);
+    ...list,
+    action,
+    selected,
+    toggle: (id: string) =>
+      setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id])),
+    toggleAll: () => setSelected((current) => (ids.every((id) => current.includes(id)) ? [] : ids)),
+    clearSelection: () => setSelected([]),
+    async bulkWaybills() {
+      const result = await action.run(
+        () => createWaybills(selected),
+        (value) => {
+          const failed = value.results.filter((item) => !item.ok);
+          return `Đã tạo ${value.created}/${value.results.length} vận đơn.${failed.length ? ` Lỗi: ${failed.map((item) => item.error).join("; ")}` : ""}`;
+        },
+      );
+      if (result) {
+        setSelected([]);
+        list.reload();
+      }
     },
-    submitSearch() {
-      setSearch(searchInput.trim());
-      setPage(1);
+    async bulkPrint() {
+      const result = await action.run(() => printWaybills(selected));
+      if (result?.url) window.open(result.url, "_blank", "noopener");
     },
-    reload: () => setReloadToken((token) => token + 1),
   };
 }

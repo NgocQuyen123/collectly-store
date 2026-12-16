@@ -5,57 +5,86 @@ import {
   Get,
   Param,
   Patch,
+  Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { AdminGuard } from '../common/auth/admin.guard';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import type { TokenPayload } from '../common/auth/jwt';
-import { DeleteAccountsDto } from './dto/delete-accounts.dto';
-import { UpdateAccountRoleDto } from './dto/update-account-role.dto';
+import { AddressDto } from './dto/address.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UserAddressesService } from './user-addresses.service';
 import { UsersService } from './users.service';
+import 'multer';
 
-@Controller('users')
+/** Tài khoản của tôi (UC06) và sổ địa chỉ (UC07). */
+@Controller('users/me')
 @UseGuards(JwtAuthGuard)
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly addresses: UserAddressesService,
+  ) {}
 
   @Get()
-  @UseGuards(AdminGuard)
-  getAllAccounts() {
-    return this.users.findAllAccounts();
-  }
-
-  @Delete('bulk')
-  @UseGuards(AdminGuard)
-  deleteAccounts(
-    @CurrentUser() user: TokenPayload,
-    @Body() dto: DeleteAccountsDto,
-  ) {
-    return this.users.deleteAccounts(dto.ids, user.sub);
-  }
-
-  @Patch(':id/role')
-  @UseGuards(AdminGuard)
-  updateAccountRole(
-    @CurrentUser() user: TokenPayload,
-    @Param('id') id: string,
-    @Body() dto: UpdateAccountRoleDto,
-  ) {
-    return this.users.updateAccountRole(id, dto.role, user.sub);
-  }
-
-  @Get('me')
   getProfile(@CurrentUser() user: TokenPayload) {
     return this.users.findById(user.sub);
   }
 
-  @Patch('me')
+  @Patch()
   updateProfile(
     @CurrentUser() user: TokenPayload,
     @Body() dto: UpdateProfileDto,
   ) {
     return this.users.updateProfile(user.sub, dto);
+  }
+
+  @Post('avatar')
+  @UseInterceptors(FileInterceptor('file'))
+  updateAvatar(
+    @CurrentUser() user: TokenPayload,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.users.updateAvatar(user.sub, file);
+  }
+
+  @Get('addresses')
+  listAddresses(@CurrentUser() user: TokenPayload) {
+    return this.addresses.list(user.sub);
+  }
+
+  @Get('addresses/default')
+  defaultAddress(@CurrentUser() user: TokenPayload) {
+    return this.addresses.findDefault(user.sub);
+  }
+
+  @Post('addresses')
+  addAddress(@CurrentUser() user: TokenPayload, @Body() dto: AddressDto) {
+    return this.addresses.add(user.sub, dto);
+  }
+
+  @Patch('addresses/:id')
+  updateAddress(
+    @CurrentUser() user: TokenPayload,
+    @Param('id') id: string,
+    @Body() dto: AddressDto,
+  ) {
+    return this.addresses.update(user.sub, id, dto);
+  }
+
+  @Patch('addresses/:id/default')
+  setDefaultAddress(
+    @CurrentUser() user: TokenPayload,
+    @Param('id') id: string,
+  ) {
+    return this.addresses.setDefault(user.sub, id);
+  }
+
+  @Delete('addresses/:id')
+  removeAddress(@CurrentUser() user: TokenPayload, @Param('id') id: string) {
+    return this.addresses.remove(user.sub, id);
   }
 }

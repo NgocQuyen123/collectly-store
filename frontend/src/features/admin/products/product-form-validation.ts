@@ -13,6 +13,12 @@ export function validateProductForm(form: ProductFormState, categories: Category
     return "Sản phẩm chỉ được thuộc danh mục con, không được chọn danh mục cha.";
   }
 
+  if (!Number.isInteger(Number(form.weight)) || form.weight < 1) {
+    return "Vui lòng nhập khối lượng sản phẩm (gram, số nguyên > 0) để tính phí vận chuyển.";
+  }
+  const halfSpec = form.specs.find((spec) => !spec.name.trim() !== !spec.value.trim());
+  if (halfSpec) return "Mỗi dòng thông số kỹ thuật cần có cả tên và giá trị.";
+
   if (!form.variants || form.variants.length === 0) {
     return "Sản phẩm cần có ít nhất một phiên bản.";
   }
@@ -25,6 +31,9 @@ export function validateProductForm(form: ProductFormState, categories: Category
     skus.add(sku);
 
     if (variant.price < 0 || isNaN(variant.price)) return `Giá của biến thể "${sku}" không hợp lệ.`;
+    if (variant.compareAtPrice > 0 && variant.compareAtPrice <= variant.price) {
+      return `Giá gốc của biến thể "${sku}" phải lớn hơn giá bán.`;
+    }
     if (variant.stock < 0 || isNaN(variant.stock)) return `Tồn kho của biến thể "${sku}" không hợp lệ.`;
 
     if (!variant.color.name.trim()) return `Vui lòng nhập tên màu cho biến thể "${sku}".`;

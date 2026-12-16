@@ -1,53 +1,62 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
   Query,
   UploadedFile,
   UploadedFiles,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import { AdminGuard } from '../common/auth/admin.guard';
-import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import { StaffAccess } from '../common/auth/permissions';
 import { CreateProductDto } from './dto/create-product.dto';
+import {
+  AdminProductsQueryDto,
+  ListProductsQueryDto,
+} from './dto/list-products-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { ProductCatalogService } from './product-catalog.service';
 import { ProductsService } from './products.service';
 import 'multer';
 
+/** Sản phẩm phía khách: danh sách, tìm kiếm, lọc, chi tiết. */
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly catalog: ProductCatalogService,
+  ) {}
 
   @Get()
-  findAll(
-    @Query('categoryId') categoryId?: string,
-    @Query('name') name?: string,
-    @Query('search') search?: string,
-    @Query('includeInactive') includeInactive?: string,
-  ) {
-    return this.products.findAll({
-      categoryId,
-      name,
-      search,
-      includeInactive,
-    });
+  list(@Query() query: ListProductsQueryDto) {
+    return this.catalog.list(query);
+  }
+
+  @Get('suggest')
+  suggest(@Query('q') q?: string) {
+    return this.catalog.suggest(typeof q === 'string' ? q : undefined);
+  }
+
+  @Get('facets')
+  facets() {
+    return this.catalog.facets();
   }
 
   @Post('upload')
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @HttpCode(200)
+  @StaffAccess('products')
   @UseInterceptors(FileInterceptor('file'))
   uploadImage(@UploadedFile() file?: Express.Multer.File) {
     return this.products.uploadImage(file);
   }
 
   @Post('upload-multiple')
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @HttpCode(200)
+  @StaffAccess('products')
   @UseInterceptors(FilesInterceptor('files', 10))
   uploadMultipleImages(@UploadedFiles() files?: Express.Multer.File[]) {
     return this.products.uploadImages(files);
@@ -55,24 +64,46 @@ export class ProductsController {
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.products.findOne(id);
+    return this.catalog.findVisible(id);
+  }
+
+  @Get(':id/related')
+  related(@Param('id') id: string) {
+    return this.catalog.related(id);
+  }
+
+  @Post(':id/view')
+  @HttpCode(200)
+  recordView(@Param('id') id: string) {
+    return this.catalog.recordView(id);
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @StaffAccess('products')
   create(@Body() dto: CreateProductDto) {
     return this.products.create(dto);
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @StaffAccess('products')
   update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
     return this.products.update(id, dto);
   }
+}
 
-  @Delete(':id')
-  @UseGuards(JwtAuthGuard, AdminGuard)
-  remove(@Param('id') id: string) {
-    return this.products.remove(id);
+/** Danh sách/chi tiết sản phẩm cho trang quản trị (gồm sản phẩm đang ẩn). */
+@Controller('admin/products')
+@StaffAccess('products')
+export class AdminProductsController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  list(@Query() query: AdminProductsQueryDto) {
+    return this.products.findForAdmin(query);
+  }
+
+  @Get(':id')
+  detail(@Param('id') id: string) {
+    return this.products.findOne(id);
   }
 }

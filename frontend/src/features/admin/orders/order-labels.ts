@@ -1,26 +1,43 @@
-/** Hằng số hiển thị của màn quản trị đơn hàng. */
+import type { OrderStatus } from "@/features/orders/types";
+import type { BadgeTone } from "../components/admin-badge";
 
-export const ORDERS_PAGE_SIZE = 20;
-
-export const paymentFilters = [
-  { label: "Tất cả", value: "" },
-  { label: "Chờ thanh toán", value: "pending" },
-  { label: "Đã thanh toán", value: "paid" },
-  { label: "Hết hạn", value: "expired" },
-] as const;
-
-export const paymentLabels: Record<string, string> = {
-  pending: "Chờ thanh toán",
-  paid: "Đã thanh toán",
-  expired: "Hết hạn",
-};
-
-export const orderLabels: Record<string, string> = {
+export const ORDER_STATUS_TEXT: Record<OrderStatus, string> = {
+  awaiting_payment: "Chờ thanh toán",
   pending: "Chờ xác nhận",
   confirmed: "Đã xác nhận",
+  awaiting_pickup: "Chờ lấy hàng",
   shipping: "Đang giao",
   delivered: "Đã giao",
-  cancelled: "Đã hủy",
+  returning: "Đang hoàn",
+  returned: "Đã hoàn kho",
+  cancelled: "Đã huỷ",
 };
 
-export const orderStatusLabel = (status: string) => orderLabels[status] ?? status;
+export const ORDER_STATUS_TONE: Record<OrderStatus, BadgeTone> = {
+  awaiting_payment: "yellow",
+  pending: "yellow",
+  confirmed: "blue",
+  awaiting_pickup: "blue",
+  shipping: "blue",
+  delivered: "green",
+  returning: "red",
+  returned: "gray",
+  cancelled: "red",
+};
+
+export const PAYMENT_TEXT: Record<string, string> = { pending: "Chưa thanh toán", paid: "Đã thanh toán", expired: "Hết hạn" };
+export const PAYMENT_TONE: Record<string, BadgeTone> = { pending: "yellow", paid: "green", expired: "red" };
+export const METHOD_TEXT: Record<string, string> = { bank: "Chuyển khoản", cod: "COD" };
+
+export const ORDER_TABS: { value: string; label: string }[] = [
+  { value: "", label: "Tất cả" },
+  ...(Object.keys(ORDER_STATUS_TEXT) as OrderStatus[]).map((status) => ({ value: status, label: ORDER_STATUS_TEXT[status] })),
+];
+
+export const ADMIN_CANCEL_REASONS = [
+  "Hết hàng",
+  "Khách yêu cầu huỷ",
+  "Không liên hệ được khách",
+  "Nghi ngờ đơn ảo / gian lận",
+  "Địa chỉ giao hàng không hợp lệ",
+];

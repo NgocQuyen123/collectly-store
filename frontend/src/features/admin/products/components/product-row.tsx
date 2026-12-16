@@ -72,6 +72,13 @@ export function ProductRow({ product, categoryName, onEdit, onDelete }: ProductR
 
       <td className="px-3 py-2.5 align-top">
         <ProductStatusBadge isActive={Boolean(product.isActive)} />
+        {product.isFeatured && (
+          <div className="mt-1">
+            <span className="inline-flex items-center gap-1 rounded bg-[#fcf9e8] px-2 py-0.5 text-[11px] font-medium text-[#8a6116]">
+              ★ Nổi bật
+            </span>
+          </div>
+        )}
       </td>
     </tr>
   );

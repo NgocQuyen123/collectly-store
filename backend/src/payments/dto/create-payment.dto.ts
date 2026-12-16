@@ -48,6 +48,16 @@ export class CreatePaymentDto {
   @IsOptional()
   @IsString()
   @MaxLength(40)
+  couponCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
   source?: string;
 
   @IsOptional()

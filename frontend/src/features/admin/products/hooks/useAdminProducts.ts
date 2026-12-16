@@ -3,16 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Category } from "@/features/categories/types";
-import type { Product } from "@/features/products/types";
+import type { Brand, Product } from "@/features/products/types";
 import {
   createAdminProduct,
   deleteAdminProduct,
+  getAdminBrands,
   getAdminCategories,
   getAdminProduct,
   getAdminProducts,
   updateAdminProduct,
   type CreateProductPayload,
-} from "../../api";
+} from "../api";
 import { productToFormState } from "../product-form-model";
 import type { ProductFormState } from "../types";
 
@@ -29,6 +30,7 @@ export function useAdminProducts(initialMode: "list" | "create") {
   const [viewMode, setViewMode] = useState<ProductsViewMode>(initialMode);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -59,14 +61,15 @@ export function useAdminProducts(initialMode: "list" | "create") {
       getAdminProducts({
         categoryId: categoryFilter || undefined,
         search: searchKeyword || undefined,
-        includeInactive: true,
       }),
       getAdminCategories(),
+      getAdminBrands(),
     ])
-      .then(([productList, categoryList]) => {
+      .then(([productList, categoryList, brandList]) => {
         if (!active) return;
         setProducts(productList);
         setCategories(categoryList);
+        setBrands(brandList);
         setError("");
       })
       .catch((cause: unknown) => {
@@ -124,8 +127,12 @@ export function useAdminProducts(initialMode: "list" | "create") {
     setIsDeleting(true);
     resetMessages();
     try {
-      await deleteAdminProduct(deletingProduct._id);
-      setNotice(`Đã xóa vĩnh viễn sản phẩm “${deletingProduct.name}”.`);
+      const result = await deleteAdminProduct(deletingProduct._id);
+      setNotice(
+        result.hidden
+          ? (result.message ?? `Sản phẩm “${deletingProduct.name}” đã có đơn hàng nên được chuyển sang ẩn.`)
+          : `Đã xóa vĩnh viễn sản phẩm “${deletingProduct.name}”.`,
+      );
       setDeletingProduct(null);
       reload();
     } catch (cause) {
@@ -144,6 +151,7 @@ export function useAdminProducts(initialMode: "list" | "create") {
     viewMode,
     products,
     categories,
+    brands,
     loading,
     error,
     notice,

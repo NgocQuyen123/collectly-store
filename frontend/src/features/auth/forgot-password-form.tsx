@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ErrorMessage } from "@/components/feedback";
-import { authLinkClassName, customerInputClassName, customerSubmitClassName } from "./auth-styles";
+import { AuthCard } from "./components/auth-card";
 import { OtpInput } from "./components/otp-input";
 import { useForgotPassword, type ResetStep } from "./hooks/useForgotPassword";
 
@@ -17,40 +17,26 @@ export function ForgotPasswordForm() {
   const flow = useForgotPassword();
   const { step } = flow;
 
-  return (
-    <main className="min-h-screen flex-1 bg-white px-5 pb-20 pt-12 font-[Arial,sans-serif] text-[#1d1d1f] sm:pt-14">
-      <div className="mx-auto w-full max-w-[725px]">
-        <section className="text-center">
-          <h1 className="mt-4 text-3xl font-semibold tracking-[-1.8px]">
-            {step === "done" ? "Mật khẩu đã đổi" : "Đặt lại mật khẩu"}
-          </h1>
-          <p className="mt-5 text-base leading-relaxed text-[#424245] sm:text-lg">
-            {step === "email" && "Nhập email tài khoản để nhận mã xác minh."}
-            {step === "otp" && `Nhập mã gồm 6 chữ số đã gửi đến ${flow.email}.`}
-            {step === "password" && "Mã hợp lệ. Hãy tạo mật khẩu mới cho tài khoản."}
-            {step === "done" && flow.message}
-          </p>
-          {step !== "done" && (
-            <p className="mt-2 text-sm text-[#424245]">
-              Nhớ mật khẩu?{" "}
-              <Link className={authLinkClassName} href="/login">
-                Quay lại đăng nhập ↗
-              </Link>
-            </p>
-          )}
-        </section>
+  const description =
+    step === "email"
+      ? "Nhập email tài khoản để nhận mã xác minh."
+      : step === "otp"
+        ? `Nhập mã gồm 6 chữ số đã gửi đến ${flow.email}.`
+        : step === "password"
+          ? "Mã hợp lệ. Hãy tạo mật khẩu mới cho tài khoản."
+          : flow.message;
 
+  return (
+    <AuthCard title={step === "done" ? "Mật khẩu đã đổi." : "Đặt lại mật khẩu."} description={description}>
         {step === "done" ? (
-          <div className="mt-9 text-center">
-            <Link className={authLinkClassName} href="/login">
-              Đăng nhập ↗
-            </Link>
-          </div>
+          <Link className="button button-primary" href="/dang-nhap" style={{ marginTop: 24 }}>
+            Đăng nhập
+          </Link>
         ) : (
-          <form className="mx-auto mt-9 max-w-[725px] space-y-4" onSubmit={flow.submit}>
+          <form onSubmit={flow.submit}>
             {step === "email" && (
               <input
-                className={customerInputClassName}
+                className="input"
                 type="email"
                 autoComplete="email"
                 required
@@ -69,12 +55,12 @@ export function ForgotPasswordForm() {
                   autoFocus={flow.otpResetCount > 0}
                   onChange={flow.setCode}
                 />
-                <p className="text-xs leading-relaxed text-[#6e6e73]">
+                <p className="small muted">
                   Chỉ mã mới nhất còn hiệu lực. Mã hết hạn sau 10 phút; bạn có thể gửi lại sau {flow.resendCooldown}{" "}
                   giây.
                 </p>
                 <button
-                  className="text-sm font-medium text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                  className="text-link small"
                   type="button"
                   disabled={flow.busy || flow.resendCooldown > 0}
                   onClick={() => void flow.resendCode()}
@@ -87,7 +73,7 @@ export function ForgotPasswordForm() {
             {step === "password" && (
               <>
                 <input
-                  className={customerInputClassName}
+                  className="input"
                   type="password"
                   autoComplete="new-password"
                   minLength={8}
@@ -97,7 +83,7 @@ export function ForgotPasswordForm() {
                   onChange={(event) => flow.setPassword(event.target.value)}
                 />
                 <input
-                  className={customerInputClassName}
+                  className="input"
                   type="password"
                   autoComplete="new-password"
                   minLength={8}
@@ -109,18 +95,25 @@ export function ForgotPasswordForm() {
               </>
             )}
 
-            {flow.message && <p className="text-sm leading-relaxed text-[#424245]">{flow.message}</p>}
+            {flow.message && <p className="small muted">{flow.message}</p>}
             {flow.error && <ErrorMessage>{flow.error}</ErrorMessage>}
 
             <button
-              className={customerSubmitClassName(flow.canSubmit && !flow.busy)}
+              className="button button-primary button-wide"
               disabled={!flow.canSubmit || flow.busy}
             >
               {flow.busy ? "Đang xử lý…" : submitLabels[step]}
             </button>
           </form>
         )}
-      </div>
-    </main>
+      {step !== "done" && (
+        <p className="small muted" style={{ marginTop: 20 }}>
+          Nhớ mật khẩu?{" "}
+          <Link className="text-link" href="/dang-nhap">
+            Quay lại đăng nhập
+          </Link>
+        </p>
+      )}
+    </AuthCard>
   );
 }

@@ -1,64 +1,100 @@
-import { Injectable } from '@nestjs/common';
+import { NotFoundException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { AdminOrderQuery } from './orders.types';
+import { isValidObjectId, Model, Types } from 'mongoose';
+import {
+  escapeRegex,
+  parseDate,
+  parsePagination,
+} from '../common/query/pagination';
+import { UsersService } from '../users/users.service';
+import { AdminOrdersQueryDto } from './dto/admin-order.dto';
+import { ORDER_STATUS_LABELS } from './order-status';
 import { Order, OrderDocument } from './schemas/order.schema';
 
-const ADMIN_ORDER_FIELDS =
-  'code userId items shippingAddress subtotal shippingFee codAmount shipping totalPrice status paymentMethod paymentStatus createdAt updatedAt expiresAt paidAt sepayTransactionId referenceCode receivedAmount manualReview manualReviewReason source';
+const ADMIN_LIST_FIELDS =
+  'code userId items shippingAddress subtotal discount shippingFee totalPrice status paymentMethod paymentStatus createdAt expiresAt paidAt receivedAmount manualReview manualReviewReason shipment.trackingCode shipment.statusName';
 
-/** Truy vấn đơn hàng cho trang quản trị: lọc, tìm kiếm, phân trang. */
+/** Truy vấn đơn hàng cho trang quản trị (UC27): lọc, tìm kiếm, phân trang, chi tiết. */
 @Injectable()
 export class AdminOrdersService {
   constructor(
     @InjectModel(Order.name) private readonly orders: Model<OrderDocument>,
+    private readonly users: UsersService,
   ) {}
 
-  async list(params: AdminOrderQuery) {
-    const page = Math.max(1, Number.parseInt(params.page || '1', 10) || 1);
-    const limit = Math.min(
+  async list(query: AdminOrdersQueryDto) {
+    const { page, limit, skip } = parsePagination(
+      query.page,
+      query.limit,
       50,
-      Math.max(1, Number.parseInt(params.limit || '20', 10) || 20),
+      20,
     );
     const filter: Record<string, unknown> = {};
-    const validPaymentStatuses = ['pending', 'paid', 'expired'];
-    const validOrderStatuses = [
-      'pending',
-      'confirmed',
-      'shipping',
-      'delivered',
-      'cancelled',
-    ];
-
-    if (validPaymentStatuses.includes(params.paymentStatus || '')) {
-      filter.paymentStatus = params.paymentStatus;
+    if (query.paymentStatus) filter.paymentStatus = query.paymentStatus;
+    if (query.status) filter.status = query.status;
+    if (query.paymentMethod) filter.paymentMethod = query.paymentMethod;
+    if (query.userId) filter.userId = new Types.ObjectId(query.userId);
+    if (query.manualReview) filter.manualReview = true;
+    const from = parseDate(query.from);
+    const to = parseDate(query.to);
+    if (from || to) {
+      filter.createdAt = {
+        ...(from ? { $gte: from } : {}),
+        ...(to
+          ? {
+              $lte: new Date(
+                to.getTime() + (query.to?.length === 10 ? 86_399_999 : 0),
+              ),
+            }
+          : {}),
+      };
     }
-    if (validOrderStatuses.includes(params.status || '')) {
-      filter.status = params.status;
-    }
-
-    const search = params.search?.trim();
+    const search = query.search?.trim();
     if (search) {
-      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const expression = new RegExp(escaped, 'i');
+      const expression = new RegExp(escapeRegex(search), 'i');
       filter.$or = [
         { code: expression },
         { 'shippingAddress.receiver': expression },
         { 'shippingAddress.phone': expression },
+        { 'shipment.trackingCode': expression },
       ];
     }
 
-    const [data, total] = await Promise.all([
+    const [data, total, counts] = await Promise.all([
       this.orders
         .find(filter)
-        .select(ADMIN_ORDER_FIELDS)
+        .select(ADMIN_LIST_FIELDS)
         .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
+        .skip(skip)
         .limit(limit)
         .lean(),
       this.orders.countDocuments(filter).exec(),
+      this.orders.aggregate<{ _id: string; count: number }>([
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
     ]);
+    return {
+      data: data.map((order) => ({
+        ...order,
+        statusLabel: ORDER_STATUS_LABELS[order.status],
+      })),
+      total,
+      page,
+      limit,
+      counts: Object.fromEntries(counts.map((row) => [row._id, row.count])),
+    };
+  }
 
-    return { data, total, page, limit };
+  async detail(id: string) {
+    if (!isValidObjectId(id))
+      throw new NotFoundException('Không tìm thấy đơn hàng.');
+    const order = await this.orders.findById(id).lean();
+    if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
+    const [customer] = await this.users.findContacts([order.userId.toString()]);
+    return {
+      ...order,
+      statusLabel: ORDER_STATUS_LABELS[order.status],
+      customer: customer ?? null,
+    };
   }
 }

@@ -1,4 +1,4 @@
-import { getToken } from "./auth-storage";
+import { clearSession, getToken } from "./auth-storage";
 
 function withApiPrefix(configuredUrl: string) {
   const url = configuredUrl.replace(/\/+$/, "");
@@ -13,6 +13,26 @@ const PAYMENT_API_URL = withApiPrefix(
 );
 
 const DEFAULT_ERROR = "Không thể kết nối máy chủ. Hãy kiểm tra backend và thử lại.";
+
+/** Lỗi từ backend kèm mã HTTP và `code` (vd: EMAIL_NOT_VERIFIED) để UI xử lý riêng. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/**
+ * Đã gửi token mà backend trả 401 → token hết hạn/không hợp lệ (token sống 24 giờ).
+ * Xoá phiên để header và trang admin biết là đã đăng xuất (useAdminGuard chuyển về /admin/login).
+ */
+function expireSessionOn401(response: Response, token: string | null) {
+  if (response.status === 401 && token) clearSession();
+}
 
 type ApiOptions = RequestInit & {
   /** Thông báo khi backend không trả message lỗi. */
@@ -40,11 +60,17 @@ async function requestApi<T>(
     cache: "no-store",
   });
   if (!response.ok) {
+    expireSessionOn401(response, token);
     const body = await response.json().catch(() => null);
     const message = Array.isArray(body?.message) ? body.message.join(", ") : body?.message;
-    throw new Error(message ?? fallbackError);
+    throw new ApiError(
+      message ?? fallbackError,
+      response.status,
+      typeof body?.code === "string" ? body.code : undefined,
+    );
   }
-  return response.json() as Promise<T>;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 /** Requests for ordinary local application data. */
@@ -63,3 +89,40 @@ export function uploadFile<T>(path: string, file: File, fallbackError?: string) 
   body.append("file", file);
   return api<T>(path, { method: "POST", body, fallbackError });
 }
+
+/** Đường dẫn luồng sự kiện realtime (SSE); EventSource không gửi được header nên token đi qua query. */
+export function realtimeUrl(token: string) {
+  return `${API_URL}/realtime/stream?token=${encodeURIComponent(token)}`;
+}
+
+/** Tải file (CSV báo cáo…) có xác thực rồi lưu về máy. */
+export async function downloadFile(path: string, fallbackName: string) {
+  const token = getToken();
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    expireSessionOn401(response, token);
+    const body = await response.json().catch(() => null);
+    throw new ApiError(body?.message ?? "Không tải được file.", response.status);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const name = disposition.match(/filename="?([^";]+)"?/)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Thông báo lỗi tiếng Việt từ một lỗi bất kỳ. */
+export const errorText = (cause: unknown, fallback = "Đã có lỗi xảy ra") =>
+  cause instanceof Error && cause.message ? cause.message : fallback;
+
+/** Tải một ảnh do người dùng gửi (đánh giá, đổi trả, chat) lên Cloudinary, trả URL. */
+export const uploadImage = (file: File) =>
+  uploadFile<{ url: string; publicId: string }>("/media/images", file, "Không tải được ảnh.").then(
+    (result) => result.url,
+  );

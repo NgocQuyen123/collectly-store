@@ -1,4 +1,4 @@
-import type { CreateProductPayload } from "../api";
+import type { CreateProductPayload } from "./api";
 import type { Product } from "@/features/products/types";
 import { money } from "@/lib/format";
 import type { ImageItem, ProductFormState, VariantFormItem } from "./types";
@@ -32,6 +32,7 @@ export function createEmptyVariant(): VariantFormItem {
     id: createLocalId(),
     sku: "",
     price: 0,
+    compareAtPrice: 0,
     stock: 0,
     options: [],
     color: { name: "", hex: "#000000", images: [] },
@@ -44,8 +45,16 @@ export function createEmptyProductForm(): ProductFormState {
     name: "",
     slug: "",
     categoryId: "",
+    brandId: "",
     description: "",
+    coverImage: null,
     isActive: true,
+    isFeatured: false,
+    weight: 0,
+    length: 0,
+    width: 0,
+    height: 0,
+    specs: [],
     variants: [createEmptyVariant()],
   };
 }
@@ -66,12 +75,22 @@ export function productToFormState(product: Product): ProductFormState {
       typeof product.categoryId === "object" && product.categoryId !== null
         ? product.categoryId._id
         : String(product.categoryId),
+    brandId:
+      typeof product.brandId === "object" && product.brandId !== null ? product.brandId._id : (product.brandId ?? ""),
     description: product.description || "",
+    coverImage: product.coverImage ? { id: createLocalId(), url: product.coverImage } : null,
     isActive: product.isActive ?? true,
+    isFeatured: product.isFeatured ?? false,
+    weight: product.weight ?? 0,
+    length: product.length ?? 0,
+    width: product.width ?? 0,
+    height: product.height ?? 0,
+    specs: (product.specs ?? []).map((spec) => ({ id: createLocalId(), name: spec.name, value: spec.value })),
     variants: product.variants.map((variant, index) => ({
       id: createLocalId(),
       sku: variant.sku,
       price: variant.price,
+      compareAtPrice: variant.compareAtPrice ?? 0,
       stock: variant.stock,
       options:
         variant.options && typeof variant.options === "object"
@@ -87,14 +106,26 @@ export function productToFormState(product: Product): ProductFormState {
   };
 }
 
+const optionalSize = (value: number) => (value > 0 ? Math.round(Number(value)) : undefined);
+
 /** Chuyển form (đã upload hết ảnh) thành payload gửi backend. */
 export function toProductPayload(form: ProductFormState): CreateProductPayload {
   return {
     name: form.name.trim(),
     slug: form.slug.trim().toLowerCase(),
     categoryId: form.categoryId,
+    brandId: form.brandId || null,
     description: form.description.trim(),
+    coverImage: form.coverImage?.url ?? "",
     isActive: form.isActive,
+    isFeatured: form.isFeatured,
+    weight: Math.round(Number(form.weight)),
+    length: optionalSize(form.length),
+    width: optionalSize(form.width),
+    height: optionalSize(form.height),
+    specs: form.specs
+      .map((spec) => ({ name: spec.name.trim(), value: spec.value.trim() }))
+      .filter((spec) => spec.name && spec.value),
     variants: form.variants.map((variant) => {
       const options: Record<string, string> = {};
       variant.options.forEach((option) => {
@@ -105,6 +136,7 @@ export function toProductPayload(form: ProductFormState): CreateProductPayload {
       return {
         sku: variant.sku.trim(),
         price: Number(variant.price),
+        compareAtPrice: variant.compareAtPrice > 0 ? Number(variant.compareAtPrice) : undefined,
         stock: Number(variant.stock),
         options: Object.keys(options).length > 0 ? options : undefined,
         color: {

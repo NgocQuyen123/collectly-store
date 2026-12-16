@@ -1,12 +1,17 @@
 "use client";
 
 import type { Category } from "@/features/categories/types";
-import type { CreateProductPayload } from "../../api";
+import type { Brand } from "@/features/products/types";
+import type { CreateProductPayload } from "../api";
 import { useProductForm } from "../hooks/useProductForm";
 import type { ProductFormState } from "../types";
+import { BrandBox } from "./brand-box";
 import { CategoryTree } from "./category-tree";
+import { CoverImageBox } from "./cover-image-box";
 import { ProductBasicInfo } from "./product-basic-info";
 import { ProductPreviewCard } from "./product-preview-card";
+import { ProductShippingBox } from "./product-shipping-box";
+import { ProductSpecsEditor } from "./product-specs-editor";
 import { PublishBox } from "./publish-box";
 import { VariantAccordion } from "./variant-accordion";
 
@@ -14,6 +19,7 @@ interface ProductFormProps {
   initialData?: ProductFormState;
   editingId?: string;
   categories: Category[];
+  brands: Brand[];
   createdAt?: string;
   updatedAt?: string;
   onCancel: () => void;
@@ -26,6 +32,7 @@ export function ProductForm({
   initialData,
   editingId,
   categories,
+  brands,
   createdAt,
   updatedAt,
   onCancel,
@@ -33,13 +40,15 @@ export function ProductForm({
   saveAction,
 }: ProductFormProps) {
   const isEditing = Boolean(editingId);
-  const { form, update, setName, commitSlug, busyMessage, errorMessage, submit } = useProductForm({
-    initialData,
-    isEditing,
-    categories,
-    saveAction,
-    onSaveSuccess,
-  });
+  const { form, update, patch, setName, commitSlug, setCoverImage, busyMessage, errorMessage, submit } = useProductForm(
+    {
+      initialData,
+      isEditing,
+      categories,
+      saveAction,
+      onSaveSuccess,
+    },
+  );
 
   return (
     <div className="w-full space-y-4">
@@ -90,23 +99,32 @@ export function ProductForm({
             productName={form.name}
             onUpdateVariants={(variants) => update("variants", variants)}
           />
+          <ProductSpecsEditor specs={form.specs} onChange={(specs) => update("specs", specs)} />
         </div>
 
         <div className="space-y-5 lg:col-span-4">
           <PublishBox
             isActive={form.isActive}
+            isFeatured={form.isFeatured}
             isEditing={isEditing}
             busy={Boolean(busyMessage)}
             createdAt={createdAt}
             updatedAt={updatedAt}
             onActiveChange={(isActive) => update("isActive", isActive)}
+            onFeaturedChange={(isFeatured) => update("isFeatured", isFeatured)}
             onCancel={onCancel}
             onSubmit={() => void submit()}
           />
+          <CoverImageBox image={form.coverImage} productName={form.name} onChange={setCoverImage} />
           <CategoryTree
             categories={categories}
             selectedCategoryId={form.categoryId}
             onSelectCategory={(categoryId) => update("categoryId", categoryId)}
+          />
+          <BrandBox brands={brands} value={form.brandId} onChange={(brandId) => update("brandId", brandId)} />
+          <ProductShippingBox
+            value={{ weight: form.weight, length: form.length, width: form.width, height: form.height }}
+            onChange={patch}
           />
           <ProductPreviewCard form={form} categories={categories} />
         </div>

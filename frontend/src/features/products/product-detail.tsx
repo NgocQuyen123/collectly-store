@@ -2,58 +2,131 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import type { ReactNode } from "react";
 import { ErrorMessage, LoadingMessage } from "@/components/feedback";
+import { Stars } from "@/components/ui/stars";
+import { categoryPath } from "@/features/categories/types";
 import { money } from "@/lib/format";
-import { QuantityStepper } from "./components/quantity-stepper";
+import { LikeButton } from "./components/like-button";
+import { ProductGallery } from "./components/product-gallery";
+import { ProductShelf } from "./components/product-shelf";
+import { ProductSpecs } from "./components/product-specs";
+import { PurchaseBox } from "./components/purchase-box";
+import { RecentlyViewed } from "./components/recently-viewed";
 import { VariantPicker } from "./components/variant-picker";
 import { useProductDetail } from "./hooks/useProductDetail";
-import { productCategoryName } from "./product-display";
+import { usePurchase } from "./hooks/usePurchase";
+import { lowestPrice, productBrandName, productCategoryName } from "./product-display";
 
-/** Trang chi tiết sản phẩm: chọn phiên bản, số lượng rồi sang thanh toán. */
-export function ProductDetail() {
-  const params = useParams<{ id: string }>();
-  const detail = useProductDetail(params.id);
-  const { product, selectedVariant, maxStock } = detail;
+/**
+ * Trang chi tiết sản phẩm (UC11), bố cục kiểu trang "Mua iPhone" của Apple: tiêu đề "Mua …" + giá từ,
+ * ảnh bên trái (dính khi cuộn), bên phải chọn màu / phiên bản và hộp mua; bên dưới là thông tin, đánh giá,
+ * sản phẩm liên quan trên nền xám. `reviews`: khối đánh giá do feature reviews cung cấp, ghép ở app/.
+ */
+export function ProductDetail({ reviews }: { reviews?: ReactNode }) {
+  const { id } = useParams<{ id: string }>();
+  const detail = useProductDetail(id);
+  const purchase = usePurchase(detail.product, detail.variant, detail.quantity);
+  const { product } = detail;
 
-  if (detail.error) return <ErrorMessage>{detail.error}</ErrorMessage>;
-  if (!product) return <LoadingMessage />;
+  if (detail.error)
+    return (
+      <main className="page-shell section">
+        <ErrorMessage>{detail.error}</ErrorMessage>
+        <Link className="text-link" href="/cua-hang">
+          ← Quay lại cửa hàng
+        </Link>
+      </main>
+    );
+  if (!product)
+    return (
+      <main className="page-shell section">
+        <LoadingMessage label="Đang tải sản phẩm…" />
+      </main>
+    );
+
+  const category = typeof product.categoryId === "object" ? product.categoryId : null;
+  const eyebrow = productBrandName(product) || productCategoryName(product);
 
   return (
-    <div className="detail-layout">
-      <div className="detail-art">
-        <span className="detail-orbit" />
-        <span>{product.name.slice(0, 1).toUpperCase()}</span>
-      </div>
-      <div className="detail-copy">
-        <Link className="back-link" href="/products">
-          ← Tất cả sản phẩm
-        </Link>
-        <span className="eyebrow">{productCategoryName(product)}</span>
-        <h1>{product.name}</h1>
-        <p className="detail-price">{money.format(detail.displayPrice)}</p>
-        <p className="detail-description">
-          {product.description || "Thiết kế tinh tế và hiệu năng đáng tin cậy, được tuyển chọn bởi Collectly."}
-        </p>
-        <div className="detail-divider" />
-        <span className="eyebrow">CHỌN PHIÊN BẢN</span>
-        <VariantPicker variants={product.variants} selectedSku={selectedVariant?.sku} onSelect={detail.selectVariant} />
+    <main className="pdp-page">
+      <div className="pdp-shell">
+        <nav className="pdp-breadcrumb" aria-label="Breadcrumb">
+          <Link href="/cua-hang">Cửa Hàng</Link>
+          {category && (
+            <>
+              <span aria-hidden="true">›</span>
+              <Link href={categoryPath(category)}>{category.name}</Link>
+            </>
+          )}
+        </nav>
 
-        {maxStock > 0 && (
-          <QuantityStepper quantity={detail.quantity} onDecrease={detail.decrease} onIncrease={detail.increase} />
-        )}
+        <header className="pdp-header">
+          <div>
+            <p className="pdp-eyebrow">{eyebrow}</p>
+            <h1>Mua {product.name}</h1>
+            <p className="pdp-from">Từ {money.format(lowestPrice(product))}</p>
+          </div>
+          <div className="pdp-header-side">
+            <a className="pdp-rating" href="#reviews">
+              <Stars value={product.ratingAvg ?? 0} />
+              {product.ratingCount
+                ? `${(product.ratingAvg ?? 0).toFixed(1)} · ${product.ratingCount} đánh giá`
+                : "Chưa có đánh giá"}
+              {product.soldCount ? ` · Đã bán ${product.soldCount}` : ""}
+            </a>
+            <LikeButton productId={product._id} className="pdp-like" />
+          </div>
+        </header>
 
-        <button
-          type="button"
-          className="button button-primary button-wide"
-          disabled={!selectedVariant || maxStock <= 0}
-          onClick={detail.goToCheckout}
-        >
-          {maxStock > 0 ? "Thanh toán ngay →" : "Tạm hết hàng"}
-        </button>
-        <p className="muted detail-note">
-          Chọn địa chỉ, dịch vụ giao hàng ViettelPost và phương thức thanh toán ở bước tiếp theo.
-        </p>
+        <div className="pdp">
+          <ProductGallery
+            images={detail.images}
+            name={product.name}
+            active={detail.imageIndex}
+            onSelect={detail.selectImage}
+          />
+          <div className="pdp-info">
+            <VariantPicker
+              product={product}
+              color={detail.color}
+              options={detail.options}
+              onColor={detail.selectColor}
+              onOption={detail.selectOption}
+            />
+            <PurchaseBox
+              productName={product.name}
+              variant={detail.variant}
+              quantity={detail.quantity}
+              stock={detail.stock}
+              onQuantity={detail.setQuantity}
+              busy={purchase.busy}
+              canBuy={purchase.canBuy}
+              feedback={purchase.feedback}
+              onAddToCart={() => void purchase.addToCart()}
+              onBuyNow={purchase.buyNow}
+            />
+          </div>
+        </div>
       </div>
-    </div>
+
+      <div className="pdp-more">
+        <div className="pdp-shell">
+          <ProductSpecs product={product} />
+          <div id="reviews" className="pdp-card pdp-reviews">
+            {reviews}
+          </div>
+          <ProductShelf
+            title={
+              <>
+                Có thể bạn cũng thích. <span className="headline-soft">Cùng danh mục.</span>
+              </>
+            }
+            products={detail.related}
+          />
+          <RecentlyViewed excludeId={product._id} />
+        </div>
+      </div>
+    </main>
   );
 }

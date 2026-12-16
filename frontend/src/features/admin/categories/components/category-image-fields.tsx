@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { LibraryPickButton } from "../../media/components/library-pick-button";
 
 type CategoryImageFieldsProps = {
   url: string;
@@ -28,7 +29,7 @@ export function CategoryImageFields({
         Chọn file ảnh
         <input
           ref={fileInputRef}
-          className="mt-2 block w-full text-[13px] font-normal"
+          className="mt-2 block w-full text-[13px] font-normal file:mr-2 file:cursor-pointer file:rounded-[2px] file:border file:border-solid file:border-[#2271b1] file:bg-white file:px-2.5 file:py-1 file:text-[12px] file:font-medium file:text-[#2271b1] hover:file:bg-[#f0f6fc]"
           name="file"
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -36,6 +37,12 @@ export function CategoryImageFields({
         />
       </label>
       <p className="text-xs text-[#646970]">JPEG, PNG hoặc WebP, tối đa 5 MB. File đã chọn được ưu tiên khi lưu.</p>
+      <LibraryPickButton
+        onSelect={(url) => {
+          onClearFile();
+          onUrlChange(url);
+        }}
+      />
       {hasFile && (
         <button className="text-[13px] text-[#b32d2e] hover:underline" type="button" onClick={onClearFile}>
           Bỏ file đã chọn

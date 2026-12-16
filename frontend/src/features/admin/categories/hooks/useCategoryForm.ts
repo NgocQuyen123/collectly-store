@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { Category } from "@/features/categories/types";
-import { createAdminCategory, updateAdminCategory, uploadAdminCategoryImage } from "../../api";
+import { createAdminCategory, updateAdminCategory, uploadAdminCategoryImage } from "../api";
 import { useCategoryImage } from "./useCategoryImage";
 
 /** Gửi form danh mục: upload file ảnh (nếu có) rồi tạo / cập nhật. */
@@ -30,6 +30,7 @@ export function useCategoryForm(category: Category | undefined, onSaveSuccess: (
         slug: String(data.get("slug") ?? "").trim(),
         image: imageUrl,
         order: Number(data.get("order") || 0),
+        parentId: String(data.get("parentId") ?? "") || null,
       };
       if (category) await updateAdminCategory(category._id, payload);
       else await createAdminCategory(payload);

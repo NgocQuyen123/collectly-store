@@ -12,12 +12,16 @@ const requiredMark = <span className="text-[#d63638]">*</span>;
 
 type CategoryFormProps = {
   category?: Category;
+  /** Toàn bộ danh mục — để chọn danh mục cha (chỉ 2 cấp). */
+  categories: Category[];
   onCancel: () => void;
   onSaveSuccess: (notice: string) => void;
 };
 
 /** Form tạo/sửa danh mục: trường văn bản là uncontrolled, ảnh do `useCategoryImage` quản lý. */
-export function CategoryForm({ category, onCancel, onSaveSuccess }: CategoryFormProps) {
+export function CategoryForm({ category, categories, onCancel, onSaveSuccess }: CategoryFormProps) {
+  const hasChildren = Boolean(category && categories.some((item) => item.parentId === category._id));
+  const parentOptions = categories.filter((item) => !item.parentId && item._id !== category?._id);
   const { image, busyMessage, error, handleSubmit } = useCategoryForm(category, onSaveSuccess);
   const { url, file, fileInputRef, displayUrl, setUrl, selectFile, clearFile } = image;
   const busy = Boolean(busyMessage);
@@ -64,6 +68,27 @@ export function CategoryForm({ category, onCancel, onSaveSuccess }: CategoryForm
                 placeholder="duong-dan"
                 required
               />
+            </label>
+            <label className={labelClassName}>
+              Danh mục cha
+              <select
+                className={inputClassName}
+                name="parentId"
+                defaultValue={category?.parentId ?? ""}
+                disabled={hasChildren}
+              >
+                <option value="">— Không có (danh mục gốc) —</option>
+                {parentOptions.map((parent) => (
+                  <option key={parent._id} value={parent._id}>
+                    {parent.name}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-[12px] font-normal text-[#646970]">
+                {hasChildren
+                  ? "Danh mục đang có danh mục con nên phải là danh mục gốc."
+                  : "Sản phẩm chỉ gắn vào danh mục con. Danh mục gốc dùng để nhóm trên menu."}
+              </span>
             </label>
             <label className={labelClassName}>
               Thứ tự hiển thị

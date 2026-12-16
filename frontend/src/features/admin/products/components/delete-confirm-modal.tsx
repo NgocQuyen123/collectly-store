@@ -44,12 +44,13 @@ export function DeleteConfirmModal({ isOpen, productName, loading, onConfirm, on
 
         {/* Modal Body */}
         <div className="p-4 space-y-2 text-[13px] text-[#2c3338]">
-          <p>Bạn có chắc chắn muốn xóa vĩnh viễn sản phẩm:</p>
+          <p>Bạn có chắc chắn muốn xóa sản phẩm:</p>
           <p className="rounded-[2px] border border-[#e5e5e7] bg-[#f0f0f1] px-3 py-2 font-medium text-[#1d2327]">
             &quot;{productName}&quot;
           </p>
           <p className="text-[12px] text-[#8c8f94] pt-1">
-            ⚠️ Thao tác này sẽ xóa toàn bộ dữ liệu biến thể, SKU và ảnh liên kết. Bạn không thể hoàn tác sau khi xóa.
+            Sản phẩm chưa có đơn hàng sẽ bị xóa vĩnh viễn (không thể hoàn tác). Sản phẩm đã có đơn hàng sẽ được chuyển
+            sang ẩn để giữ lịch sử.
           </p>
         </div>
 
@@ -72,7 +73,7 @@ export function DeleteConfirmModal({ isOpen, productName, loading, onConfirm, on
             {loading && (
               <span className="size-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             )}
-            <span>{loading ? "Đang xóa…" : "Xóa vĩnh viễn"}</span>
+            <span>{loading ? "Đang xóa…" : "Xóa sản phẩm"}</span>
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import type { Category } from "@/features/categories/types";
+import { groupCategories } from "../../products/category-groups";
 
 type CategoryListProps = {
   categories: Category[];
@@ -12,6 +13,7 @@ const messageClassName = "p-4 text-[13px] text-[#50575e]";
 
 /** Hộp "Danh sách danh mục" với ảnh, slug, thứ tự và thao tác. */
 export function CategoryList({ categories, loading, deletingId, onEdit, onDelete }: CategoryListProps) {
+  const ordered = treeOrder(categories);
   return (
     <section className="overflow-hidden border border-[#c3c4c7] bg-white">
       <h2 className="border-b border-[#dcdcde] px-4 py-3 text-[14px] font-semibold">Danh sách danh mục</h2>
@@ -21,10 +23,11 @@ export function CategoryList({ categories, loading, deletingId, onEdit, onDelete
         <p className={messageClassName}>Chưa có danh mục nào.</p>
       ) : (
         <ul className="divide-y divide-[#e5e5e7]">
-          {categories.map((category) => (
+          {ordered.map(({ category, child }) => (
             <CategoryRow
               key={category._id}
               category={category}
+              child={child}
               disabled={Boolean(deletingId)}
               deleting={deletingId === category._id}
               onEdit={() => onEdit(category)}
@@ -39,12 +42,14 @@ export function CategoryList({ categories, loading, deletingId, onEdit, onDelete
 
 function CategoryRow({
   category,
+  child,
   disabled,
   deleting,
   onEdit,
   onDelete,
 }: {
   category: Category;
+  child: boolean;
   disabled: boolean;
   deleting: boolean;
   onEdit: () => void;
@@ -63,7 +68,10 @@ function CategoryRow({
         <span className="grid size-12 shrink-0 place-items-center bg-[#f0f0f1] text-xs text-[#646970]">—</span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium">{category.name}</p>
+        <p className="truncate text-[13px] font-medium">
+          {child && <span className="text-[#a7aaad]">— </span>}
+          {category.name}
+        </p>
         <p className="mt-1 truncate text-xs text-[#646970]">
           /{category.slug} · thứ tự {category.order ?? 0}
         </p>
@@ -86,4 +94,16 @@ function CategoryRow({
       </button>
     </li>
   );
+}
+
+/** Cha trước, con ngay dưới (thụt "—") như danh sách chuyên mục của WordPress. */
+function treeOrder(categories: Category[]) {
+  const { parents, childrenByParent, orphans } = groupCategories(categories);
+  return [
+    ...parents.flatMap((parent) => [
+      { category: parent, child: false },
+      ...(childrenByParent.get(parent._id) ?? []).map((category) => ({ category, child: true })),
+    ]),
+    ...orphans.map((category) => ({ category, child: true })),
+  ];
 }

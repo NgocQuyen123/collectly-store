@@ -100,7 +100,11 @@ db.createCollection("users", {
                 passwordResetOtpSentAt: { bsonType: "date" },
                 passwordResetOtpAttempts: { bsonType: "number", minimum: 0 },
                 phone: { bsonType: "string" },
-                role: { enum: ["customer", "admin"] },
+                role: { enum: ["customer", "staff", "admin"] },      // staff = nhân viên, quyền chi tiết ở "permissions"
+                permissions: { bsonType: "array", items: { bsonType: "string" } },
+                status: { enum: ["active", "locked"] },
+                avatar: { bsonType: "string" },
+                emailVerified: { bsonType: "bool" },
                 createdAt: { bsonType: "date" },
                 addresses: {
                     bsonType: "array",
@@ -154,7 +158,10 @@ db.createCollection("orders", {
                 userId: { bsonType: "objectId" },
                 totalPrice: { bsonType: "number", minimum: 0 },
                 paymentMethod: { enum: ["cod", "bank"] },
-                status: { enum: ["pending", "confirmed", "shipping", "delivered", "cancelled"] },
+                // awaiting_payment = chờ chuyển khoản; awaiting_pickup = đã tạo vận đơn chờ lấy; returning/returned = hoàn hàng
+                status: { enum: ["awaiting_payment", "pending", "confirmed", "awaiting_pickup", "shipping", "delivered", "returning", "returned", "cancelled"] },
+                discount: { bsonType: "number", minimum: 0 },
+                stockReserved: { bsonType: "bool" },
                 // === SEPAY: CAC TRUONG MOI TRONG ORDERS ===
                 paymentStatus: { enum: ["pending", "paid", "expired"] },
                 code: { bsonType: "string" },
@@ -210,6 +217,7 @@ db.createCollection("webhook_logs", {
             properties: {
                 transactionId: { bsonType: "string" },
                 status: { enum: ["processing", "processed", "ignored", "manual_review", "failed"] },
+                matchStatus: { enum: ["matched", "underpaid", "overpaid", "late", "unmatched"] },
                 code: { bsonType: "string" },
                 transferType: { bsonType: "string" },
                 payload: { bsonType: "object" },
@@ -236,3 +244,6 @@ db.orders.createIndex({ userId: 1, createdAt: -1 })
 // === SEPAY: CAC INDEX MOI, DAM BAO MA DON VA MA GIAO DICH KHONG BI TRUNG ===
 db.orders.createIndex({ code: 1 }, { unique: true, sparse: true })
 db.webhook_logs.createIndex({ transactionId: 1 }, { unique: true })
+// Các collection mới (brands, coupons, inventory_logs, notifications, refunds, return_requests, reviews,
+// wishlists, conversations, chat_messages, banners, campaigns, activity_logs, shipping_settings, shipping_rules,
+// email_verifications) do Mongoose tự tạo khi backend chạy. Index chính: xem database/use-case-migration.js.

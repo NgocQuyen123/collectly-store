@@ -1,61 +1,74 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { AdminOrder } from "../api";
 import { AdminAlert } from "../components/admin-alert";
 import { AdminPageHeader } from "../components/admin-page-header";
+import { adminSecondaryButtonClassName } from "../components/form-styles";
 import { Pagination } from "../components/pagination";
+import { StatusTabs } from "../components/status-tabs";
+import { ORDERS_PAGE_SIZE } from "./api";
 import { OrderDetailDrawer } from "./components/order-detail-drawer";
 import { OrderFilters } from "./components/order-filters";
 import { OrdersTable } from "./components/orders-table";
 import { useAdminOrders } from "./hooks/useAdminOrders";
-import { ORDERS_PAGE_SIZE } from "./order-labels";
+import { ORDER_TABS } from "./order-labels";
 
-/** Màn quản trị đơn hàng: chỉ ghép hook dữ liệu với các component hiển thị. */
+/** Màn quản trị đơn hàng (UC27, UC28). `?id=` mở sẵn chi tiết một đơn. */
 export function AdminOrders() {
-  const ordersState = useAdminOrders();
-  const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
+  const orders = useAdminOrders();
+  const [openId, setOpenId] = useState<string | null>(useSearchParams().get("id"));
+  const page = orders.data;
+  const counts = page?.counts ?? {};
+  const totalAll = Object.values(counts).reduce((sum, count) => sum + count, 0);
 
   return (
-    <div className="mx-auto max-w-[1500px]">
+    <div className="w-full">
       <AdminPageHeader
         title="Đơn hàng"
-        description="Theo dõi đơn hàng và trạng thái thanh toán."
+        description="Xác nhận đơn, tạo vận đơn ViettelPost và theo dõi giao hàng."
         actions={
-          <button
-            type="button"
-            onClick={ordersState.reload}
-            className="rounded border border-[#2271b1] bg-white px-3 py-1.5 text-[13px] text-[#2271b1] hover:bg-[#f0f6fc]"
-          >
+          <button type="button" onClick={orders.reload} className={adminSecondaryButtonClassName}>
             Làm mới
           </button>
         }
       />
-
-      {ordersState.error && <AdminAlert>{ordersState.error}</AdminAlert>}
-
-      <OrderFilters
-        paymentStatus={ordersState.paymentStatus}
-        total={ordersState.total}
-        searchInput={ordersState.searchInput}
-        onPaymentStatusChange={ordersState.setPaymentStatus}
-        onSearchInputChange={ordersState.setSearchInput}
-        onSearchSubmit={ordersState.submitSearch}
+      {orders.error && <AdminAlert>{orders.error}</AdminAlert>}
+      {orders.action.notice && (
+        <AdminAlert tone={orders.action.notice.tone} onDismiss={orders.action.clear}>
+          {orders.action.notice.text}
+        </AdminAlert>
+      )}
+      <StatusTabs
+        tabs={ORDER_TABS.map((tab) => ({ ...tab, count: tab.value ? (counts[tab.value] ?? 0) : totalAll }))}
+        value={orders.filters.status}
+        onChange={(status) => orders.setFilter({ status })}
       />
-
-      <div className="overflow-hidden border border-[#c3c4c7] bg-white shadow-sm">
-        <OrdersTable orders={ordersState.orders} loading={ordersState.loading} onSelect={setSelectedOrder} />
-        <Pagination
-          page={ordersState.page}
-          pageSize={ORDERS_PAGE_SIZE}
-          total={ordersState.total}
-          unit="đơn hàng"
-          disabled={ordersState.loading}
-          onPageChange={ordersState.setPage}
-        />
-      </div>
-
-      {selectedOrder && <OrderDetailDrawer order={selectedOrder} onClose={() => setSelectedOrder(null)} />}
+      <OrderFilters filters={orders.filters} onChange={orders.setFilter} />
+      {orders.selected.length > 0 && (
+        <div className="mb-3 flex items-center gap-2 border border-[#c3c4c7] bg-white px-3 py-2 text-[13px]">
+          Đã chọn {orders.selected.length} đơn:
+          <button type="button" className={adminSecondaryButtonClassName} disabled={orders.action.busy} onClick={() => void orders.bulkWaybills()}>
+            Tạo vận đơn hàng loạt
+          </button>
+          <button type="button" className={adminSecondaryButtonClassName} disabled={orders.action.busy} onClick={() => void orders.bulkPrint()}>
+            In vận đơn
+          </button>
+          <button type="button" className="text-[#2271b1] hover:underline" onClick={orders.clearSelection}>
+            Bỏ chọn
+          </button>
+        </div>
+      )}
+      <OrdersTable
+        orders={page?.data ?? []}
+        loading={orders.loading}
+        selected={orders.selected}
+        onToggle={orders.toggle}
+        onToggleAll={orders.toggleAll}
+        onOpen={setOpenId}
+        footer={<Pagination page={orders.page} pageSize={ORDERS_PAGE_SIZE} total={page?.total ?? 0} unit="đơn hàng" disabled={orders.loading} onPageChange={orders.setPage} />}
+      />
+      {openId && <OrderDetailDrawer id={openId} onClose={() => setOpenId(null)} onChanged={orders.reload} />}
     </div>
   );
 }

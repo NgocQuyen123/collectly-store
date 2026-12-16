@@ -2,8 +2,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsInt,
   IsNotEmpty,
-  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -45,11 +45,16 @@ export class ProductVariantDto {
   @IsNotEmpty()
   sku: string;
 
-  @IsNumber()
+  @IsInt({ message: 'Giá phải là số nguyên VND' })
   @Min(0)
   price: number;
 
-  @IsNumber()
+  @IsOptional()
+  @IsInt({ message: 'Giá gốc phải là số nguyên VND' })
+  @Min(0)
+  compareAtPrice?: number;
+
+  @IsInt()
   @Min(0)
   stock: number;
 
@@ -61,4 +66,9 @@ export class ProductVariantDto {
   @ValidateNested()
   @Type(() => VariantColorDto)
   color: VariantColorDto;
+}
+
+export class ProductSpecDto {
+  @IsString() @IsNotEmpty() name: string;
+  @IsString() @IsNotEmpty() value: string;
 }

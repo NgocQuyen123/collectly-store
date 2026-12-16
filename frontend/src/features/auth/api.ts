@@ -1,20 +1,29 @@
 import { api } from "@/lib/api";
-import type { Session } from "./types";
+import type { RegisterInput, Session } from "./types";
 
 export const login = (identifier: string, password: string) => {
-  const trimmedIdentifier = identifier.trim();
-  const identity = trimmedIdentifier.includes("@") ? { email: trimmedIdentifier } : { username: trimmedIdentifier };
+  const trimmed = identifier.trim();
+  const identity = trimmed.includes("@") ? { email: trimmed } : { username: trimmed };
   return api<Session>("/auth/login", { method: "POST", body: JSON.stringify({ ...identity, password }) });
 };
 
-export const register = (name: string, identifier: string, password: string) => {
-  const trimmedIdentifier = identifier.trim();
-  const identity = trimmedIdentifier.includes("@") ? { email: trimmedIdentifier } : { username: trimmedIdentifier };
-  return api<Session>("/auth/register", { method: "POST", body: JSON.stringify({ name, ...identity, password }) });
-};
+export const register = (input: RegisterInput) =>
+  api<{ message: string; email: string }>("/auth/register", { method: "POST", body: JSON.stringify(input) });
 
-export const registerWithGoogle = (credential: string) =>
-  api<Session>("/auth/google/register", { method: "POST", body: JSON.stringify({ credential }) });
+export const loginWithGoogle = (credential: string) =>
+  api<Session>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
+
+export const verifyEmail = (token: string) =>
+  api<{ message: string }>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
+
+export const resendVerification = (email: string) =>
+  api<{ message: string }>("/auth/resend-verification", { method: "POST", body: JSON.stringify({ email }) });
+
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  api<{ message: string }>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
 
 export const requestPasswordReset = (email: string) =>
   api<{ message: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });

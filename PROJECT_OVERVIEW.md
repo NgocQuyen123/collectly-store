@@ -2,7 +2,7 @@
 
 Website thương mại điện tử bán thiết bị công nghệ, xây dựng trong học phần **Cơ sở dữ liệu phi quan hệ (NoSQL)**. Project gồm giao diện khách hàng bằng Next.js, REST API bằng NestJS và cơ sở dữ liệu MongoDB.
 
-Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng nhập và cập nhật hồ sơ. Backend có API quản trị sản phẩm/danh mục. Giỏ hàng và đơn hàng mới có thiết kế collection, chưa có chức năng sử dụng trên ứng dụng.
+Hệ thống triển khai đủ 41 use case trong tài liệu đặc tả: mua hàng phía khách (tìm kiếm/lọc, giỏ hàng, yêu thích, đặt hàng, thanh toán SePay/COD, theo dõi đơn, huỷ, đổi/trả, hoàn tiền, đánh giá, thông báo, chat) và trang quản trị phân quyền theo nhân viên (đơn hàng, vận đơn ViettelPost, đối soát giao dịch, hoàn tiền, sản phẩm/danh mục/thương hiệu/tồn kho, khuyến mãi, banner, chiến dịch, miễn phí vận chuyển, khách hàng, nhân viên, báo cáo, nhật ký hoạt động). Xem mục mới nhất bên dưới.
 
 **Phạm vi báo cáo:** tổng hợp các đợt triển khai danh mục, sửa dependency injection, kiểm chứng HTTP/UI và xử lý cổng bị chiếm. Cập nhật mới nhất ngày **06/12/2026** bổ sung upload ảnh danh mục Cloudinary và điều hướng admin. Kết quả các đợt cũ được giữ bên dưới và có ghi ngày; các chức năng khác không mặc định là đã kiểm thử thành công.
 
@@ -17,6 +17,714 @@ Hệ thống hiện hỗ trợ xem sản phẩm, danh mục, đăng ký, đăng 
 | Server kiểm thử do agent mở    | Đã dừng backend và frontend sau khi xử lý xung đột cổng; không khẳng định trạng thái các server người dùng tự mở      |
 
 **Quy ước cập nhật báo cáo:** sau mỗi nhiệm vụ trong project, cập nhật file này với phần đã làm, file thay đổi, kết quả kiểm tra thực tế và việc còn tồn tại trước khi kết thúc.
+
+## Trang thanh toán VietQR theo phong cách website (11/12/2026)
+
+### Phần đã làm
+- Làm lại `/thanh-toan/[orderId]` (trước đó bố cục lệch: tiêu đề và mã đơn tách hai bên, nội dung dồn sát mép trái):
+  - Đầu trang: "Đơn hàng {mã}" màu cam, tiêu đề lớn "Quét mã để thanh toán.", câu hướng dẫn.
+  - Khối xám bo 28px: bên trái mã QR trong khung trắng, "Đang chờ thanh toán" có chấm xanh nhấp nháy, đồng hồ "Mã hết hạn sau mm:ss" (đỏ khi còn ≤ 2 phút); bên phải số tiền lớn, ngân hàng, số tài khoản, nội dung chuyển khoản (nổi bật) — số tiền / số tài khoản / nội dung có nút "Sao chép" (đổi thành "Đã chép").
+  - 3 bước hướng dẫn và link "Xem chi tiết đơn hàng ›", "Tiếp tục mua sắm ›".
+  - Màn "Thanh toán thành công." / "Đặt hàng thành công." (dùng chung với đặt hàng COD) và "Đơn hàng đã hết hạn thanh toán." làm lại cùng kiểu: icon tròn, tiêu đề lớn, bảng tóm tắt mã đơn + số tiền, hai nút.
+  - Điện thoại: một cột, các bước xếp dọc, thông tin chuyển khoản xếp nhãn trên giá trị.
+- Logic không đổi (vẫn `usePaymentSession`: lấy QR, hỏi trạng thái mỗi 4 giây, đếm ngược).
+
+### File thay đổi
+- `frontend/src/features/payments/payment-page.tsx` (chỉ ghép), mới: `components/payment-qr.tsx`, `components/transfer-details.tsx`, `components/payment-expired.tsx`, `hooks/useClipboard.ts`; sửa `components/order-placed.tsx`
+- `frontend/src/app/globals.css`: thêm khối `pay-*`, bỏ `.qr-box`, `.countdown`, `.success-mark` (không còn dùng), luật responsive
+
+### Kết quả kiểm tra
+- Frontend `npx tsc --noEmit`: qua. `npm run lint`: qua.
+- Chụp bằng Edge headless với phiên + phản hồi `POST /payments`, `GET /payments/<mã>/status` giả lập qua CDP (không tạo đơn thật): trạng thái chờ ở 1440px và 390px (không tràn ngang), trạng thái `paid` và hết hạn ở 1440px.
+
+### Việc còn tồn tại
+- Chưa có nút đổi sang COD ngay trên trang thanh toán (backend đã hỗ trợ qua `payExistingOrder(orderId, "cod")`).
+
+## Sửa lỗi 500 khi đặt hàng chuyển khoản: bộ kiểm tra MongoDB cũ (11/12/2026)
+
+### Nguyên nhân
+- `POST /api/payments` (VietQR) trả 500; log backend: `MongoServerError: Document failed validation` (code 121) khi `orders.create`.
+- Database local `collectly-store` được tạo từ `database/db.js` bản cũ và **chưa chạy `database/use-case-migration.js`**: `$jsonSchema` của `orders.status` chỉ cho `pending, confirmed, shipping, delivered, cancelled`. Đơn chuyển khoản bắt đầu ở `awaiting_payment` nên bị từ chối (đơn COD `pending` vẫn đặt được).
+- Cùng lỗi: `users.role` chỉ cho `customer, admin` → tạo tài khoản nhân viên (`staff`) cũng sẽ hỏng.
+
+### Phần đã làm
+- `collMod` trên MongoDB local (chỉ sửa validator, không đụng dữ liệu): `orders.status` = đủ 9 trạng thái như `ORDER_STATUSES` trong `orders/order-status.ts`; `users.role` = `customer, staff, admin`. Các quy tắc khác giữ nguyên.
+- Không đổi code. Script trong `database/` đã đúng sẵn.
+
+### Kết quả kiểm tra
+- Đọc lại validator sau `collMod`: đúng danh sách mới. Chưa đặt thử đơn (cần tài khoản người dùng) — người dùng đặt lại để xác nhận.
+
+### Việc còn tồn tại
+- Máy khác / database khác tạo từ script cũ cần chạy `mongosh <db> database/use-case-migration.js` (máy này chưa có `mongosh`).
+- Backend báo `Chưa cấu hình token ViettelPost (Cài đặt vận chuyển)` → phí ship đang dùng mức dự phòng theo vùng; nhập token ở `/admin` › Cài đặt vận chuyển để có phí thật.
+- Lỗi MongoDB chưa được dịch: client chỉ thấy "Internal server error"; nên có global exception filter (đã ghi trong nợ kỹ thuật `common/filters`).
+
+## Bỏ mục đổi trả / hoàn tiền phía khách, bỏ trang danh sách `/san-pham`, sửa trang tài khoản (11/12/2026)
+
+### Phần đã làm
+- **Bỏ mục đổi trả hàng và hoàn tiền** khỏi giao diện khách: menu tài khoản (cả menu nhanh trên header), footer (cột Đơn Hàng, Hỗ Trợ, link "Chính Sách Đổi Trả", câu "Đổi trả trong 7 ngày…"), nút "Yêu cầu đổi / trả" và hạn đổi trả trong chi tiết đơn, dòng "Đổi trả trong 7 ngày" ở hộp mua trang sản phẩm.
+  - Giữ nguyên backend (`returns`, `refunds`) và trang admin: hoàn tiền vẫn được tạo khi huỷ đơn đã thanh toán. Route `/tai-khoan/doi-tra`, `/tai-khoan/hoan-tien` vẫn mở được từ link trong thông báo cũ.
+- **Bỏ trang danh sách sản phẩm `/san-pham`**, chỉ dùng `/cua-hang`:
+  - Xoá `app/san-pham/page.tsx`, `features/products/products-page.tsx`, `components/catalog-filter-panel.tsx`, `components/product-grid.tsx`, `hooks/useCatalog.ts`; gỡ phần không dùng trong `catalog-filters.ts` (giữ `catalogQuery` cho admin), `api.ts` (`getProductFacets`, `getBrands`), type `ProductFacets`, CSS `.catalog-layout` / `.filter-*`.
+  - `next.config.ts`: `/san-pham` (đúng đường dẫn này) chuyển hướng 307 về `/cua-hang`; `/san-pham/<id>` (chi tiết) vẫn giữ; `/products` → `/san-pham` → `/cua-hang`.
+  - Mọi link "tiếp tục mua sắm", footer, trang chủ (ô giới thiệu, băng chuyền), kệ mẫu `/cua-hang`, thẻ quảng bá mặc định, breadcrumb lỗi trang chi tiết → `/cua-hang`. Bỏ 3 link sắp xếp (Sản Phẩm Mới / Bán Chạy / Đánh Giá Cao) ở footer. Gợi ý ô "Liên kết" trong form admin (banner, chiến dịch, thẻ kệ) đổi sang `/cua-hang/<slug>` hoặc `/san-pham/<id>`.
+  - Ô tìm kiếm header: gợi ý dẫn thẳng tới chi tiết; Enter mở sản phẩm khớp nhất; "Tìm nhanh" điền từ khoá vào ô thay vì mở trang kết quả; thêm link "Xem tất cả sản phẩm tại Cửa Hàng ›".
+- **Sửa vỡ giao diện `/tai-khoan`**:
+  - Tên/email dài (Gmail) làm cột menu trái phình từ 240px lên ~281px, đè lên tiêu đề nội dung → cắt bằng dấu "…" (`.account-user-text`, `min-width: 0`), hover hiện đầy đủ.
+  - Ảnh đại diện lỗi (link Google hết hạn) bị ẩn để lại ô trống, icon tài khoản trên header cũng biến mất → component mới `features/users/components/user-avatar.tsx`: ảnh lỗi thì hiện chữ cái đầu (header thì hiện icon người dùng); tải ảnh với `referrerPolicy="no-referrer"` (Google hay chặn ảnh avatar khi có referrer). Dùng ở menu tài khoản, trang hồ sơ, menu nhanh header.
+
+### File thay đổi
+- Đổi trả/hoàn tiền: `frontend/src/features/users/account-layout.tsx`, `components/site-footer.tsx`, `features/orders/my-order-detail-page.tsx`, `features/products/components/purchase-box.tsx`
+- Bỏ `/san-pham`: các file xoá ở trên; `frontend/next.config.ts`; `features/products/{api.ts,types.ts,catalog-filters.ts,product-detail.tsx}`, `features/products/{hooks/useProductSearch.ts,components/product-search.tsx}`; `features/{cart/cart-page.tsx,orders/my-orders-page.tsx,payments/components/order-placed.tsx,wishlist/wishlist-page.tsx}`; `features/home/{components/home-ribbon.tsx,home-tiles.ts,showcase.ts,gallery-showcase.ts}`; `features/store/{store-showcase.ts,shelf-cards.ts}`; `features/admin/{banners/components/banner-form-modal.tsx,campaigns/components/campaign-form-modal.tsx,store-shelves/components/card-editor.tsx}`
+- Trang tài khoản: `features/users/components/user-avatar.tsx` (mới), `features/users/{account-layout.tsx,account-menu.tsx,profile-page.tsx}`
+- `frontend/src/app/globals.css`, `docs/ARCHITECTURE.md` (mục đường dẫn trang khách)
+
+### Kết quả kiểm tra
+- Frontend `npx tsc --noEmit`: qua. `npm run lint`: qua.
+- `curl`: `/san-pham` → 307 `/cua-hang`; `/san-pham?q=ip` → 307 `/cua-hang?q=ip`; `/products` → 307 `/san-pham`; `/san-pham/6b0ab1042829570a1443fc7e` → 200.
+- `/tai-khoan` chụp bằng Edge headless với phiên giả lập (token giả trong localStorage, `GET /users/me` trả hồ sơ mẫu qua CDP — không đụng database), tên/email dài + link ảnh đại diện chết: trước sửa cột menu 281px đè nội dung, ảnh trống; sau sửa cột 240px, chữ cắt "…", hiện chữ cái đầu; 390px không tràn ngang.
+- Không đổi backend; chưa chạy lại test backend.
+
+### Việc còn tồn tại
+- Backend vẫn giữ endpoint `GET /products/facets` (không còn trang nào dùng) và module đổi trả phía khách; có thể gỡ nếu chắc chắn không dùng nữa.
+- Banner/chiến dịch đã lưu trong DB với link `/san-pham?...` vẫn chạy nhờ chuyển hướng nhưng mất từ khoá tìm kiếm; nên sửa lại link trong admin.
+
+## Trang chi tiết sản phẩm theo phong cách trang "Mua iPhone" (11/12/2026)
+
+### Phần đã làm
+- Làm lại giao diện `/san-pham/[id]` cho cùng phong cách với trang Cửa Hàng và trang danh mục:
+  - Đầu trang: breadcrumb "Cửa Hàng › danh mục", dòng danh mục màu cam, tiêu đề lớn "Mua {tên}", "Từ {giá thấp nhất}"; số sao và nút yêu thích (tròn) nằm bên phải.
+  - Bố cục 2 cột: ảnh lớn bên trái trong khung xám bo 28px (dính khi cuộn; ảnh nền trắng hoà vào nền xám bằng `mix-blend-mode: multiply`), ảnh nhỏ bo 14px, viền xanh khi chọn.
+  - Cột phải: tiêu đề tuỳ chọn kiểu Apple ("Màu sắc. *Chọn màu bạn thích.*", "Dung lượng. *Bạn cần bao nhiêu dung lượng?*"), chấm màu có vòng xanh khi chọn, mỗi phiên bản là một ô ngang (tên phiên bản bên trái, giá bên phải; hết hàng thì mờ).
+  - Hộp mua nền xám: tên + phiên bản đang chọn, giá lớn (giá gốc gạch ngang + "Giảm X%"), chấm trạng thái còn/hết hàng, số lượng, nút "Mua ngay" và "Thêm vào giỏ hàng" rộng hết hộp, hai dòng giao hàng/đổi trả có icon.
+  - Phần dưới trên nền xám: thẻ trắng "Thông tin sản phẩm." (mô tả + bảng thông số kẻ dòng) và thẻ đánh giá; sản phẩm liên quan, đã xem gần đây giữ nguyên.
+- Sửa lỗi khối đánh giá: các nút lọc sao bị kéo cao theo cột điểm bên trái (thêm `align-items: start`); "Chưa có đánh giá phù hợp." trong trang chi tiết là chữ xám thay cho hộp xanh.
+- Điện thoại (≤ 1000px): một cột, ảnh hết dính, thông số xếp dọc, thẻ đệm nhỏ hơn.
+
+### File thay đổi
+- `frontend/src/features/products/product-detail.tsx`, `product-display.ts` (thêm `optionPrompt`, `variantSummary`)
+- `frontend/src/features/products/components/variant-picker.tsx`, `purchase-box.tsx` (thêm prop `productName`), `product-specs.tsx`
+- `frontend/src/app/globals.css`: thay khối CSS "Chi tiết sản phẩm" bằng các class `pdp-*` mới (bỏ các class không còn dùng: `price-block`, `option-grid`, `option-card`, `buy-box`, `delivery-note`, `spec-table`, …; giữ `.stepper`), sửa `.reviews`, thêm luật responsive.
+
+### Kết quả kiểm tra
+- Frontend `npx tsc --noEmit`: qua. `npm run lint`: qua.
+- Chụp bằng Edge headless trang `/san-pham/6b0ab1042829570a1443fc7e` ở 1440px và 390px (giả lập thiết bị): đúng bố cục, `scrollWidth` = 390 (không tràn ngang).
+- Không đổi backend.
+
+### Việc còn tồn tại
+- Mô tả/thông số sản phẩm mẫu còn ngắn nên phần "Thông tin sản phẩm." trông trống; cần nhập dữ liệu thật.
+
+## Trang danh mục giống trang "Mua iPhone": font, ảnh lỗi, thẻ "Sản phẩm mới nhất" (11/12/2026)
+
+### Phần đã làm
+- **Font**: Windows không có SF Pro nên chữ rơi về Arial (đậm, rộng hơn Apple). Đã nạp **Inter** (gần SF Pro, có bộ chữ tiếng Việt) bằng `next/font/google` trong `app/layout.tsx`. `--font-ui` giờ là: SF Pro của hệ thống (máy Apple) → Inter → Helvetica/Arial. Áp dụng cho mọi trang khách; trang admin giữ font riêng `.admin-root`.
+- **Ảnh lỗi**: "iPhone Mẫu 17" có ảnh màu là link giả `https://example.com/img/ip17-black.jpg` nên hiện biểu tượng ảnh vỡ. Từ nay `components/ui/img.tsx` ẩn ảnh hỏng (giữ chỗ trống).
+- **Section "Sản phẩm mới nhất."** đổi từ thẻ ảnh bìa lớn sang thẻ sản phẩm kiểu phụ kiện của Apple (ảnh, chấm màu, "Mới", tên, giá, nút ›), giống kệ "Lựa chọn cho iPhone".
+  - Thẻ sản phẩm từ database có thêm biến thể `.store-card-product-recommend`, đo theo `.rf-recommcard` của Apple: ảnh 230px từ y=69, giá y=450, nút › y=444.
+  - Thẻ mẫu tĩnh trang `/cua-hang` không đổi.
+
+### File thay đổi
+- Frontend:
+  - `app/layout.tsx`, `app/globals.css`, `components/ui/img.tsx` (thành client component, `onError` ẩn ảnh)
+  - `features/store/types.ts` (`StoreProductCard.recommend`), `features/store/shelf-cards.ts`, `features/store/components/store-card.tsx`
+- Backend: `store-shelves/category-sections.ts` (`newest` dùng `cardStyle: 'product'`), `store-shelves/store-shelves.service.spec.ts`
+- Docs: `docs/ARCHITECTURE.md` (font giao diện khách, kiểu thẻ từng section)
+
+### Kết quả kiểm tra
+- Edge headless 1440px, thẻ "Sản phẩm mới nhất" so với thẻ ốp lưng TechWoven của Apple:
+
+  | Phần tử | Thẻ shop | Apple |
+  | --- | --- | --- |
+  | Thẻ | 313×500 | 313×500 |
+  | Ảnh | y=69, 230×230 | y=69, 230×230 |
+  | Chấm màu | y=318 | y=318 |
+  | Giá | y=450 | y=450 |
+  | Nút › | y=444 | y=444 |
+
+- Ảnh chụp section: "Mọi phiên bản." và "Sản phẩm mới nhất." không còn ô ảnh vỡ.
+- Frontend `npm run lint`, `npx tsc --noEmit` qua. Backend `npm run lint` qua, `npm test` 19 suite / 121 test qua, `npm run build` qua.
+
+### Việc còn tồn tại
+- Dữ liệu: "iPhone Mẫu 17" cần tải ảnh thật cho màu. Hiện thẻ trống chỗ ảnh.
+- Kệ "Lựa chọn cho iPhone" của Apple có thẻ quảng bá đầu kệ (PHỤ KIỆN MÙA LỄ). Trang danh mục hiện không có thẻ quảng bá vì section cố định.
+- Chưa có dòng trả góp "hoặc …/tháng".
+
+## Thẻ "Mua" trang danh mục khớp số đo trang "Mua iPhone" của Apple (11/12/2026)
+
+### Phần đã làm
+- Mở trang https://www.apple.com/vn/shop/buy-iphone bằng Edge headless, đo thẻ đầu tiên của kệ "Mọi phiên bản." (heroCard cỡ 40). Lấy thêm quy tắc CSS `rf-hcard-*` của Apple.
+- Thẻ cũ lệch so với Apple:
+
+  | Điểm lệch | Thẻ cũ | Apple |
+  | --- | --- | --- |
+  | Kích thước | 372×520 | 400×500 |
+  | Vùng ảnh | 230×230, cách tên quá xa | rộng 342, cao 265, cách tên 25px |
+  | Chấm màu | cách nhau 8px | cách nhau 6px, nằm ngay dưới ảnh (cách 24px) |
+  | Giá + nút Mua | lề 28/24px | lề phải 20px, lề dưới 20px |
+  | Nút "Mua" | — | có viền trong suốt 1px, cao 36px |
+  | Nút "Tìm hiểu sâu hơn" | không có | nút đen hiện giữa ảnh khi rê chuột |
+
+- Đã sửa `.store-card-buy` / `.store-buy-*` và thêm `.store-buy-secondary`. Điện thoại (≤734px) theo Apple: 309×450, tên 24px, ảnh cao tối đa 236px.
+
+### File thay đổi
+- `frontend/src/features/store/components/store-card.tsx` (thêm nút "Tìm hiểu sâu hơn")
+- `frontend/src/app/globals.css`
+
+### Kết quả kiểm tra
+- Đo lại bằng Edge headless ở 1440px. Kết quả trùng số đo Apple:
+
+  | Phần tử | Vị trí / kích thước |
+  | --- | --- |
+  | Thẻ | 400×500 |
+  | Tên | y=52 |
+  | Ảnh | y=109, cao 265, rộng 342 |
+  | Chấm màu | y=398 |
+  | Nút Mua | x=322, y=444, 58×36 |
+  | Nút "Tìm hiểu sâu hơn" | x=120, y=324, 159×43 |
+
+- Ở 390px: thẻ 309×450, tên 24px, ảnh cao 236.
+- `npx tsc --noEmit` qua, `npx eslint src/features/store` qua.
+
+### Việc còn tồn tại
+- Apple có thêm dòng trả góp "hoặc …/tháng trong 24 tháng"; shop chưa có trả góp nên không hiện.
+- Font: Apple dùng SF Pro, site dùng font sẵn có nên nét chữ hơi khác dù cỡ chữ và khoảng cách đã giống.
+- Ảnh trên thẻ Apple là ảnh chụp riêng cho thẻ. Thẻ của shop dùng ảnh màu đầu tiên của sản phẩm, chưa có thì dùng ảnh bìa.
+
+## Đơn giản hoá trang danh mục: Tất cả / Mới nhất / Nổi bật (10/12/2026)
+
+Thay cho phần "Admin quản lý section của trang Cửa Hàng và từng trang danh mục" bên dưới: người dùng thấy cách đó quá cầu kì.
+
+### Phần đã làm
+- Trang danh mục `/cua-hang/<slug>` giờ **cố định 3 section**, không cần cấu hình:
+
+  | Section | Mục trên menu | Kiểu thẻ |
+  | --- | --- | --- |
+  | Mọi phiên bản. | Tất cả các phiên bản | thẻ "Mua" |
+  | Sản phẩm mới nhất. | Sản phẩm mới nhất | thẻ lớn ảnh bìa |
+  | Sản phẩm nổi bật. | Sản phẩm nổi bật | thẻ sản phẩm nhỏ |
+
+  - Sản phẩm lấy từ danh mục đó và mọi danh mục con. Section không có sản phẩm thì ẩn (vd chưa có sản phẩm nổi bật).
+  - Bỏ các section theo từng danh mục con và các khối mẫu "Chỉ có tại…", "Trợ giá và ưu đãi".
+- **Sản phẩm nổi bật**: form sản phẩm có thêm ô tích "Sản phẩm nổi bật" (hộp Đăng sản phẩm). Danh sách sản phẩm admin hiện nhãn "★ Nổi bật".
+- Màn **Kệ cửa hàng** (`/admin/store-shelves`) quay về chỉ quản lý trang `/cua-hang`:
+  - bảng kệ có ↑↓ đổi thứ tự, ô Hiện/Ẩn, Sửa | Xoá;
+  - form gồm tiêu đề, phụ đề, hiển thị, sản phẩm + thẻ quảng bá;
+  - bỏ ô chọn trang, loại nội dung, kiểu thẻ, tuỳ chỉnh/khôi phục bố cục.
+- API:
+  - mới `GET /api/store-shelves/categories/:categoryId`;
+  - bỏ `?category=`, `POST/DELETE /api/admin/store-shelves/layouts/:categoryId`;
+  - `PATCH /api/admin/store-shelves/order` nhận `{ ids }`.
+- Kệ trang danh mục do bản trước lưu (nếu có, có `categoryId`) bị bỏ qua, không hiện trên trang Cửa Hàng.
+
+### File thay đổi
+- Backend:
+  - `products/`: `schemas/product.schema.ts` (`isFeatured` + index), `dto/create-product.dto.ts`, `dto/update-product.dto.ts`, `products.service.ts` (`findActiveInCategories(…, { featuredOnly })`)
+  - `store-shelves/` mới: `category-sections.ts`, `category-store.service.ts`
+  - `store-shelves/` xoá: `store-shelf-layout.ts`, `store-shelf-content.service.ts`
+  - `store-shelves/` viết lại: `store-shelves.service.ts`, `store-shelves.controller.ts`, `store-shelves.module.ts`, `schemas/store-shelf.schema.ts`, `dto/store-shelf.dto.ts`, `store-shelves.service.spec.ts`
+- Frontend:
+  - `features/store/`: `types.ts`, `api.ts` (`getCategorySections`), `shelf-cards.ts`, `hooks/useCategoryStore.ts`, `hooks/useStoreShelves.ts`, `category-store-page.tsx`
+  - `features/products/types.ts`
+  - `features/admin/products/`: `api.ts`, `types.ts`, `product-form-model.ts`, `components/publish-box.tsx`, `components/product-form.tsx`, `components/product-row.tsx`
+  - `features/admin/store-shelves/` viết lại: `api.ts`, `store-shelf-model.ts`, `admin-store-shelves.tsx`, `hooks/useStoreShelfForm.ts`, `components/shelf-form-modal.tsx`
+  - `features/admin/store-shelves/` mới: `hooks/useAdminStoreShelves.ts`, `components/shelves-table.tsx`
+  - `features/admin/store-shelves/` xoá: `shelf-labels.ts`, `hooks/useShelfLayout.ts`, `components/shelf-page-picker.tsx`, `components/shelf-source-fields.tsx`
+  - `features/admin/shell/admin-navigation.ts` (lại "Kệ cửa hàng")
+- Docs: `docs/ARCHITECTURE.md`.
+
+### Kết quả kiểm tra
+- Backend: `npm run lint` qua; `npm test` 19 suite / 121 test qua (store-shelves 13 test: `descendantIds`, 3 section, ẩn section rỗng, 404, kệ trang Cửa Hàng…); `npm run build` qua.
+- Frontend: `npm run lint` qua; `npx tsc --noEmit` qua.
+- API đang chạy:
+  - `GET /api/store-shelves/categories/<iPhone>` trả 2 section: "Tất cả các phiên bản" và "Sản phẩm mới nhất", mỗi section gồm iPhone Mẫu 18 và iPhone Mẫu 17. Mục nổi bật ẩn vì chưa có sản phẩm tích.
+  - Mac trả `[]`; id sai trả 404; `GET /api/store-shelves` trả 3 kệ; admin không token trả 401.
+- Edge headless `/cua-hang/iphone`: menu có 2 mục, bấm "Sản phẩm mới nhất" thì cuộn tới section, URL giữ `/cua-hang/iphone`.
+
+### Việc còn tồn tại
+- Chưa thử trong trình duyệt ô tích "Sản phẩm nổi bật" và màn Kệ cửa hàng mới vì không có tài khoản admin.
+
+## Trang danh mục: URL gọn, bỏ hàng danh mục con (10/12/2026)
+
+### Phần đã làm
+- Bấm mục trên menu mục ("Mới nhất", "Iphone 18"…) vẫn cuộn mượt tới section nhưng **không ghi `#anchor` lên URL** nữa. Nếu URL đang có `#…` (mở từ link cũ) thì bấm sẽ xoá đi, URL chỉ còn `/cua-hang/iphone`. Link cũ có `#…` vẫn tự cuộn tới section khi mở.
+- Bỏ hàng danh mục con có ảnh (vd ô "Iphone 18") dưới tiêu đề trang danh mục. Sản phẩm của danh mục con vẫn có section riêng. Trang `/cua-hang` vẫn giữ hàng danh mục gốc.
+
+### File thay đổi
+- `features/store/components/store-section-nav.tsx`
+- `features/store/category-store-page.tsx`
+- `features/store/hooks/useCategoryStore.ts` (bỏ `navCategories`)
+- `features/store/components/product-nav.tsx` (`StoreCategoryNav` không còn export, bỏ `activeId`)
+- `app/globals.css` (bỏ `.store-nav-item-active`)
+
+### Kết quả kiểm tra
+- `npx tsc --noEmit` qua; `npx eslint src/features/store` qua.
+- Edge headless: mở `/cua-hang/iphone#moi-nhat` rồi bấm "Mới nhất" → URL `http://localhost:3000/cua-hang/iphone`, mục "Mới nhất" được đánh dấu, trang không còn hàng danh mục con (`.store-nav` = 0).
+
+## Admin quản lý section của trang Cửa Hàng và từng trang danh mục (10/12/2026)
+
+### Phần đã làm
+- Màn Marketing → **Section cửa hàng** (`/admin/store-shelves`, trước là "Kệ cửa hàng") có ô **"Trang đang quản lý"**: trang Cửa Hàng hoặc bất kỳ trang danh mục nào (thụt lề theo cây), kèm link "Xem trang ↗".
+- Bảng section xếp đúng thứ tự từ trên xuống trên trang. Mỗi dòng có:
+  - nút ↑ ↓ để đổi thứ tự, lưu ngay;
+  - ô "Hiện/Ẩn", lưu ngay;
+  - tiêu đề, phụ đề, "Menu: …" (tên mục trên thanh menu);
+  - loại nội dung và tóm tắt (vd "Danh mục: Phụ kiện · tối đa 12", "3 sản phẩm · 1 thẻ quảng bá"), kiểu thẻ;
+  - Sửa | Xoá.
+- Trang danh mục chưa tuỳ chỉnh hiện **bố cục mặc định** dạng chỉ xem, kèm thông báo và nút **"Tuỳ chỉnh bố cục"**. Bấm nút thì bố cục mặc định được lưu thành các section thật để sửa. Thêm section trên trang chưa tuỳ chỉnh cũng tự lưu bố cục mặc định trước. Nút **"Khôi phục bố cục mặc định"** xoá mọi section của trang đó.
+- Form section (modal rộng):
+  - tiêu đề, phụ đề, "Tên trên menu" (chỉ trang danh mục), Hiển thị;
+  - **Nội dung section**: các lựa chọn có mô tả. Trang Cửa Hàng chỉ có 2 lựa chọn đầu.
+
+    | Lựa chọn | Nội dung |
+    | --- | --- |
+    | Tự chọn sản phẩm | sản phẩm + thẻ quảng bá như trước |
+    | Sản phẩm của một danh mục | gồm danh mục con, vd "Phụ kiện" |
+    | Tất cả sản phẩm của trang | |
+    | Sản phẩm mới nhất | |
+    | Mỗi danh mục con một section | tự tạo section + mục menu theo tên danh mục con |
+    | Nội dung mẫu | Dịch vụ / Ưu đãi |
+
+  - **Kiểu thẻ**: Thẻ "Mua", Thẻ lớn ảnh bìa, Thẻ sản phẩm nhỏ;
+  - "Số sản phẩm tối đa" cho các nguồn tự động;
+  - ô chọn sản phẩm và soạn thẻ quảng bá chỉ hiện khi "Tự chọn sản phẩm".
+- Backend: bố cục mặc định chuyển từ `features/store/category-shelves.ts` (đã xoá) sang `store-shelves/store-shelf-layout.ts`. Trang khách chỉ hiện những gì backend trả về nên admin sửa là trang đổi theo. Anchor menu sinh từ "Tên trên menu" (vd `#iphone-18`).
+
+### File thay đổi
+- Backend `store-shelves/`:
+  - mới: `store-shelf-layout.ts`, `store-shelf-content.service.ts`
+  - sửa: `schemas/store-shelf.schema.ts` (`categoryId`, `navLabel`, `source`, `cardStyle`, `sourceCategoryId`, `templateKey`, `limit`, index), `dto/store-shelf.dto.ts` (+ `StoreShelfPageDto`, `ReorderShelvesDto`, `ShelfVisibilityDto`), `store-shelves.service.ts`, `store-shelves.controller.ts`, `store-shelves.module.ts` (import `CategoriesModule`), `store-shelf-product.ts` (`photo`), `store-shelves.service.spec.ts`
+  - module khác: `products/products.service.ts` (`findActiveInCategories`)
+- Route admin mới: `POST/DELETE /api/admin/store-shelves/layouts/:categoryId`, `PATCH /api/admin/store-shelves/order?category=`, `PATCH /api/admin/store-shelves/:id/visibility`. `GET /api/store-shelves` và `GET /api/admin/store-shelves` nhận `?category=`.
+- Frontend `features/store/`: `types.ts`, `api.ts`, `shelf-cards.ts`, `hooks/useStoreShelves.ts`, `hooks/useCategoryStore.ts`, `category-store-page.tsx`; xoá `category-shelves.ts`.
+- Frontend `features/admin/store-shelves/`:
+  - mới: `shelf-labels.ts`, `hooks/useShelfLayout.ts`, `components/shelf-page-picker.tsx`, `components/shelf-sections-table.tsx`, `components/shelf-source-fields.tsx`, `components/shelf-manual-content.tsx`
+  - sửa: `api.ts`, `store-shelf-model.ts`, `hooks/useStoreShelfForm.ts`, `components/shelf-form-modal.tsx`, `admin-store-shelves.tsx`
+- Khác: `features/admin/shell/admin-navigation.ts`, `docs/ARCHITECTURE.md`.
+
+### Kết quả kiểm tra
+- Frontend: `npm run lint` qua, `npx tsc --noEmit` qua.
+- Backend: `npm run lint` qua; `npm test` 19 suite / 121 test qua (13 test `store-shelves`); `npm run build` qua.
+- `GET /api/store-shelves?category=<iPhone>` trả bố cục mặc định:
+
+  | Section | Số sản phẩm |
+  | --- | --- |
+  | Mọi phiên bản. | 2 |
+  | Sản phẩm mới nhất. | 2 |
+  | Iphone 18. | 1 |
+  | iPhone khác. | 1 |
+  | Chỉ có tại Apple. | mẫu |
+  | Trợ giá và ưu đãi. | mẫu |
+
+- `/cua-hang`, `/cua-hang/iphone`, `/cua-hang/mac`, `/admin/store-shelves` trả 200.
+- Edge headless: bấm "Iphone 18" trên menu thì URL thành `#iphone-18`, kệ nằm dưới thanh menu 72px, mục được đánh dấu đang xem.
+
+### Việc còn tồn tại
+- Chưa thử màn admin trong trình duyệt vì không có tài khoản admin: tuỳ chỉnh, đổi thứ tự, ẩn hiện, form mới. API admin có unit test.
+- Section "Nội dung mẫu" dùng nội dung tĩnh (dịch vụ / ưu đãi). Chưa sửa được chữ, ảnh của từng ô trong admin.
+
+## Menu mục trên trang danh mục, kiểu trang "Mua iPhone" (10/12/2026)
+
+### Phần đã làm
+- Trang `/cua-hang/<slug>` có **menu mục** (chữ, cuộn ngang) nằm dưới hàng danh mục con. Mỗi mục là link `#anchor` tới một kệ:
+
+  | Mục trên menu | Kệ | Anchor |
+  | --- | --- | --- |
+  | "Tất cả các phiên bản" | "Mọi phiên bản. Hãy chọn mẫu bạn thích." | `#tat-ca-phien-ban` |
+  | "Mới nhất" | "Sản phẩm mới nhất." | `#moi-nhat` |
+  | Tên từng danh mục con | kệ của danh mục con | `#<slug con>` |
+  | "<Tên> khác" | kệ "<Tên> khác." | `#khac` |
+  | "Chỉ có tại Apple" | kệ dịch vụ | `#dich-vu` |
+  | "Nhiều cách để tiết kiệm" | kệ ưu đãi | `#uu-dai` |
+
+- Bấm mục thì cuộn mượt tới kệ (nếu người dùng bật giảm chuyển động thì nhảy thẳng) và ghi `#anchor` lên URL để chia sẻ được.
+- Mở link có sẵn `#anchor` thì tự cuộn tới kệ sau khi dữ liệu tải xong. Mục đang xem được làm đậm (scrollspy bằng `IntersectionObserver`).
+- Kệ mới **"Mọi phiên bản."** dùng thẻ "Mua" 372×520 giống trang Apple: nhãn MỚI, tên lớn, ảnh giữa, chấm màu, giá + nút xanh "Mua". Danh mục lá không còn kệ "Tất cả …" vì kệ này đã thay.
+
+### File thay đổi
+- Mới: `features/store/components/store-section-nav.tsx`, `features/store/hooks/useActiveSection.ts`.
+- Sửa:
+  - `features/store/types.ts` (`StoreBuyCard`; `StoreShelf.anchor`, `navLabel`)
+  - `features/store/components/store-card.tsx` (`BuyCard`), `features/store/components/store-shelf.tsx` (`id` = anchor)
+  - `features/store/category-shelves.ts`, `features/store/category-store-page.tsx`
+  - `app/globals.css` (`.store-section-*`, `.store-card-buy`, `.store-buy-*`, `scroll-margin-top` của kệ, bản mobile)
+
+### Kết quả kiểm tra thực tế
+- Frontend `npm run lint` qua, `npx tsc --noEmit` qua.
+- Chụp `/cua-hang/iphone`: menu 6 mục, kệ "Mọi phiên bản." với thẻ Mua.
+- Kiểm tra bằng Edge headless qua DevTools Protocol:
+  - Mở `#moi-nhat`: tự cuộn, kệ cách đỉnh 72px, mục "Mới nhất" đậm.
+  - Bấm "Chỉ có tại Apple": URL thành `#dich-vu`, kệ cách đỉnh 72px, mục được đánh dấu đúng.
+  - Lưu ý: chế độ `--screenshot` của Edge cho ảnh trắng khi trang tự cuộn. Đây là lỗi của công cụ chụp, CDP chụp bình thường.
+
+## Trang danh mục kiểu trang Cửa Hàng + URL thân thiện SEO (10/12/2026)
+
+### Phần đã làm
+- Trang mới **`/cua-hang/<slug>`** (vd `/cua-hang/mac`, `/cua-hang/iphone`) dùng cùng bố cục trang Cửa Hàng (apple.com/vn/store):
+  1. Đầu trang mùa lễ: tiêu đề là tên danh mục, câu "Cách tốt nhất để mua … bạn yêu thích.", nút Hỏi Chuyên Gia.
+  2. Hàng danh mục con có ảnh. Danh mục chưa có con thì hiện các danh mục cùng cấp, tô xanh mục đang xem.
+  3. Kệ "Sản phẩm mới nhất.": thẻ lớn dùng ảnh bìa.
+  4. Mỗi danh mục con một kệ thẻ sản phẩm (ảnh sản phẩm, chấm màu, "Từ …đ"). Sản phẩm gắn thẳng vào danh mục cha nằm ở kệ "… khác.". Danh mục lá dùng kệ "Tất cả …".
+  5. Hai kệ dịch vụ cuối trang như `/cua-hang`.
+- Danh mục chưa có sản phẩm hiện "… đang được cập nhật". Slug không tồn tại hiện "Không tìm thấy danh mục".
+- SEO: `generateMetadata` đặt tiêu đề "Mua <tên> — Cửa Hàng Collectly Store", thêm mô tả và `canonical` `/cua-hang/<slug>`.
+  - Dự án bật Cache Components, nên trang có `DynamicMarker` (`connection()`) theo hướng dẫn của Next 16.
+- Mọi link danh mục chuyển từ `/san-pham?category=<id>` sang `/cua-hang/<slug>` qua `categoryPath()`: menu đầu trang, hàng danh mục `/cua-hang`, trang `/danh-muc`, breadcrumb chi tiết sản phẩm. Trang lọc `/san-pham?category=<id>` vẫn dùng được.
+
+### File thay đổi
+- Mới:
+  - `app/cua-hang/[slug]/page.tsx`
+  - `features/store/category-store-page.tsx`, `features/store/category-shelves.ts`, `features/store/hooks/useCategoryStore.ts`
+- Sửa:
+  - `features/store/components/store-header.tsx` (prop `title`, `subheader`)
+  - `features/store/components/product-nav.tsx` (`StoreCategoryNav`)
+  - `features/store/shelf-cards.ts` (export `toFeatureCard`)
+  - `features/categories/types.ts` (`categoryPath`), `features/categories/category-nav-links.tsx`, `features/categories/categories-page.tsx`
+  - `features/products/product-detail.tsx`
+  - `app/globals.css` (`.store-nav-item-active`, `.store-category-empty`)
+
+### Kết quả kiểm tra thực tế
+- Frontend `npm run lint` qua, `npx tsc --noEmit` qua.
+- `/cua-hang/mac`, `/cua-hang/iphone` trả 200. `<title>` là "Mua Mac — Cửa Hàng Collectly Store", canonical `/cua-hang/mac`.
+- Chụp bằng Edge headless:
+  - `/cua-hang/iphone`: kệ mới nhất (2 thẻ), kệ "Iphone 18.", kệ "iPhone khác.", kệ dịch vụ.
+  - `/cua-hang/mac`: chưa có sản phẩm nên hiện "Mac đang được cập nhật" và kệ dịch vụ.
+
+### Còn tồn tại
+- Mỗi danh mục tải tối đa 50 sản phẩm mới nhất (giới hạn API).
+- "iPhone Mẫu 17" chưa có ảnh bìa và ảnh màu, nên thẻ còn trống ảnh.
+- Hai kệ dịch vụ cuối trang vẫn là nội dung mẫu tĩnh lấy từ trang Apple.
+
+## Thư viện ảnh kiểu WordPress trong admin (10/12/2026)
+
+### Phần đã làm
+- Trang mới **`/admin/media` "Thư viện ảnh"** (menu riêng, mọi nhân viên):
+  - Hiện toàn bộ ảnh của website trên Cloudinary, mới nhất trước. Ảnh đại diện khách là dữ liệu cá nhân nên không hiện.
+  - Lọc theo thư mục: Tất cả / Thư viện / Sản phẩm / Danh mục / Thương hiệu / Banner / Tải lên khác. Có nút "Tải thêm" (40 ảnh mỗi lần).
+  - **Tải ảnh lên** bằng nút (chọn nhiều ảnh) hoặc **kéo thả**. Ảnh mới vào thư mục `collectly-store/library` và được chèn ngay đầu danh sách.
+  - Bấm một ảnh để xem chi tiết: tên, thư mục, ngày, kích thước, dung lượng, URL. Có "Sao chép URL", "Mở ảnh gốc". Chỉ **admin** thấy nút "Xoá vĩnh viễn" (có xác nhận).
+- Nút **"Chọn từ thư viện…"** mở hộp chọn ảnh, cũng tải lên được ngay trong hộp. Nút có ở các form:
+  - thẻ quảng bá (kệ cửa hàng)
+  - ảnh bìa sản phẩm, ảnh từng màu của sản phẩm
+  - ảnh banner, logo thương hiệu
+  - ảnh chiến dịch, ảnh danh mục
+- Thẻ quảng bá tải ảnh từ máy vào thư mục Thư viện, không còn vào `customer-uploads`.
+- Các ô chọn file thường (banner, thương hiệu, chiến dịch, danh mục) có lại kiểu nút qua `file:` của Tailwind.
+- `AdminModal`:
+  - thêm cỡ `wide="xl"`;
+  - khi mở chồng hai hộp, phím Esc chỉ đóng hộp trên cùng.
+
+### File thay đổi
+- Backend:
+  - `common/cloudinary/cloudinary.service.ts` (`searchImages`, `deleteImage`)
+  - mới `media/media-library.ts`, `media/media-library.service.ts` (+ spec), `media/admin-media.controller.ts`, `media/dto/media-library.dto.ts`
+  - `media/media.module.ts`
+- Frontend:
+  - mới `features/admin/media/` (`types.ts`, `api.ts`, `hooks/useMediaLibrary.ts`, `admin-media.tsx`, `components/media-browser.tsx`, `media-details.tsx`, `media-upload-button.tsx`, `media-picker-modal.tsx`, `library-pick-button.tsx`)
+  - mới `app/admin/(protected)/media/page.tsx`
+  - `admin/shell/admin-navigation.ts`, `admin/shell/admin-menu-icon.tsx`, `admin/components/admin-modal.tsx`
+  - form có nút chọn từ thư viện: `store-shelves/components/card-editor.tsx`, `store-shelves/hooks/useShelfCardEditor.ts`, `products/components/cover-image-box.tsx`, `products/components/variant-image-gallery.tsx`, `banners/components/banner-image-field.tsx`, `brands/components/brand-form-modal.tsx`, `campaigns/components/campaign-form-modal.tsx`, `categories/components/category-image-fields.tsx`
+  - Prettier định dạng lại vài file này, chỉ đổi cách xuống dòng.
+
+### Kết quả kiểm tra thực tế
+- Backend:
+
+  | Lệnh | Kết quả |
+  | --- | --- |
+  | `npm run lint` | qua |
+  | `npm test` | 19 suite / 117 test qua (thêm 6 test thư viện ảnh) |
+  | `npm run build` | qua |
+
+- Frontend: `npm run lint` (toàn bộ) qua; `npx tsc --noEmit` qua.
+- `GET /api/admin/media` không token trả 401 (route đã đăng ký). Trang `/admin/media` trả 200.
+- **Chưa gọi thật Cloudinary Search API:** script thử bị chặn vì cần dùng khoá trong `backend/.env`. Chưa thử giao diện bằng tài khoản admin.
+
+### Còn tồn tại
+- Search API của Cloudinary cần vài giây mới thấy ảnh vừa tải. Ảnh mới được chèn tạm trên giao diện; bấm "Làm mới" sau ít giây sẽ có đủ kích thước, dung lượng.
+- Search API tính vào giới hạn Admin API của Cloudinary (gói miễn phí khoảng 500 lượt mỗi giờ).
+- Xoá ảnh không kiểm tra ảnh có đang được dùng hay không, chỉ cảnh báo trong hộp xác nhận.
+
+## Thẻ quảng bá trên kệ cửa hàng (10/12/2026)
+
+### Phần đã làm
+- Mỗi kệ ở `/admin/store-shelves` có thể có tối đa 12 **thẻ quảng bá** kiểu "PHỤ KIỆN MÙA LỄ — Gì cũng tuyệt hơn khi phối hợp.". Mỗi thẻ gồm ảnh phủ kín, nhãn nhỏ, tiêu đề, mô tả và liên kết. Các tuỳ chọn: chữ trắng, nút ↗, thẻ rộng 480px.
+- Form kệ dùng một danh sách **"Nội dung kệ"** gộp sản phẩm và thẻ theo thứ tự hiển thị.
+  - Đổi chỗ bằng ↑ ↓, hoặc nhập "Vị trí trên kệ" trong trình soạn thẻ.
+  - Trình soạn thẻ thay chỗ ô tìm sản phẩm khi đang mở. Nó có bản xem trước tỷ lệ 4:5, và ảnh được tải lên ngay qua `POST /media/images`.
+  - Nút "Lưu kệ" bị khoá khi còn thẻ đang soạn.
+  - Sửa lỗi "không chọn được ảnh": preflight của Tailwind xoá kiểu của nút chọn file (`::file-selector-button`), nên ô file chỉ còn dòng chữ.
+    - Đã ẩn ô file, thay bằng nút "Chọn ảnh…"/"Đổi ảnh…" và "Gỡ ảnh".
+    - Bấm vào bản xem trước cũng mở hộp chọn ảnh.
+- Backend lưu thẻ nhúng trong `store_shelves.cards`, mỗi thẻ có `position` là vị trí trong danh sách gộp tính từ 0.
+  - Kệ hợp lệ khi có ít nhất một sản phẩm **hoặc** một thẻ.
+  - Trang khách vẫn hiện kệ chỉ có thẻ.
+- Trang Cửa Hàng chèn thẻ theo `position` qua `placeShelfCards`. Vị trí vượt quá số sản phẩm đang bán thì thẻ nối vào cuối.
+- Giá trên thẻ sản phẩm của kệ database luôn hiện "Từ <giá thấp nhất>đ".
+
+### File thay đổi
+- Backend:
+  - `store-shelves/schemas/store-shelf.schema.ts` (`StoreShelfCard`)
+  - `store-shelves/dto/store-shelf.dto.ts` (`StoreShelfCardDto`, `MAX_SHELF_CARDS`; bỏ yêu cầu tối thiểu 1 sản phẩm)
+  - mới `store-shelves/store-shelf-card.ts` (`normalizeShelfCards`)
+  - `store-shelves/store-shelves.service.ts`
+  - `store-shelves/store-shelves.service.spec.ts` (+3 test)
+- Frontend:
+  - `features/store/types.ts` (`ShelfPromoCard`, `placeShelfCards`)
+  - `features/store/shelf-cards.ts`
+  - `features/admin/store-shelves/`: `api.ts`, `store-shelf-model.ts`, `admin-store-shelves.tsx`, `hooks/useStoreShelfForm.ts`, mới `hooks/useShelfCardEditor.ts`, `components/shelf-form-modal.tsx`
+  - mới `components/card-editor.tsx`, `components/shelf-content-list.tsx`, `components/product-search-panel.tsx`, `components/shelf-row.tsx`
+  - xoá `components/product-picker.tsx`
+
+### Kết quả kiểm tra thực tế
+- Backend:
+
+  | Lệnh | Kết quả |
+  | --- | --- |
+  | `npm run lint` | qua |
+  | `npm test` | 18 suite / 111 test qua |
+  | `npm run build` | qua |
+
+- Frontend: `npx eslint` (store, admin/store-shelves) qua; `npx tsc --noEmit` qua.
+- `GET /api/store-shelves` trả 200, có `cards: []` cho kệ cũ.
+- Chụp `/cua-hang` bằng Edge headless: trang vẫn hiển thị đúng, giá "Từ 25.000đ".
+
+### Còn tồn tại
+- Chưa thử tạo thẻ trên giao diện admin bằng trình duyệt (không có tài khoản admin trong phiên làm việc).
+- Ảnh thẻ dùng `POST /media/images`, nên lưu vào thư mục Cloudinary `customer-uploads` giống ảnh chiến dịch. Chưa có thư mục riêng cho ảnh marketing.
+
+## Ảnh bìa riêng cho sản phẩm (10/12/2026)
+
+### Phần đã làm
+- Sản phẩm có trường mới `coverImage` (URL Cloudinary, thư mục `collectly-store/products`), tách khỏi ảnh của từng màu.
+- Admin: form sản phẩm có hộp **"Ảnh bìa"** ở cột phải (chọn/đổi/xoá, nhãn "Chưa lưu"/"Cloudinary"); ảnh tải lên khi bấm Lưu như ảnh biến thể. Xoá ảnh bìa → gửi chuỗi rỗng, backend `$unset`.
+- Thẻ sản phẩm trang Cửa Hàng (`/api/store-shelves`) chỉ dùng ảnh bìa (phủ kín thẻ lớn, khuyến nghị tỷ lệ 4:5, chừa 1/3 phía trên cho chữ); **không** lấy ảnh biến thể thay thế — chưa có ảnh bìa thì thẻ không có ảnh. Ô chọn sản phẩm ở "Kệ cửa hàng" báo "Chưa có ảnh bìa".
+- Giá trên thẻ kệ database luôn hiện "Từ <giá thấp nhất>đ" (`shelfPrice` trong `features/store/shelf-cards.ts`), kể cả khi các phiên bản cùng giá.
+
+### File thay đổi
+- Backend: `products/schemas/product.schema.ts`, `products/dto/create-product.dto.ts`, `products/dto/update-product.dto.ts`, `products/products.service.ts`, `store-shelves/store-shelf-product.ts`, `store-shelves/store-shelves.service.spec.ts`.
+- Frontend: `features/products/types.ts`, `features/admin/products/` (`api.ts`, `types.ts`, `product-form-model.ts`, `hooks/useProductForm.ts`, `components/product-form.tsx`, mới `components/cover-image-box.tsx`), `features/admin/store-shelves/store-shelf-model.ts`, `components/product-picker.tsx`.
+
+### Kết quả kiểm tra thực tế
+- Backend `npm run lint` qua, `npm run build` qua, test `store-shelves` 6/6 qua (thêm test ảnh bìa, test không lấy ảnh biến thể).
+- Frontend `npm run lint` qua, `npx tsc --noEmit` qua.
+- Backend đang chạy trả `image: undefined` cho 2 sản phẩm chưa có ảnh bìa (đúng). Chưa thử tải ảnh bìa bằng tài khoản admin trên trình duyệt.
+
+### Còn tồn tại
+- Sản phẩm cũ chưa có ảnh bìa → cần vào sửa từng sản phẩm để thêm.
+
+## Sửa lỗi 500 "Internal server error" khi tạo danh mục con (10/12/2026)
+
+### Phần đã làm
+- Nguyên nhân (đọc từ `activity_logs`: `POST /api/categories` → 500 "Document failed validation"): `parentId` trong `category.schema.ts` khai báo `type: Types.ObjectId`, NestJS hiểu thành **Mixed** nên lưu chuỗi; validator `$jsonSchema` của MongoDB (`bsonType: ["objectId","null"]`) từ chối. Danh mục gốc (`null`) không bị nên chỉ tạo danh mục con mới lỗi.
+- Sửa thành `type: MongooseSchema.Types.ObjectId, ref: 'Category'`. Đã rà các schema khác: không còn trường ID nào bị Mixed.
+
+### File thay đổi
+- `backend/src/categories/schemas/category.schema.ts`.
+
+### Kết quả kiểm tra thực tế
+- Tái hiện bằng schema đã build: trước khi sửa lỗi 121 `parentId ... consideredType: string`; sau khi sửa lưu được (bản ghi thử đã xoá).
+- Backend `npm run build` qua, `npm run lint` qua, test `categories` 24/24 qua.
+
+## Chọn sản phẩm hiển thị trên trang Cửa Hàng (10/12/2026)
+
+### Phần đã làm
+- Backend module mới `store-shelves` (collection `store_shelves`): mỗi kệ gồm tiêu đề, phụ đề, danh sách sản phẩm theo thứ tự, thứ tự kệ, bật/tắt.
+  - `GET /api/store-shelves` (công khai): kệ đang bật, chỉ gồm sản phẩm đang bán, giữ đúng thứ tự admin chọn, bỏ kệ rỗng. Mỗi sản phẩm rút gọn thành thẻ: ảnh, giá thấp nhất/cao nhất, màu, `onSale`, `isNew` (tạo trong 30 ngày).
+  - `GET/POST/PATCH/DELETE /api/admin/store-shelves` — quyền `marketing`. Tối đa 24 sản phẩm/kệ, không trùng, phải tồn tại (gọi `ProductsService`, không đụng Model của products).
+- Admin: Marketing → **Kệ cửa hàng** (`/admin/store-shelves`): bảng kệ; form thêm/sửa có ô tìm sản phẩm (bấm "Thêm") và danh sách đã chọn (↑ ↓ đổi thứ tự, ✕ bỏ); sản phẩm đang ẩn có nhãn "Đang ẩn".
+- Trang `/cua-hang` giữ thứ tự và kiểu các kệ mẫu; `mergeShelves` (`features/store/shelf-cards.ts`) cho kệ database thứ i **thay toàn bộ kệ mẫu thứ i** (kệ 1 → "Sản phẩm mới nhất.", kệ 2 → "Cá nhân hóa."…), kệ dư nối cuối trang, kệ mẫu chưa có dữ liệu giữ nguyên. Mỗi sản phẩm vẽ bằng **thẻ lớn 400×500 giống kệ "Sản phẩm mới nhất."**: ảnh bìa phủ kín, nhãn "MỚI"/"ĐANG GIẢM GIÁ", tên, giá "…đ"; chưa có ảnh bìa thì nền trắng. (Các bản trước: thay cả trang / lấp vào kệ có thẻ sản phẩm nhỏ — đã đổi theo yêu cầu để giống mẫu dòng 1.)
+
+### File thay đổi
+- Backend mới: `backend/src/store-shelves/` (`store-shelves.module.ts`, `store-shelves.controller.ts`, `store-shelves.service.ts`, `store-shelves.service.spec.ts`, `store-shelf-product.ts`, `dto/store-shelf.dto.ts`, `schemas/store-shelf.schema.ts`). Sửa `backend/src/app.module.ts`.
+- Frontend mới: `features/store/api.ts`, `features/store/shelf-cards.ts`, `features/store/hooks/useStoreShelves.ts`, `features/store/components/store-shelves.tsx`; `features/admin/store-shelves/` (`api.ts`, `store-shelf-model.ts`, `admin-store-shelves.tsx`, `hooks/useStoreShelfForm.ts`, `hooks/useShelfProductSearch.ts`, `components/shelf-form-modal.tsx`, `components/product-picker.tsx`); `app/admin/(protected)/store-shelves/page.tsx`.
+- Sửa: `features/store/types.ts`, `features/store/store-page.tsx`, `features/admin/shell/admin-navigation.ts`, `docs/ARCHITECTURE.md` (module `store-shelves`, sơ đồ phụ thuộc, feature `store`).
+
+### Kết quả kiểm tra thực tế
+- Backend: `npm run lint` qua; `npm test` 18 suite / 107 test qua (thêm 5 test của `store-shelves`); `npm run build` qua.
+- Frontend: `npm run lint` qua; `npx tsc --noEmit` qua.
+- Backend đang chạy: `GET /api/store-shelves` → 200 `[]`; `GET /api/admin/store-shelves` không token → 401; trang `/admin/store-shelves` → 200.
+- Chưa thử tạo kệ bằng tài khoản admin thật trên trình duyệt.
+
+### Còn tồn tại
+- Thẻ lớn ảnh phủ kín (quảng cáo) và thẻ thông tin vẫn là nội dung tĩnh; chỉ thẻ sản phẩm chọn được.
+- Tìm sản phẩm trong form hiện tối đa 30 kết quả đầu (API admin products chưa phân trang).
+
+## Sửa lỗi "Vui lòng đăng nhập" khi giao diện vẫn báo đã đăng nhập (10/12/2026)
+
+### Phần đã làm
+- Nguyên nhân: token JWT chỉ sống 24 giờ (`common/auth/jwt.ts`), nhưng frontend vẫn giữ thông tin người dùng trong `localStorage` nên trang admin vẫn hiện "Xin chào…", còn mọi API trả 401 "Vui lòng đăng nhập". Đổi `JWT_SECRET` của backend cũng làm token cũ hỏng theo cách tương tự.
+- `lib/api.ts`: request đã gửi token mà nhận 401 thì `clearSession()` (cả `downloadFile`).
+- `lib/auth-storage.ts`: thêm `isTokenExpired(token)` (đọc `exp` trong payload, không kiểm chữ ký).
+- `useAdminGuard`: token hết hạn thì xoá phiên rồi chuyển về `/admin/login`.
+
+### File thay đổi
+- `frontend/src/lib/api.ts`, `frontend/src/lib/auth-storage.ts`, `frontend/src/features/admin/shell/hooks/useAdminGuard.ts`.
+
+### Kết quả kiểm tra thực tế
+- Frontend `npm run lint`: qua. `npx tsc --noEmit`: qua. Chưa thử lại luồng hết hạn token trên trình duyệt.
+
+### Còn tồn tại
+- Chưa có refresh token: hết 24 giờ người dùng phải đăng nhập lại.
+
+## Trang Cửa Hàng `/cua-hang` theo apple.com/vn/store — chỉ dùng local (10/12/2026)
+
+### Phần đã làm
+- Trích nội dung trang apple.com/vn/store (dữ liệu JSON của 8 kệ) và CSS gốc để lấy số đo, cỡ chữ, màu; dựng lại:
+  - Đầu trang mùa lễ: nền chuyển màu mờ dần + logo hộp quà động (sprite 150 khung, keyframes như bản gốc), "Cửa Hàng" 80px bên trái, lời chào + "Bạn cần trợ giúp mua sắm? Hỏi Chuyên Gia" bên phải.
+  - Hàng danh mục: lấy **danh mục gốc từ database** (`GET /categories`, `parentId` rỗng, sắp theo `order`), ảnh danh mục (chưa có/lỗi ảnh → chữ cái đầu), bấm vào → `/san-pham?category=<id>`. Đã bỏ 8 danh mục tĩnh của trang gốc và 8 ảnh của chúng.
+  - 7 kệ cuộn ngang ("Sản phẩm mới nhất.", "Cá nhân hóa.", "Lựa chọn cho dịp lễ.", "Đủ lựa chọn, đủ màu.", "Phụ kiện nhà.", "Chỉ có tại Apple.", "Trợ giá và ưu đãi."), nút mũi tên tròn hiện khi rê chuột.
+  - 3 loại thẻ: thẻ lớn 400×500 (thẻ `card-50` rộng 480) ảnh phủ kín, thẻ video có nút ↗ (chữ trắng khi phần trên ảnh tối — tự đo độ sáng ảnh), thẻ sản phẩm 313×500 (ảnh 230px, chấm màu ngay dưới ảnh, nhãn "Mới"/"Khắc Hình Miễn Phí", tên, giá "Từ … hoặc …/tháng trong 24 tháng", nút › góc dưới), thẻ thông tin nhỏ nền màu xếp chồng 2 thẻ/cột.
+  - Tiêu đề trang, lời chào, tiêu đề kệ màu đỏ rượu `#810831` như bản gốc mùa lễ.
+  - Khoảng cách các phần theo CSS gốc: tiêu đề trang cách trên 60px (mobile 113px, logo quà kéo lên 30px); hàng danh mục cách kệ đầu 100px (mobile 70px), các ô cách nhau 10px; mỗi kệ cách kệ sau 46px (mobile 28px) cộng 40px đệm dưới thẻ.
+  - Responsive ≤ 734px theo số đo gốc (thẻ 309×450, chữ nhỏ hơn); tôn trọng giảm chuyển động.
+- Nút/thẻ dẫn tới tìm kiếm sản phẩm Collectly (`/san-pham?q=…`); "Hỏi Chuyên Gia" mở khung chat hỗ trợ có sẵn (sự kiện `collectly-open-chat`).
+- Thẻ video của trang gốc dùng ảnh tĩnh (không tải video).
+- Link "Cửa Hàng" ở thanh điều hướng và chân trang trỏ về `/cua-hang`.
+
+### File thay đổi
+- Mới: `features/store/` (`types.ts`, `store-showcase.ts` — sinh từ dữ liệu trang gốc, `store-page.tsx`, `hooks/useCardScroller.ts`, `hooks/useStoreCategories.ts` (gọi `categories/api.ts`), `components/store-header.tsx`, `card-scroller.tsx`, `product-nav.tsx`, `store-shelf.tsx`, `store-card.tsx`), `app/cua-hang/page.tsx`, `lib/chat-events.ts`, 50 ảnh trong `frontend/public/apple-store/` (~11MB, gồm sprite logo 4.6MB).
+- Sửa: `features/chat/hooks/useCustomerChat.ts` (nghe sự kiện mở chat), `components/site-header.tsx`, `components/site-footer.tsx`, `app/globals.css` (khối "Trang Cửa Hàng"), `docs/ARCHITECTURE.md` (feature `store`, `lib/chat-events.ts`, route `/cua-hang`).
+
+### Kết quả kiểm tra thực tế
+- Frontend `npm run lint`: qua (0 lỗi, 0 cảnh báo). `npx tsc --noEmit`: qua.
+- Dev server trả `/cua-hang` HTTP 200; chụp màn hình bằng Edge headless (1440px) thấy bố cục đúng.
+- Cảnh báo hydration lúc chụp do dev server còn HTML cũ của header (link `/san-pham`) — tải lại trang/khởi động lại `npm run dev` là hết.
+
+### Còn tồn tại
+- Ảnh trong `public/apple-store/` thuộc bản quyền Apple — không commit/push, như `src/images`.
+- Màu chấm màu sản phẩm lấy trung bình từ ảnh chấm màu gốc nên có thể hơi khác.
+- Chưa có các kệ được trang gốc tải động theo người dùng (gợi ý cá nhân hoá).
+
+## Đường dẫn trang khách bằng tiếng Việt không dấu (10/12/2026)
+
+### Phần đã làm
+- Đổi thư mục route trong `frontend/src/app`:
+
+| Cũ | Mới |
+| --- | --- |
+| `/register`, `/login`, `/forgot-password`, `/verify-email` | `/dang-ky`, `/dang-nhap`, `/quen-mat-khau`, `/xac-thuc-email` |
+| `/products`, `/products/[id]`, `/categories` | `/san-pham`, `/san-pham/[id]`, `/danh-muc` |
+| `/cart`, `/checkout`, `/payment/[orderId]` | `/gio-hang`, `/dat-hang`, `/thanh-toan/[orderId]` |
+| `/account` | `/tai-khoan` |
+| `/account/orders`, `/account/orders/[id]` | `/tai-khoan/don-hang`, `/tai-khoan/don-hang/[id]` |
+| `/account/returns`, `/account/returns/new` | `/tai-khoan/doi-tra`, `/tai-khoan/doi-tra/tao-moi` |
+| `/account/refunds`, `/account/wishlist` | `/tai-khoan/hoan-tien`, `/tai-khoan/yeu-thich` |
+| `/account/addresses`, `/account/notifications`, `/account/password` | `/tai-khoan/dia-chi`, `/tai-khoan/thong-bao`, `/tai-khoan/doi-mat-khau` |
+
+- Sửa mọi link/điều hướng trong frontend (header, footer, các feature; gợi ý "VD:" ở form banner/chiến dịch admin). Không đổi đường dẫn API backend (`api.ts` giữ nguyên).
+- Backend: link email xác thực (`/xac-thuc-email?token=`), link thông báo/email đơn hàng, hoàn tiền, đổi trả, liên kết mặc định của chiến dịch (`/san-pham`).
+- `next.config.ts`: `LEGACY_ROUTES` chuyển hướng (307) đường dẫn cũ, kể cả trang con và query, sang đường dẫn mới — thông báo cũ trong DB, email đã gửi, banner trỏ `/products…` vẫn mở được. Trang `/users` (chuyển hướng cũ) thay bằng mục `/users → /tai-khoan`.
+- Trang quản trị giữ nguyên `/admin/...`.
+- `docs/ARCHITECTURE.md`: thêm quy ước đường dẫn tiếng Việt không dấu.
+
+### Kết quả kiểm tra thực tế
+- Frontend `npm run lint`, `npx tsc --noEmit`: qua.
+- Backend `npm run lint`, `npm test` (17 suite / 102 test), `npm run build`: qua.
+- Chưa mở trình duyệt để thử từng trang.
+
+### Còn tồn tại
+- Dev server khoá thư mục nên route được chép sang tên mới rồi xoá thư mục cũ (không dùng `git mv`); git sẽ thấy là xoá + thêm file.
+- Cần khởi động lại `npm run dev` để Next nhận `redirects()` mới trong `next.config.ts`.
+
+## Chỉnh vị trí chữ ô trang chủ và băng chuyền có ảnh nền (10/12/2026)
+
+### Phần đã làm
+- Ô "Quà nhận là yêu.": khối chữ nằm trong ô chữ nhật trống ở giữa nửa dưới ảnh ghép (rộng ≈ 1,2 × chiều cao ô), chỉ còn nút "Mua sắm quà tặng" như trang gốc.
+- Ô iPad: trên máy tính (≥ 1069px) khối chữ nằm bên phải ảnh, căn giữa dọc; màn hẹp hơn giữ chữ ở trên.
+  Thêm `HomeTile.copyPosition` (`inset` | `side`); `learnHref` thành tuỳ chọn.
+- Băng chuyền cuối trang: thay "Bán chạy" (ảnh sản phẩm hỏng/không có nên slide trống) bằng 9 slide có ảnh nền phủ kín lấy từ apple.com/vn (`src/images/gallery-*.jpg`, bản `-small` dọc cho điện thoại), nút "Xem ngay" + "Thể loại • mô tả" ở góc dưới trái, chữ slide bên cạnh mờ đi.
+  Vòng lặp liền mạch: băng dựng [bản sao slide cuối, …, bản sao slide đầu] nên ngay khi vào trang đã có slide trước hé bên trái và slide sau hé bên phải; bấm slide bên cạnh để trượt tới. Slide rộng `min(1250px, 66.5vw)`, cách 12px. Bỏ tiêu đề "Bán chạy tại Collectly.".
+- Phân trang băng chuyền theo trang gốc: bỏ nền viên thuốc; chấm 8px xám, chấm đang chọn dài 28px màu đậm; tối đa 7 chấm, dải chấm trượt theo slide đang xem và chấm ở mép thu nhỏ khi phía đó còn slide; nút tạm dừng/phát tròn 24px nằm sát mép phải.
+- Thanh điều hướng: thay logo "C Collectly" bằng logo Apple (SVG 14×44 như trang gốc, màu chữ nav, đậm lên khi rê chuột) trong `components/site-header.tsx`; bỏ class `.nav-logo-mark`. Logo là nhãn hiệu Apple — chỉ dùng local.
+
+### File thay đổi
+- Mới: `features/home/gallery-showcase.ts`, `features/home/components/home-gallery.tsx`, 18 ảnh `frontend/src/images/gallery-*.jpg`.
+- Sửa: `features/home/types.ts` (`copyPosition`, `GallerySlide`), `showcase.ts`, `components/home-tile.tsx`, `hooks/useGallery.ts` (vòng lặp), `home-page.tsx`, `app/globals.css`, `docs/ARCHITECTURE.md` (ghi chú trang chủ không còn dùng dữ liệu `products`).
+- Xoá: `features/home/components/bestseller-gallery.tsx`.
+
+### Kết quả kiểm tra thực tế
+- Frontend `npm run lint`: qua. `npx tsc --noEmit`: qua. Không chạy `next build` (dev server đang chạy). Chưa tự mở trình duyệt để so trực quan.
+
+### Còn tồn tại
+- Ảnh `gallery-*` cũng thuộc bản quyền Apple — không commit/push, như các ảnh khác trong `src/images`.
+- Trang chủ không còn khối sản phẩm bán chạy; sản phẩm xem ở /products.
+
+## Ảnh nền trang chủ lấy từ apple.com/vn — chỉ dùng local (10/12/2026)
+
+Theo yêu cầu (dự án chỉ chạy local để học), đã tải ảnh nền các section của trang chủ apple.com/vn vào `frontend/src/images` và gắn vào trang chủ.
+**Ảnh thuộc bản quyền Apple: không đẩy thư mục này lên GitHub / không triển khai công khai.** Muốn đưa lên mạng thì thay bằng banner của Collectly ở /admin/banners.
+
+### Phần đã làm
+- 20 ảnh: 3 ô lớn (`hero-iphone`, `hero-holiday`, `hero-ipad`, có bản `-small` cho điện thoại và `-tall` cho màn hình cao) và 6 ô lưới (`promo-airpods-pro-3`, `promo-apple-watch`, `promo-macbook-proled`, `promo-macbook-m6`, `promo-ipad-mini`, `promo-apple-tv`, mỗi ảnh có bản `-small`). File `hero_iphone_family…largetall_2x.jpg` có sẵn được đổi tên thành `hero-iphone-tall.jpg`.
+- `features/home/showcase.ts`: danh sách ô trưng bày (tiêu đề, phụ đề, sáng/tối, ảnh) theo đúng thứ tự trang gốc; nút dẫn tới tìm kiếm sản phẩm Collectly tương ứng. Dùng khi admin chưa tạo banner; có banner thì banner được ưu tiên.
+- Căn ảnh như trang gốc: ảnh neo đáy, cao bằng ô, căn giữa ngang; chiều cao ô 580px (màn hình cao 692px), máy tính bảng 570/650px (lưới 490px), điện thoại 500px; `<picture>` chọn ảnh điện thoại / ảnh cao theo media query.
+- Bỏ phần dự phòng bằng ảnh sản phẩm (`productToTile`) vì đã có ô trưng bày.
+
+### Kết quả kiểm tra thực tế
+- Frontend `npm run lint`: qua. `npx tsc --noEmit`: qua. `npx next build`: qua.
+- Chưa mở trình duyệt so sánh trực quan với trang gốc.
+
+## Trang chủ theo bố cục trang chủ hãng công nghệ (10/12/2026)
+
+Yêu cầu: làm trang chủ giống trang chủ apple.com/vn. Đã làm **giống bố cục và phong cách**; không sao chép logo, hình ảnh, nội dung quảng cáo hay tên sản phẩm của Apple (tài sản có bản quyền/nhãn hiệu). Mọi nội dung lấy từ dữ liệu Collectly.
+
+### Phần đã làm
+- Dải thông báo mỏng đầu trang → các ô giới thiệu tràn ngang xếp chồng (cao 692px, tiêu đề 56px, phụ đề 28px, hai nút bo tròn "Tìm hiểu thêm" viền xanh / "Mua" nền xanh #0071e3, nền xen kẽ trắng – xám #f5f5f7 – đen) → lưới 2 cột (ô 580px, cách 12px) → băng chuyền "Bán chạy" (slide giữa nổi bật, hai bên hé lộ, chấm chọn dạng viên thuốc, nút tạm dừng/phát, tôn trọng giảm chuyển động).
+- Dữ liệu: ô tràn ngang = banner vị trí `hero`, lưới = banner `promo` (admin quản lý ở /admin/banners, hỗ trợ ảnh riêng cho điện thoại và màu chữ sáng/tối). Chưa có banner thì tự dùng sản phẩm mới nhất (ảnh sản phẩm đặt dưới chữ).
+- Thanh điều hướng cao 44px; chân trang theo bố cục chú thích → danh mục 5 cột → dòng "xem thêm" → dòng bản quyền + liên kết pháp lý + quốc gia. Responsive 3 mức (≥1069px, 735–1068px, ≤734px).
+- Bỏ khỏi trang chủ: tiêu đề "Cửa Hàng", dải danh mục, các kệ sản phẩm, khối lợi ích, "đã xem gần đây" (các kệ vẫn ở trang chi tiết sản phẩm).
+
+### File thay đổi
+- Mới: `features/home/home-page.tsx`, `home-tiles.ts`, `hooks/useHomeTiles.ts`, `hooks/useGallery.ts`, `components/home-tile.tsx`, `components/home-ribbon.tsx`, `components/bestseller-gallery.tsx`.
+- Sửa: `app/page.tsx` (chỉ render `HomePage`), `features/home/types.ts` (`HomeTile`), `components/site-footer.tsx`, `app/globals.css` (thay khối CSS trang chủ và chân trang cũ, nav 44px), `docs/ARCHITECTURE.md` (ghi chú trang chủ).
+- Xoá (không còn dùng): `features/home/banner-carousel.tsx`, `promo-grid.tsx`, `store-hero.tsx`, `benefits.tsx`, `hooks/useBanners.ts`, `features/categories/category-strip.tsx`, `features/products/product-shelf-section.tsx`.
+
+### Kết quả kiểm tra thực tế
+- Frontend `npx tsc --noEmit`: qua. `npm run lint`: qua.
+- Chưa mở trang trên trình duyệt để so sánh trực quan; chưa chạy `next build`.
+
+### Việc còn tồn tại
+- Tạo vài banner `hero` (ảnh ngang ~2400×1400, nên có ảnh điện thoại ~1080×1350) và số chẵn banner `promo` để trang chủ đẹp nhất; ảnh sản phẩm dùng tạm nên là ảnh nền trong/trắng.
+
+## Triển khai đủ 41 use case + giao diện mới (09/12/2026)
+
+Giao diện khách theo phong cách cửa hàng trực tuyến tối giản (nền trắng/xám nhạt, chữ lớn, bo góc, class ngữ nghĩa trong `globals.css`, thương hiệu Collectly — không dùng logo/nội dung của bên thứ ba). Trang quản trị theo phong cách WordPress admin (Tailwind, bộ UI kit trong `features/admin/components`).
+
+### Phần đã làm
+
+**Backend (NestJS)** — module mới: `brands`, `catalog`, `inventory`, `media`, `cart`, `wishlist`, `coupons`, `refunds`, `returns`, `reviews`, `notifications`, `chat`, `banners`, `campaigns`, `reports`, `audit`; hạ tầng `common/` thêm `mail`, `realtime` (SSE), `export` (CSV), `query`, `security`; phân quyền nhân viên `@StaffAccess(permission)`.
+`orders` chia theo use case (đặt đơn, thanh toán của đơn, huỷ, xử lý/vận đơn, theo dõi, đối soát, hết hạn, admin). Tồn kho được trừ khi đặt và hoàn khi huỷ/hết hạn/trả hàng (update có điều kiện, có nhật ký kho).
+Đợt này tách thêm `orders/order-payment.service.ts` (khỏi `orders.service.ts`, 341 → 249 dòng) và `chat/chat-message-input.ts` (`chat.service.ts` 302 → 294 dòng) để đúng ngưỡng 300 dòng.
+
+**Frontend khách hàng** — trang chủ (banner trình chiếu, danh mục, kệ sản phẩm, đã xem gần đây), danh sách sản phẩm có bộ lọc/sắp xếp/gợi ý tìm kiếm, chi tiết sản phẩm (ảnh theo màu, chọn biến thể, thông số, đánh giá), giỏ hàng + mã giảm giá, yêu thích, checkout 3 bước, trang thanh toán QR, tài khoản (hồ sơ, sổ địa chỉ, đơn hàng + timeline + huỷ, đổi/trả, hoàn tiền, thông báo, đổi mật khẩu), đăng ký/xác thực email/đăng nhập Google, chuông thông báo và khung chat realtime.
+
+**Frontend quản trị** — 20 màn: Tổng quan, Đơn hàng (lọc, chi tiết, xác nhận/huỷ, tạo/huỷ/in vận đơn, tạo hàng loạt), Đổi/trả, Giao dịch SePay (gán giao dịch lạc), Hoàn tiền, Sản phẩm (thêm thương hiệu, thông số, khối lượng/kích thước, giá gốc), Danh mục (danh mục cha/con), Thương hiệu, Tồn kho, Đánh giá, Mã giảm giá (+ thống kê), Banner, Gửi thông báo, Miễn phí vận chuyển, Cấu hình ViettelPost, Chat hỗ trợ, Khách hàng, Nhân viên & phân quyền, Báo cáo (xuất CSV), Nhật ký hoạt động. Menu và route tự ẩn/khoá theo quyền của nhân viên.
+
+### File thay đổi (tóm tắt)
+
+- Backend: toàn bộ `backend/src/**` theo bảng module ở `docs/ARCHITECTURE.md` mục 2.2; biến môi trường mới trong `backend/.env.example` (giá trị rỗng).
+- Database: `database/use-case-migration.js` — **chạy một lần** trong mongosh trước khi chạy backend mới (mở rộng validator `users`/`orders`, chuyển trạng thái đơn cũ, tạo index collection mới).
+- Frontend: `frontend/src/features/**` (feature mới `cart`, `chat`, `notifications`, `orders`, `refunds`, `returns`, `reviews`, `wishlist`; viết lại `products`, `payments`, `auth`, `users`, `home`, `categories`, `admin`), `frontend/src/lib/*` (thêm `use-api-query`, `use-session`, `realtime`, `message-list`), `frontend/src/app/**` (route mới cho khách và admin), `frontend/src/app/globals.css`.
+- Đã xoá: `features/admin/api.ts` (tách thành `api.ts` từng màn), `features/admin/accounts` + route `/admin/accounts` (thay bằng `/admin/customers`, `/admin/staff`), các component cũ của products/payments/auth/categories/home.
+- Tài liệu: `docs/ARCHITECTURE.md` (bảng module/collection, sơ đồ phụ thuộc, `@StaffAccess`, realtime SSE, cấu trúc `features/admin` với `api.ts` từng màn, ngoại lệ import hằng số nhãn/hàm thuần từ `types.ts` của feature sở hữu dữ liệu, nợ kỹ thuật mới).
+
+### Kết quả kiểm tra thực tế (09/12/2026)
+
+| Lệnh | Kết quả |
+| ---- | ------- |
+| Backend `npm run lint` | Qua, 0 lỗi |
+| Backend `npm test` | 17 suite / 102 test qua |
+| Backend `npm run build` | Qua |
+| Frontend `npm run lint` | Qua, 0 lỗi |
+| Frontend `npx tsc --noEmit` | Qua (đã xoá `.next/types` cũ còn trỏ tới route `/admin/accounts` đã bỏ; Next sẽ sinh lại) |
+
+Chưa làm trong đợt này: chưa chạy `next build`, chưa chạy ứng dụng với MongoDB/ViettelPost/SePay/SMTP thật và chưa kiểm thử giao diện trên trình duyệt — các luồng mới mới được kiểm bằng type-check, lint và unit test backend.
+
+### Việc còn tồn tại
+
+- Chạy `database/use-case-migration.js` trên database hiện có rồi kiểm thử end-to-end (đặt hàng → webhook SePay → vận đơn → giao hàng → đổi/trả → hoàn tiền) với dịch vụ thật.
+- Điền các biến môi trường mới (SMTP, `GOOGLE_CLIENT_ID`/`NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `SETTINGS_ENCRYPTION_KEY`, `VIETTELPOST_WEBHOOK_TOKEN`, `CHAT_OPEN_HOUR`/`CHAT_CLOSE_HOUR`, `LOW_STOCK_THRESHOLD`…).
+- Thay thế đã chọn vì không được thêm thư viện: realtime bằng SSE (không Socket.io), báo cáo xuất CSV (không `.xlsx`), mật khẩu băm `scrypt`, không dùng transaction Mongo, job nền trong bộ nhớ — chi tiết ở `docs/ARCHITECTURE.md` mục 5.
+- Mục "Danh sách API", "Các trang giao diện" và "Cây thư mục" phía dưới file này là bản cũ, chưa liệt kê đủ endpoint/trang mới; nguồn chính xác là code và `docs/ARCHITECTURE.md`.
 
 ## Tách component / use case để dễ bảo trì (07/12/2026, đợt 2)
 
@@ -864,6 +1572,27 @@ Test hiện có gồm unit test `AppController`, unit test xử lý lỗi tạo/
 | `npm run lint`  | Kiểm tra ESLint            |
 
 Frontend chưa cấu hình script test tự động. Để chạy bản build: thực hiện `npm run build` rồi `npm run start:prod` ở backend; `npm run build` rồi `npm start` ở frontend. Vẫn cần cấu hình môi trường và MongoDB.
+
+## Cập nhật 16/12/2026: bổ sung chức năng còn thiếu
+
+**Đã làm**
+
+- Khách rút yêu cầu đổi/trả (trạng thái `cancelled`, khi cửa hàng chưa nhận hàng): `PATCH /api/returns/me/:id/cancel`.
+- Mua lại đơn hàng, đưa sản phẩm vào giỏ theo giá và tồn kho hiện tại: `POST /api/orders/me/:id/reorder`.
+- Hóa đơn bán hàng xem/in/lưu PDF khi đơn đã thanh toán: `/tai-khoan/don-hang/[id]/hoa-don`, `/admin/orders/invoice?id=`. Không phải hóa đơn điện tử theo quy định thuế.
+- Đối soát COD: `/admin/cod`, API `GET/POST /api/admin/cod`, `DELETE /api/admin/cod/:id`; trường mới `orders.codRemittance`.
+- Trang chính sách `/chinh-sach/{mua-hang,van-chuyen,doi-tra,bao-mat}`, link ở chân trang.
+- Trang xem và xoá sản phẩm đã xem gần đây: `/tai-khoan/da-xem`.
+
+**File chính**: `backend/src/{returns,orders}/`, `frontend/src/features/{admin/cod,policies,orders,returns,products}/`, `frontend/src/components/invoice-sheet.tsx`, `frontend/src/app/globals.css`, `docs/ARCHITECTURE.md`.
+
+**Kiểm tra**: backend `npm test` (125 test qua), `npm run build` qua, ESLint qua; frontend `npm run lint` qua; `npx tsc --noEmit` và `npm run build` còn lỗi có sẵn ở `features/admin/store-shelves/admin-store-shelves.tsx:25` (build qua khi vá tạm dòng này). Chưa chạy thử trên trình duyệt và database thật.
+
+**Còn tồn tại**
+
+- Flash Sale hẹn giờ; luồng admin duyệt yêu cầu huỷ đơn (hiện khách huỷ là huỷ ngay).
+- Đối soát COD so với tổng đơn; bảng kê đã trừ cước sẽ hiện lệch.
+- Nội dung trang chính sách cần chủ cửa hàng rà soát; hóa đơn chưa có địa chỉ, mã số thuế của cửa hàng.
 
 ## Phạm vi chưa hoàn thiện
 

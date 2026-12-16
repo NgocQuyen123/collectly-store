@@ -1,0 +1,76 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { MANUAL_SHIPPING_TARGETS, ORDER_STATUSES } from '../order-status';
+
+export class AdminOrdersQueryDto {
+  @IsOptional() @IsString() @MaxLength(100) search?: string;
+  @IsOptional() @IsIn(['pending', 'paid', 'expired']) paymentStatus?: string;
+  @IsOptional() @IsIn(ORDER_STATUSES) status?: string;
+  @IsOptional() @IsIn(['bank', 'cod']) paymentMethod?: string;
+  @IsOptional() @IsString() from?: string;
+  @IsOptional() @IsString() to?: string;
+  @IsOptional() @IsMongoId() userId?: string;
+  @IsOptional() @IsIn(['true']) manualReview?: string;
+  @IsOptional() @IsString() page?: string;
+  @IsOptional() @IsString() limit?: string;
+}
+
+export class AdminCancelOrderDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập lý do huỷ đơn' })
+  @MaxLength(300)
+  reason: string;
+}
+
+export class CreateWaybillDto {
+  @IsOptional() @IsString() @MaxLength(20) serviceCode?: string;
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  weight?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(500) length?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(500) width?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(500) height?: number;
+  @IsOptional() @Type(() => Number) @IsIn([1, 2, 3, 4]) payer?: number;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
+}
+
+export class OrderIdsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsMongoId({ each: true })
+  ids: string[];
+}
+
+export class ShippingStatusDto {
+  @IsIn(MANUAL_SHIPPING_TARGETS)
+  status: 'shipping' | 'delivered' | 'returning';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
+export class OrderNoteDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}

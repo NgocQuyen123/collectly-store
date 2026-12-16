@@ -6,9 +6,19 @@ import {
 import type { ConfigService } from '@nestjs/config';
 import { ViettelPostClient } from '../locations/viettelpost.client';
 import { ShippingController } from './shipping.controller';
+import { ShippingSettingsService } from './shipping-settings.service';
 import { ShippingService } from './shipping.service';
 
 jest.mock('@nestjs/config', () => ({ ConfigService: class ConfigService {} }));
+jest.mock('@nestjs/mongoose', () => ({
+  InjectModel: () => () => undefined,
+  Prop: () => () => undefined,
+  Schema: () => () => undefined,
+  SchemaFactory: { createForClass: () => ({ index: () => undefined }) },
+}));
+jest.mock('./shipping-rules.service', () => ({
+  ShippingRulesService: class ShippingRulesService {},
+}));
 
 function makeConfig(
   values: Record<string, string | undefined> = {},
@@ -20,7 +30,17 @@ function makeConfig(
 
 function makeService(values: Record<string, string | undefined> = {}) {
   const config = makeConfig(values);
-  return new ShippingService(config, new ViettelPostClient(config));
+  const client = new ViettelPostClient(config);
+  // Chưa có cấu hình trong DB → dùng biến môi trường.
+  const settingsModel = {
+    findOne: () => ({ lean: () => Promise.resolve(null) }),
+  };
+  const settings = new ShippingSettingsService(
+    settingsModel as never,
+    client,
+    config,
+  );
+  return new ShippingService(config, client, settings);
 }
 
 describe('ShippingService', () => {
@@ -376,10 +396,13 @@ describe('ShippingController', () => {
       moneyVat: 0,
       kpiHt: 0,
     });
-    const controller = new ShippingController({
-      calculatePrices,
-      calculatePriceByIds,
-    } as unknown as ShippingService);
+    const controller = new ShippingController(
+      {
+        calculatePrices,
+        calculatePriceByIds,
+      } as unknown as ShippingService,
+      {} as never,
+    );
 
     const nlpDto = {
       senderAddress: 'Hà Nội',

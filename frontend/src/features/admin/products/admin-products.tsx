@@ -49,6 +49,7 @@ export function AdminProducts({ initialMode = "list" }: AdminProductsProps) {
           initialData={state.initialFormData}
           editingId={state.editingProduct?._id}
           categories={state.categories}
+          brands={state.brands}
           createdAt={state.editingProduct?.createdAt}
           updatedAt={state.editingProduct?.updatedAt}
           onCancel={state.cancelForm}

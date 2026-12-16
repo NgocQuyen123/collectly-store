@@ -1,5 +1,6 @@
 import type { ChangeEvent } from "react";
-import { revokeLocalImages } from "../product-form-model";
+import { LibraryPickButton } from "../../media/components/library-pick-button";
+import { createLocalId, revokeLocalImages } from "../product-form-model";
 import type { ImageItem } from "../types";
 import { createLocalImages, removeAt } from "../variant-utils";
 import { variantSectionTitleClassName } from "./variant-styles";
@@ -41,11 +42,12 @@ export function VariantImageGallery({ images, defaultAlt, onChange }: VariantIma
             className="hidden"
           />
         </label>
+        <LibraryPickButton onSelect={(url) => onChange([...images, { id: createLocalId(), url, alt: defaultAlt }])} />
       </div>
 
       {images.length === 0 ? (
         <div className="rounded-[2px] border border-dashed border-[#c3c4c7] p-4 text-center text-[12px] text-[#50575e]">
-          Chưa có ảnh nào cho phiên bản màu này. Bấm &quot;Tải ảnh từ máy…&quot; để chọn ảnh.
+          Chưa có ảnh nào cho phiên bản màu này. Bấm &quot;Tải ảnh từ máy…&quot; hoặc &quot;Chọn từ thư viện…&quot;.
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
