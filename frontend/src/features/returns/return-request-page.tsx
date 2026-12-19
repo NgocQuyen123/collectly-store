@@ -4,10 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ErrorMessage, InfoMessage, LoadingMessage } from "@/components/feedback";
 import { RefundAccountFields } from "@/components/refund-account-fields";
-import { ImagePicker } from "@/components/ui/image-picker";
 import { Img } from "@/components/ui/img";
-import { uploadImage } from "@/lib/api";
-import { money } from "@/lib/format";
+import { formatDateTime, money } from "@/lib/format";
 import { useReturnForm } from "./hooks/useReturnForm";
 import { RETURN_REASONS, RETURN_TYPE_LABELS, type ReturnType } from "./types";
 
@@ -24,7 +22,7 @@ export function ReturnRequestPage() {
     return (
       <div className="stack">
         <h1>Yêu cầu đổi / trả</h1>
-        <InfoMessage>Đơn này không còn trong thời hạn đổi/trả (7 ngày kể từ khi nhận hàng).</InfoMessage>
+        <InfoMessage>Đơn hiện không thể gửi yêu cầu mới. Bạn có thể kiểm tra yêu cầu đã gửi trong mục Đổi / trả hàng.</InfoMessage>
         <Link className="text-link" href={`/tai-khoan/don-hang/${order._id}`}>
           ‹ Quay lại đơn hàng
         </Link>
@@ -37,6 +35,7 @@ export function ReturnRequestPage() {
         ‹ Đơn #{order.code}
       </Link>
       <h1>Yêu cầu đổi / trả</h1>
+      {order.returnDeadline && <InfoMessage>Hạn gửi yêu cầu: {formatDateTime(order.returnDeadline)}.</InfoMessage>}
 
       <div className="segmented" role="radiogroup" aria-label="Hình thức">
         {(Object.keys(RETURN_TYPE_LABELS) as ReturnType[]).map((type) => (
@@ -93,7 +92,7 @@ export function ReturnRequestPage() {
         </select>
       </label>
       <label className="field">
-        <span className="field-label">Mô tả chi tiết</span>
+        <span className="field-label">Mô tả chi tiết (bắt buộc với “Lý do khác”)</span>
         <textarea
           className="textarea"
           maxLength={1000}
@@ -101,19 +100,18 @@ export function ReturnRequestPage() {
           onChange={(event) => form.setDescription(event.target.value)}
         />
       </label>
-      <div className="field">
-        <span className="field-label">Ảnh / video tình trạng sản phẩm (tối đa 6 ảnh)</span>
-        <ImagePicker images={form.images} onChange={form.setImages} upload={uploadImage} max={6} />
-      </div>
-      {form.type === "refund" && order.paymentMethod === "bank" && (
-        <section className="card card-padded stack">
-          <h2 className="card-title">Tài khoản nhận tiền hoàn</h2>
-          <RefundAccountFields value={form.account} onChange={form.setAccount} />
-        </section>
-      )}
-      {form.type === "refund" && order.paymentMethod === "cod" && (
-        <InfoMessage>Đơn thanh toán khi nhận hàng: cửa hàng sẽ liên hệ để lấy thông tin hoàn tiền.</InfoMessage>
-      )}
+      <label className="field">
+        <span className="field-label">Một ảnh tình trạng sản phẩm (JPEG, PNG, WebP · tối đa 5 MB)</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={form.saving} onChange={(event) => form.setEvidence("image", event.target.files?.[0])} />
+      </label>
+      <label className="field">
+        <span className="field-label">Một video tình trạng sản phẩm (MP4, WebM, MOV · tối đa 20 MB)</span>
+        <input type="file" accept="video/mp4,video/webm,video/quicktime" disabled={form.saving} onChange={(event) => form.setEvidence("video", event.target.files?.[0])} />
+      </label>
+      <section className="card card-padded stack">
+        <h2 className="card-title">Tài khoản nhận tiền hoàn</h2>
+        <RefundAccountFields value={form.account} onChange={form.setAccount} />
+      </section>
       {form.error && <ErrorMessage>{form.error}</ErrorMessage>}
       <div>
         <button

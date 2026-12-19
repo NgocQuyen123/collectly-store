@@ -81,6 +81,14 @@ export class NotificationsService {
     return created;
   }
 
+  async emailInventoryStaff(email: (to: string) => MailMessage) {
+    const contacts = await this.users.findInventoryAlertContacts();
+    const addresses = new Set(
+      contacts.flatMap(({ email }) => (email ? [email] : [])),
+    );
+    await Promise.all([...addresses].map((to) => this.mail.trySend(email(to))));
+  }
+
   async listMine(userId: string, page?: string) {
     return this.list(
       { audience: 'user', userId: new Types.ObjectId(userId) },

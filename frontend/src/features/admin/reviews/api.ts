@@ -6,7 +6,7 @@ export type AdminReview = Omit<Review, "productId"> & { productId: { _id: string
 
 export type AdminReviewPage = { data: AdminReview[]; total: number; page: number; limit: number };
 
-export const getAdminReviews = (filters: { status: string; rating: string; replied: string }, page: number) =>
+export const getAdminReviews = (filters: { status: string; rating: string; replied: string; categoryId: string }, page: number) =>
   api<AdminReviewPage>(`/admin/reviews?${toQuery({ ...filters, page })}`);
 
 export const setReviewHidden = (id: string, hidden: boolean) =>

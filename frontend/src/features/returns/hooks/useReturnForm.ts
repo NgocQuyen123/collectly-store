@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getMyOrder } from "@/features/orders/api";
 import type { RefundAccount } from "@/features/orders/types";
-import { errorText } from "@/lib/api";
+import { errorText, uploadImage } from "@/lib/api";
 import { useApiQuery } from "@/lib/use-api-query";
-import { createReturn } from "../api";
+import { createReturn, uploadReturnVideo } from "../api";
 import type { ReturnType } from "../types";
 
 const EMPTY_ACCOUNT: RefundAccount = { bankName: "", accountNumber: "", accountName: "" };
@@ -19,7 +19,7 @@ export function useReturnForm(orderId: string) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [reason, setReason] = useState("");
   const [description, setDescription] = useState("");
-  const [images, setImages] = useState<string[]>([]);
+  const [evidence, setEvidence] = useState<{ image?: File; video?: File }>({});
   const [account, setAccount] = useState<RefundAccount>(EMPTY_ACCOUNT);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -31,21 +31,24 @@ export function useReturnForm(orderId: string) {
     if (!items.length) return setError("Vui lòng chọn sản phẩm cần đổi/trả.");
     if (!reason) return setError("Vui lòng chọn lý do.");
     if (reason === "Lý do khác" && !description.trim()) return setError("Vui lòng mô tả lý do.");
-    if (!images.length) return setError("Vui lòng đính kèm ít nhất 1 ảnh tình trạng sản phẩm.");
-    const needsAccount = type === "refund" && order.data?.paymentMethod === "bank";
-    if (needsAccount && (!account.bankName.trim() || !account.accountNumber.trim() || !account.accountName.trim()))
+    if (!evidence.image || !evidence.video) return setError("Vui lòng đính kèm một ảnh và một video.");
+    if (evidence.image.size > 5 * 1024 * 1024 || evidence.video.size > 20 * 1024 * 1024)
+      return setError("Ảnh tối đa 5 MB và video tối đa 20 MB.");
+    if (!account.bankName.trim() || !account.accountNumber.trim() || !account.accountName.trim())
       return setError("Vui lòng nhập tài khoản nhận tiền hoàn.");
     setSaving(true);
     setError("");
     try {
+      const [image, video] = await Promise.all([uploadImage(evidence.image), uploadReturnVideo(evidence.video)]);
       await createReturn({
         orderId,
         type,
         items,
         reason,
         description: description.trim() || undefined,
-        images,
-        refundAccount: type === "refund" && account.accountNumber.trim() ? account : undefined,
+        images: [image],
+        video,
+        refundAccount: account,
       });
       router.push("/tai-khoan/doi-tra");
     } catch (cause) {
@@ -66,8 +69,7 @@ export function useReturnForm(orderId: string) {
     setReason,
     description,
     setDescription,
-    images,
-    setImages,
+    setEvidence: (kind: "image" | "video", file?: File) => setEvidence((current) => ({ ...current, [kind]: file })),
     account,
     setAccount: (patch: Partial<RefundAccount>) => setAccount((current) => ({ ...current, ...patch })),
     error,

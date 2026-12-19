@@ -51,6 +51,14 @@ export function ReturnDetailDrawer({ request, busy, onClose, onApprove, onReject
                 Đã nhận hàng trả
               </button>
             )}
+            {request.status === "approved" && request.type === "refund" && (
+              <>
+                <Link className={adminPrimaryButtonClassName} href={`/admin/refunds?search=${encodeURIComponent(request.orderCode)}`}>
+                  Xem khoản hoàn tiền
+                </Link>
+                <button type="button" className="text-[#2271b1] underline" disabled={busy} onClick={onApprove}>Đồng bộ sang tài chính</button>
+              </>
+            )}
           </div>
         )}
         <MetaBox title="Sản phẩm">
@@ -74,6 +82,11 @@ export function ReturnDetailDrawer({ request, busy, onClose, onApprove, onReject
         <MetaBox title="Lý do">
           <p className="font-medium">{request.reason}</p>
           {request.description && <p className="mt-1 whitespace-pre-line text-[#50575e]">{request.description}</p>}
+          {request.video && (
+            <a className="mt-2 inline-block text-[#2271b1] underline" href={request.video} target="_blank" rel="noreferrer">
+              Mở video khách gửi
+            </a>
+          )}
           {request.images.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {request.images.map((url) => (

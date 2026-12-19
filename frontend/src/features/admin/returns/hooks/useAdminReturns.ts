@@ -31,7 +31,7 @@ export function useAdminReturns() {
     dialog,
     select: setSelected,
     openDialog: setDialog,
-    approve: (request: ReturnRequest) => apply(() => reviewReturn(request._id, true), "Đã duyệt yêu cầu. Khách sẽ được hướng dẫn gửi hàng."),
+    approve: (request: ReturnRequest) => apply(() => reviewReturn(request._id, true), request.type === "refund" ? "Đã chuyển yêu cầu sang Tài chính → Hoàn tiền." : "Đã duyệt yêu cầu. Khách sẽ được hướng dẫn gửi hàng."),
     reject: (request: ReturnRequest, note: string) => apply(() => reviewReturn(request._id, false, note), "Đã từ chối yêu cầu."),
     receive: (request: ReturnRequest, input: Parameters<typeof receiveReturn>[1]) =>
       apply(

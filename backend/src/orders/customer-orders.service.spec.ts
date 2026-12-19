@@ -4,6 +4,7 @@ import { CustomerOrdersService } from './customer-orders.service';
 jest.mock('@nestjs/mongoose', () => ({ InjectModel: () => () => undefined }));
 jest.mock('./schemas/order.schema', () => ({ Order: class Order {} }));
 jest.mock('../cart/cart.service', () => ({ CartService: class {} }));
+jest.mock('../refunds/refunds.service', () => ({ RefundsService: class {} }));
 jest.mock('./order-cancellation.service', () => ({
   OrderCancellationService: class {},
 }));
@@ -23,6 +24,7 @@ describe('CustomerOrdersService.reorder', () => {
     orders as never,
     {} as never,
     cart as never,
+    {} as never,
   );
   const id = '507f1f77bcf86cd799439011';
 

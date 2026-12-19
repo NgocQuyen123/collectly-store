@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/empty-state";
 import { ErrorMessage, LoadingMessage } from "@/components/feedback";
 import { formatDateTime, money } from "@/lib/format";
 import { useApiQuery } from "@/lib/use-api-query";
+import { useRealtime } from "@/lib/realtime";
 import { getMyReturns } from "./api";
 import { useCancelReturn } from "./hooks/useCancelReturn";
 import { RETURN_STATUS_BADGE, RETURN_STATUS_LABELS, RETURN_TYPE_LABELS } from "./types";
@@ -12,6 +13,7 @@ import { RETURN_STATUS_BADGE, RETURN_STATUS_LABELS, RETURN_TYPE_LABELS } from ".
 /** Danh sách yêu cầu đổi/trả của tôi (UC19). */
 export function MyReturnsPage() {
   const { data, error, reload } = useApiQuery("my-returns", getMyReturns);
+  useRealtime("notification", reload);
   const withdraw = useCancelReturn(reload);
   return (
     <div className="stack">
@@ -54,7 +56,7 @@ export function MyReturnsPage() {
             </div>
           )}
           {request.rejectReason && <div className="small text-danger">Lý do từ chối: {request.rejectReason}</div>}
-          {(request.status === "pending" || request.status === "approved") && (
+          {request.status === "pending" && (
             <div>
               <button
                 type="button"

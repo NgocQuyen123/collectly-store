@@ -8,6 +8,7 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import { parsePagination } from '../common/query/pagination';
 import { OrderLookupService } from '../orders/order-lookup.service';
 import { ProductStockService } from '../products/product-stock.service';
+import { ProductsService } from '../products/products.service';
 import { UsersService } from '../users/users.service';
 import {
   AdminReviewsQueryDto,
@@ -25,6 +26,7 @@ export class ReviewsService {
     private readonly orders: OrderLookupService,
     private readonly stock: ProductStockService,
     private readonly users: UsersService,
+    private readonly products: ProductsService,
   ) {}
 
   async listForProduct(productId: string, query: ProductReviewsQueryDto) {
@@ -133,6 +135,14 @@ export class ReviewsService {
     if (query.status) filter.status = query.status;
     if (query.rating) filter.rating = query.rating;
     if (query.productId) filter.productId = new Types.ObjectId(query.productId);
+    if (query.categoryId) {
+      const ids = await this.products.findIdsInCategory(query.categoryId);
+      filter.productId = {
+        $in: query.productId
+          ? ids.filter((id) => id.equals(query.productId))
+          : ids,
+      };
+    }
     if (query.replied === 'true') filter.reply = { $exists: true };
     if (query.replied === 'false') filter.reply = { $exists: false };
     const [data, total] = await Promise.all([

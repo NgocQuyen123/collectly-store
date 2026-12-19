@@ -76,6 +76,7 @@ export function ProductDetail({ reviews }: { reviews?: ReactNode }) {
               {product.soldCount ? ` · Đã bán ${product.soldCount}` : ""}
             </a>
             <LikeButton productId={product._id} className="pdp-like" />
+            <Link className="text-link" href={`/so-sanh?san-pham=${product._id}`}>So sánh</Link>
           </div>
         </header>
 

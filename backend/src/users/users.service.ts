@@ -265,6 +265,19 @@ export class UsersService {
       )
       .lean();
   }
+
+  findInventoryAlertContacts() {
+    return this.users
+      .find(
+        {
+          status: { $ne: 'locked' },
+          email: { $type: 'string', $ne: '' },
+          $or: [{ role: 'admin' }, { role: 'staff', permissions: 'inventory' }],
+        },
+        { email: 1 },
+      )
+      .lean();
+  }
   async findActiveCustomerIds(provinceIds?: number[]) {
     const filter: Record<string, unknown> = {
       role: 'customer',

@@ -70,7 +70,7 @@ export class PaymentMatchingService {
     const confirmed = await this.orders.autoConfirm(order._id, transfer.at);
     await this.notifyUser(
       order,
-      'Thanh toán thành công',
+      'Chuyển khoản thành công',
       confirmed
         ? `Đã nhận ${money(order.totalPrice)} cho đơn ${order.code}. Đơn đã được tự động xác nhận và cửa hàng đang chuẩn bị hàng.`
         : `Đã nhận ${money(order.totalPrice)} cho đơn ${order.code}. Đơn đang chờ cửa hàng xác nhận.`,

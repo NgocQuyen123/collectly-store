@@ -47,7 +47,7 @@ export const adminNavigation: AdminNavEntry[] = [
     pathPrefixes: ["/admin/orders", "/admin/returns"],
     items: [
       { label: "Tất cả đơn hàng", href: "/admin/orders", permission: "orders", badge: "orders" },
-      { label: "Đổi / trả hàng", href: "/admin/returns", permission: "returns" },
+      { label: "Trả hàng / hoàn tiền", href: "/admin/returns", permission: "returns" },
       { label: "Hóa đơn", href: "/admin/orders/invoices", permission: "orders" },
     ],
   },
@@ -93,18 +93,14 @@ export const adminNavigation: AdminNavEntry[] = [
     label: "Marketing",
     icon: "marketing",
     pathPrefixes: [
-      "/admin/coupons",
       "/admin/banners",
       "/admin/store-shelves",
-      "/admin/campaigns",
       "/admin/shipping/rules",
     ],
     items: [
-      { label: "Mã giảm giá", href: "/admin/coupons", permission: "marketing" },
       { label: "Miễn phí vận chuyển", href: "/admin/shipping/rules", permission: "marketing" },
       { label: "Banner", href: "/admin/banners", permission: "marketing" },
       { label: "Kệ cửa hàng", href: "/admin/store-shelves", permission: "marketing" },
-      { label: "Gửi thông báo", href: "/admin/campaigns", permission: "marketing" },
     ],
   },
   {
@@ -131,7 +127,6 @@ export const adminNavigation: AdminNavEntry[] = [
       "/admin/sepay",
       "/admin/shipping/settings",
       "/admin/seller",
-      "/admin/staff",
       "/admin/activity-logs",
     ],
     items: [
@@ -139,7 +134,6 @@ export const adminNavigation: AdminNavEntry[] = [
       { label: "Thanh toán SePay", href: "/admin/sepay", permission: undefined },
       { label: "Vận chuyển ViettelPost", href: "/admin/shipping/settings", permission: undefined },
       { label: "Thông tin người bán", href: "/admin/seller", permission: undefined },
-      { label: "Nhân viên & phân quyền", href: "/admin/staff", permission: undefined },
       { label: "Nhật ký hoạt động", href: "/admin/activity-logs", permission: undefined },
     ],
   },
@@ -176,6 +170,9 @@ export function navigationFor(can: (permission: RequiredPermission) => boolean):
 
 /** Quyền cần cho một đường dẫn (khớp tiền tố dài nhất); không khớp mục nào → chỉ cần là nhân viên. */
 export function permissionForPath(pathname: string): RequiredPermission {
+  if (pathname === "/admin/staff" || pathname.startsWith("/admin/staff/")) return undefined;
+  if (["/admin/coupons", "/admin/campaigns"].some((path) => pathname === path || pathname.startsWith(`${path}/`)))
+    return "marketing";
   const items = adminNavigation.flatMap((entry) => (entry.kind === "link" ? [entry] : entry.items));
   const match = items
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))

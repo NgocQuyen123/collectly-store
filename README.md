@@ -66,6 +66,8 @@ NEXT_PUBLIC_API_URL=http://localhost:4000/api
 
 Để gửi OTP đặt lại mật khẩu, bật xác minh 2 bước cho tài khoản Google, tạo App Password và điền vào `SMTP_PASSWORD`. Không dùng mật khẩu Gmail thông thường và không commit `backend/.env` lên Git.
 
+Xem [hướng dẫn cấu hình đăng nhập Google và Facebook](docs/SOCIAL_LOGIN.md) để bật hai nút trên trang đăng nhập.
+
 ### 2. Cài thư viện
 
 ```bash

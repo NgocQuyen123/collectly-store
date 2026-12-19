@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { getCategories } from "@/features/categories/api";
 import { formatDateTime } from "@/lib/format";
+import { useApiQuery } from "@/lib/use-api-query";
 import { AdminAlert } from "../components/admin-alert";
 import { AdminBadge } from "../components/admin-badge";
 import { AdminPageHeader } from "../components/admin-page-header";
@@ -10,7 +12,7 @@ import { AdminTable, Td } from "../components/admin-table";
 import { AdminToolbar } from "../components/admin-toolbar";
 import { adminFieldClassName, adminRowActionClassName } from "../components/form-styles";
 import { Pagination } from "../components/pagination";
-import { PromptModal } from "../components/prompt-modal";
+import { ReviewDetailModal } from "./review-detail-modal";
 import { StatusTabs } from "../components/status-tabs";
 import { useAdminAction } from "../hooks/useAdminAction";
 import { useAdminList } from "../hooks/useAdminList";
@@ -20,10 +22,12 @@ const stars = (rating: number) => "★".repeat(rating) + "☆".repeat(5 - rating
 
 /** Kiểm duyệt đánh giá (UC37): ẩn/hiện, phản hồi. */
 export function AdminReviews() {
-  const list = useAdminList("reviews", { status: "", rating: "", replied: "" }, getAdminReviews);
+  const list = useAdminList("reviews", { status: "", rating: "", replied: "", categoryId: "" }, getAdminReviews);
+  const categories = useApiQuery("review-categories", getCategories);
   const action = useAdminAction();
   const [replying, setReplying] = useState<AdminReview | null>(null);
   const page = list.data;
+  const categoryNames = new Map(categories.data?.map((category) => [category._id, category.name]));
 
   const runAndReload = (task: () => Promise<unknown>, success: string) =>
     action.run(task, success).then((result) => {
@@ -35,6 +39,7 @@ export function AdminReviews() {
     <div className="w-full">
       <AdminPageHeader title="Đánh giá" description="Ẩn đánh giá vi phạm và phản hồi khách hàng. Đánh giá bị ẩn không tính vào điểm trung bình." />
       {list.error && <AdminAlert>{list.error}</AdminAlert>}
+      {categories.error && <AdminAlert>{categories.error}</AdminAlert>}
       {action.notice && (
         <AdminAlert tone={action.notice.tone} onDismiss={action.clear}>
           {action.notice.text}
@@ -52,6 +57,14 @@ export function AdminReviews() {
       <AdminToolbar
         filters={
           <>
+            <select className={`${adminFieldClassName} w-auto`} aria-label="Danh mục sản phẩm" value={list.filters.categoryId} onChange={(event) => list.setFilter({ categoryId: event.target.value })}>
+              <option value="">Mọi danh mục</option>
+              {categories.data?.map((category) => (
+                <option key={category._id} value={category._id}>
+                  {[categoryNames.get(category.parentId ?? ""), category.name].filter(Boolean).join(" / ")}
+                </option>
+              ))}
+            </select>
             <select className={`${adminFieldClassName} w-auto`} aria-label="Số sao" value={list.filters.rating} onChange={(event) => list.setFilter({ rating: event.target.value })}>
               <option value="">Mọi số sao</option>
               {[5, 4, 3, 2, 1].map((rating) => (
@@ -84,7 +97,7 @@ export function AdminReviews() {
                 <strong>{review.userName}</strong>
                 <div className="flex gap-2">
                   <button type="button" className={adminRowActionClassName} onClick={() => setReplying(review)}>
-                    {review.reply ? "Sửa phản hồi" : "Phản hồi"}
+                    Chi tiết và phản hồi
                   </button>
                   <span className="text-[#c3c4c7]">|</span>
                   <button
@@ -106,7 +119,7 @@ export function AdminReviews() {
                 <span className="text-[#dba617]" aria-label={`${review.rating} sao`}>
                   {stars(review.rating)}
                 </span>
-                {review.content && <p className="mt-1 whitespace-pre-line">{review.content}</p>}
+                {review.content && <button type="button" className="mt-1 block text-left hover:underline" onClick={() => setReplying(review)}>{review.content}</button>}
                 {review.images.length > 0 && (
                   <div className="mt-2 flex gap-1">
                     {review.images.map((url) => (
@@ -139,13 +152,10 @@ export function AdminReviews() {
         })}
       </AdminTable>
       {replying && (
-        <PromptModal
-          title={`Phản hồi ${replying.userName}`}
-          message={replying.content}
-          placeholder={replying.reply?.content ?? "Cảm ơn anh/chị đã tin tưởng Apple…"}
-          required
+        <ReviewDetailModal
+          review={replying}
           busy={action.busy}
-          confirmLabel="Gửi phản hồi"
+          error={action.notice?.tone === "error" ? action.notice.text : undefined}
           onClose={() => setReplying(null)}
           onConfirm={(content) =>
             void runAndReload(() => replyReview(replying._id, content), "Đã gửi phản hồi.").then((result) => {

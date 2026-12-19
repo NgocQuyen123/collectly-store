@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { REFUND_SOURCE_LABELS, REFUND_STATUS_LABELS, type Refund } from "@/features/refunds/types";
 import { formatDateTime, money } from "@/lib/format";
 import { AdminAlert } from "../components/admin-alert";
@@ -17,10 +18,12 @@ import { useAdminList } from "../hooks/useAdminList";
 import { completeRefund, getRefunds } from "./api";
 import { CompleteRefundModal } from "./components/complete-refund-modal";
 import { adminOrderPath } from "../orders/api";
+import { downloadRefundReceipt } from "@/lib/refund-receipt";
 
 /** Hoàn tiền (UC31): danh sách khoản cần hoàn, xác nhận đã chuyển khoản. */
 export function AdminRefunds() {
-  const list = useAdminList("refunds", { status: "pending", search: "" }, getRefunds);
+  const search = useSearchParams().get("search") ?? "";
+  const list = useAdminList("refunds", { status: search ? "" : "pending", search }, getRefunds);
   const action = useAdminAction();
   const [completing, setCompleting] = useState<Refund | null>(null);
   const page = list.data;
@@ -92,6 +95,11 @@ export function AdminRefunds() {
                     Xác nhận đã hoàn
                   </button>
                 </div>
+              )}
+              {refund.status === "completed" && (
+                <button type="button" className={adminRowActionClassName} onClick={() => downloadRefundReceipt(refund)}>
+                  Tải chứng từ hoàn tiền
+                </button>
               )}
             </Td>
             <Td>

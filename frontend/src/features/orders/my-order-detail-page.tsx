@@ -59,6 +59,16 @@ export function MyOrderDetailPage() {
       )}
 
       <div className="row">
+        {order.canReturn && (
+          <Link className="button button-outline" href={`/tai-khoan/doi-tra/tao-moi?orderId=${order._id}`}>
+            Yêu cầu trả hàng / hoàn tiền
+          </Link>
+        )}
+        {order.returnRefund && (
+          <Link className="button button-outline" href="/tai-khoan/hoan-tien">
+            {order.returnRefund.status === "completed" ? "Đã hoàn tiền trả hàng" : "Đang chờ hoàn tiền"} · {money.format(order.returnRefund.amount)}
+          </Link>
+        )}
         {order.canPay && (
           <Link className="button button-primary" href={`/thanh-toan/${order._id}`}>
             Thanh toán ngay

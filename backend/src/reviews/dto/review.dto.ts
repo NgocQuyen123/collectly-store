@@ -43,6 +43,7 @@ export class AdminReviewsQueryDto {
   @IsOptional() @IsIn(['visible', 'hidden']) status?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5) rating?: number;
   @IsOptional() @IsMongoId() productId?: string;
+  @IsOptional() @IsMongoId() categoryId?: string;
   @IsOptional() @IsIn(['true', 'false']) replied?: string;
   @IsOptional() @IsString() page?: string;
 }

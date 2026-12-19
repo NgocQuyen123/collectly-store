@@ -38,7 +38,7 @@ export function AdminReturns() {
 
   return (
     <div className="w-full">
-      <AdminPageHeader title="Đổi / trả hàng" description="Duyệt yêu cầu, xác nhận nhận hàng trả và tạo khoản hoàn tiền." />
+      <AdminPageHeader title="Trả hàng / hoàn tiền" description="Duyệt yêu cầu để chuyển khoản hoàn sang Tài chính. Xác nhận nhận hàng riêng khi hàng về kho." />
       {list.error && <AdminAlert>{list.error}</AdminAlert>}
       {action.notice && (
         <AdminAlert tone={action.notice.tone} onDismiss={action.clear}>

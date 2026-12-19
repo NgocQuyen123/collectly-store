@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -29,6 +30,7 @@ export type RefundRequestInput = {
   source: RefundSource;
   bankAccount?: RefundBankAccountDto;
   transactionId?: string;
+  returnRequestId?: Types.ObjectId;
   createdBy?: string;
 };
 
@@ -53,14 +55,21 @@ export class RefundsService {
         userId: input.userId ? new Types.ObjectId(input.userId) : undefined,
         status: 'pending',
       });
-      void this.notifications.notifyStaff({
-        type: 'refund',
-        title: `Yêu cầu hoàn tiền ${money(input.amount)}`,
-        body: `${input.orderCode ? `Đơn ${input.orderCode}: ` : ''}${input.reason}`,
-        link: '/admin/refunds',
-      });
+      void this.notifications
+        .notifyStaff({
+          type: 'refund',
+          title: `Yêu cầu hoàn tiền ${money(input.amount)}`,
+          body: `${input.orderCode ? `Đơn ${input.orderCode}: ` : ''}${input.reason}`,
+          link: '/admin/refunds',
+        })
+        .catch(() => undefined);
       return created.toObject();
     } catch (error) {
+      if (isDuplicateKey(error) && input.returnRequestId) {
+        return this.refunds
+          .findOne({ returnRequestId: input.returnRequestId })
+          .lean();
+      }
       if (isDuplicateKey(error) && input.transactionId) {
         return this.refunds
           .findOne({ transactionId: input.transactionId })
@@ -68,6 +77,25 @@ export class RefundsService {
       }
       throw error;
     }
+  }
+
+  findForReturn(returnRequestId: Types.ObjectId) {
+    return this.refunds.findOne({ returnRequestId }).lean();
+  }
+
+  async returnSummary(orderId: Types.ObjectId) {
+    const rows = await this.refunds
+      .find({ orderId, returnRequestId: { $exists: true } })
+      .select('status amount')
+      .lean();
+    return rows.length
+      ? {
+          status: rows.some((row) => row.status === 'pending')
+            ? 'pending'
+            : 'completed',
+          amount: rows.reduce((total, row) => total + row.amount, 0),
+        }
+      : null;
   }
 
   /** Tổng tiền đã/đang hoàn của một đơn (cả yêu cầu chưa chuyển) — để không hoàn vượt số đã thu. */
@@ -124,6 +152,9 @@ export class RefundsService {
 
   /** Kế toán xác nhận đã chuyển tiền hoàn (nguyên tử: chỉ từ pending). */
   async complete(id: string, dto: CompleteRefundDto, actorId: string) {
+    const transactionRef = dto.transactionRef.trim();
+    if (!transactionRef)
+      throw new BadRequestException('Vui lòng nhập mã giao dịch hoàn tiền.');
     if (!isValidObjectId(id))
       throw new NotFoundException('Không tìm thấy yêu cầu hoàn tiền');
     const [actor] = await this.users.findContacts([actorId]);
@@ -133,7 +164,7 @@ export class RefundsService {
         {
           $set: {
             status: 'completed',
-            transactionRef: dto.transactionRef.trim(),
+            transactionRef,
             note: dto.note?.trim(),
             processedBy: actor?.name ?? actorId,
             processedAt: new Date(),
@@ -150,14 +181,14 @@ export class RefundsService {
       throw new ConflictException('Yêu cầu này đã được hoàn tiền.');
     }
     if (updated.userId) {
-      await this.notifications.notifyUser(updated.userId, {
-        type: 'refund',
-        title: 'Đã hoàn tiền',
-        body: `${money(updated.amount)}${updated.orderCode ? ` cho đơn ${updated.orderCode}` : ''} đã được chuyển. Mã giao dịch: ${updated.transactionRef}`,
-        link: updated.orderId
-          ? `/tai-khoan/don-hang/${updated.orderId.toString()}`
-          : '/tai-khoan/don-hang',
-      });
+      await this.notifications
+        .notifyUser(updated.userId, {
+          type: 'refund',
+          title: 'Đã hoàn tiền',
+          body: `${money(updated.amount)}${updated.orderCode ? ` cho đơn ${updated.orderCode}` : ''} đã được chuyển. Mã giao dịch: ${updated.transactionRef}`,
+          link: '/tai-khoan/hoan-tien',
+        })
+        .catch(() => undefined);
     }
     return updated;
   }

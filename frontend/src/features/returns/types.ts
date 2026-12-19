@@ -22,6 +22,7 @@ export type ReturnRequest = {
   reason: string;
   description?: string;
   images: string[];
+  video?: string;
   refundAccount?: RefundAccount;
   refundAmount?: number;
   status: ReturnStatus;
@@ -38,8 +39,9 @@ export type ReturnInput = {
   items: { productId: string; sku: string; quantity: number }[];
   reason: string;
   description?: string;
-  images?: string[];
-  refundAccount?: RefundAccount;
+  images: string[];
+  video: string;
+  refundAccount: RefundAccount;
 };
 
 export const RETURN_REASONS = [

@@ -91,6 +91,59 @@ export class CloudinaryService {
     });
   }
 
+  uploadReturnVideo(file?: Express.Multer.File): Promise<UploadedImage> {
+    if (
+      !file?.buffer?.length ||
+      !['video/mp4', 'video/webm', 'video/quicktime'].includes(file.mimetype)
+    ) {
+      throw new BadRequestException('Vui lòng chọn video MP4, WebM hoặc MOV.');
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      throw new BadRequestException('Video không được vượt quá 20 MB.');
+    }
+    this.configure();
+    return new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        { folder: 'collectly-store/return-videos', resource_type: 'video' },
+        (error, result) => {
+          if (error || !result) {
+            reject(new BadRequestException('Không tải được video đổi trả.'));
+            return;
+          }
+          resolve({ url: result.secure_url, publicId: result.public_id });
+        },
+      );
+      Readable.from(file.buffer).pipe(stream);
+    });
+  }
+
+  isReturnEvidence(url: string, type: 'image' | 'video') {
+    const cloudName = this.config.get<string>('CLOUDINARY_CLOUD_NAME');
+    if (!cloudName) return false;
+    try {
+      const parsed = new URL(url);
+      const [account, kind, delivery, version, store, folder, asset, ...rest] =
+        parsed.pathname.split('/').slice(1);
+      return (
+        parsed.origin === 'https://res.cloudinary.com' &&
+        !parsed.username &&
+        !parsed.password &&
+        !parsed.search &&
+        !parsed.hash &&
+        account === cloudName &&
+        kind === type &&
+        delivery === 'upload' &&
+        /^v\d+$/.test(version) &&
+        store === 'collectly-store' &&
+        folder === (type === 'image' ? 'customer-uploads' : 'return-videos') &&
+        Boolean(asset) &&
+        rest.length === 0
+      );
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Liệt kê ảnh bằng Search API của Cloudinary, mới nhất trước.
    * `expression` theo cú pháp Search (vd `folder="collectly-store/products"`); phân trang bằng `cursor`.
