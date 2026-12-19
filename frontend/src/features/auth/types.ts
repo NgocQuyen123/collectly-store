@@ -6,3 +6,9 @@ export type Session = {
 };
 
 export type RegisterInput = { name: string; email: string; phone: string; password: string };
+
+export type RegisterResult = {
+  message: string;
+  email: string;
+  verificationEmailSent: boolean;
+};

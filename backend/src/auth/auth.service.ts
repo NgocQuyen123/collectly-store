@@ -54,11 +54,17 @@ export class AuthService {
       passwordHash: await hashPassword(dto.password),
       emailVerified: false,
     });
-    await this.verification.issue(user.id, email, user.name);
-    return {
-      message:
-        'Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.',
+    const verificationEmailSent = await this.verification.issue(
+      user.id,
       email,
+      user.name,
+    );
+    return {
+      message: verificationEmailSent
+        ? 'Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.'
+        : 'Tài khoản đã được tạo nhưng chưa gửi được email xác thực. Vui lòng đến trang đăng nhập để gửi lại sau ít phút.',
+      email,
+      verificationEmailSent,
     };
   }
 

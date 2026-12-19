@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { RegisterInput, Session } from "./types";
+import type { RegisterInput, RegisterResult, Session } from "./types";
 
 export const login = (identifier: string, password: string) => {
   const trimmed = identifier.trim();
@@ -8,7 +8,7 @@ export const login = (identifier: string, password: string) => {
 };
 
 export const register = (input: RegisterInput) =>
-  api<{ message: string; email: string }>("/auth/register", { method: "POST", body: JSON.stringify(input) });
+  api<RegisterResult>("/auth/register", { method: "POST", body: JSON.stringify(input) });
 
 export const loginWithGoogle = (credential: string) =>
   api<Session>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });

@@ -5,6 +5,14 @@
 
 const TOKEN_KEY = "collectly-token";
 const USER_KEY = "collectly-user";
+type SessionScope = "customer" | "admin";
+type StoredSession = { token: string; user: SessionUser };
+
+export function sessionScope(path = typeof window === "undefined" ? "/" : window.location.pathname): SessionScope {
+  return path === "/admin" || path.startsWith("/admin/") ? "admin" : "customer";
+}
+
+const sessionKey = (scope: SessionScope) => `collectly-session-${scope}`;
 
 /** Sự kiện phát ra mỗi khi đăng nhập/đăng xuất, để header và các màn khác cập nhật. */
 export const AUTH_CHANGE_EVENT = "collectly-auth-change";
@@ -23,8 +31,27 @@ export type SessionUser = {
 
 const isBrowser = () => typeof window !== "undefined";
 
-export function getToken(): string | null {
-  return isBrowser() ? localStorage.getItem(TOKEN_KEY) : null;
+// Phiên từ phiên bản trước vẫn dùng được trong khu vực tương ứng với vai trò.
+function legacySession(scope: SessionScope): StoredSession | null {
+  const raw = localStorage.getItem(USER_KEY);
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!raw || !token) return null;
+  const user = JSON.parse(raw) as SessionUser;
+  return user && scope === (isStaffUser(user) ? "admin" : "customer") ? { token, user } : null;
+}
+
+function readSession(scope: SessionScope): StoredSession | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = localStorage.getItem(sessionKey(scope));
+    return raw ? JSON.parse(raw) as StoredSession : legacySession(scope);
+  } catch {
+    return null;
+  }
+}
+
+export function getToken(scope = sessionScope()): string | null {
+  return readSession(scope)?.token ?? null;
 }
 
 /** Token còn hạn hay không (đọc `exp` trong payload JWT; không kiểm chữ ký — việc đó do backend làm). */
@@ -38,35 +65,38 @@ export function isTokenExpired(token: string): boolean {
 }
 
 /** Thông tin người dùng đã lưu; trả `null` nếu chưa đăng nhập hoặc dữ liệu hỏng. */
-export function getStoredUser(): SessionUser | null {
-  if (!isBrowser()) return null;
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) return null;
+export function getStoredUser(scope = sessionScope()): SessionUser | null {
+  return readSession(scope)?.user ?? null;
+}
+
+function removeLegacy(scope: SessionScope) {
   try {
-    return JSON.parse(raw) as SessionUser;
+    if (!legacySession(scope)) return;
   } catch {
-    return null;
+    return;
   }
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
 }
 
 export function saveSession(accessToken: string, user: SessionUser) {
-  localStorage.setItem(TOKEN_KEY, accessToken);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  const scope = isStaffUser(user) ? "admin" : "customer";
+  localStorage.setItem(sessionKey(scope), JSON.stringify({ token: accessToken, user }));
+  removeLegacy(scope);
   window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
 }
 
-export function clearSession() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
+export function clearSession(scope = sessionScope()) {
+  removeLegacy(scope);
+  localStorage.removeItem(sessionKey(scope));
   window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
 }
 
 /** Cập nhật một phần thông tin người dùng đã lưu (đổi tên, ảnh đại diện). */
 export function updateStoredUser(patch: Partial<SessionUser>) {
-  const current = getStoredUser();
+  const current = readSession(sessionScope());
   if (!current) return;
-  localStorage.setItem(USER_KEY, JSON.stringify({ ...current, ...patch }));
-  window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+  saveSession(current.token, { ...current.user, ...patch });
 }
 
 export const isStaffUser = (user: SessionUser | null) => user?.role === "admin" || user?.role === "staff";

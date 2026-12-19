@@ -1,4 +1,4 @@
-import { clearSession, getToken } from "./auth-storage";
+import { clearSession, getToken, sessionScope } from "./auth-storage";
 
 function withApiPrefix(configuredUrl: string) {
   const url = configuredUrl.replace(/\/+$/, "");
@@ -30,8 +30,8 @@ export class ApiError extends Error {
  * Đã gửi token mà backend trả 401 → token hết hạn/không hợp lệ (token sống 24 giờ).
  * Xoá phiên để header và trang admin biết là đã đăng xuất (useAdminGuard chuyển về /admin/login).
  */
-function expireSessionOn401(response: Response, token: string | null) {
-  if (response.status === 401 && token) clearSession();
+function expireSessionOn401(response: Response, token: string | null, scope: ReturnType<typeof sessionScope>) {
+  if (response.status === 401 && token && getToken(scope) === token) clearSession(scope);
 }
 
 type ApiOptions = RequestInit & {
@@ -45,7 +45,8 @@ async function requestApi<T>(
   { fallbackError = DEFAULT_ERROR, ...init }: ApiOptions,
   authenticated: boolean,
 ): Promise<T> {
-  const token = authenticated ? getToken() : null;
+  const scope = sessionScope();
+  const token = authenticated ? getToken(scope) : null;
   const headers = new Headers(init.headers);
   // FormData tự đặt Content-Type kèm boundary; chỉ gắn JSON cho body thường.
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
@@ -60,7 +61,7 @@ async function requestApi<T>(
     cache: "no-store",
   });
   if (!response.ok) {
-    expireSessionOn401(response, token);
+    expireSessionOn401(response, token, scope);
     const body = await response.json().catch(() => null);
     const message = Array.isArray(body?.message) ? body.message.join(", ") : body?.message;
     throw new ApiError(
@@ -97,13 +98,14 @@ export function realtimeUrl(token: string) {
 
 /** Tải file (CSV báo cáo…) có xác thực rồi lưu về máy. */
 export async function downloadFile(path: string, fallbackName: string) {
-  const token = getToken();
+  const scope = sessionScope();
+  const token = getToken(scope);
   const response = await fetch(`${API_URL}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     cache: "no-store",
   });
   if (!response.ok) {
-    expireSessionOn401(response, token);
+    expireSessionOn401(response, token, scope);
     const body = await response.json().catch(() => null);
     throw new ApiError(body?.message ?? "Không tải được file.", response.status);
   }
