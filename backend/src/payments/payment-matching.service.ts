@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { orderStatusEmail } from '../orders/order-emails';
+import { InvoicesService } from '../invoices/invoices.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OrderReconciliationService } from '../orders/order-reconciliation.service';
 import { RefundsService } from '../refunds/refunds.service';
@@ -28,6 +31,8 @@ export class PaymentMatchingService {
     private readonly orders: OrderReconciliationService,
     private readonly refunds: RefundsService,
     private readonly notifications: NotificationsService,
+    private readonly invoices: InvoicesService,
+    private readonly config: ConfigService,
   ) {}
 
   async match(
@@ -62,11 +67,16 @@ export class PaymentMatchingService {
         matchStatus: 'matched',
         note: 'Đơn đã được xử lý bởi giao dịch khác.',
       };
+    const confirmed = await this.orders.autoConfirm(order._id, transfer.at);
     await this.notifyUser(
       order,
       'Thanh toán thành công',
-      `Đơn ${order.code} đã thanh toán ${money(order.totalPrice)} và đang chờ cửa hàng xác nhận.`,
+      confirmed
+        ? `Đã nhận ${money(order.totalPrice)} cho đơn ${order.code}. Đơn đã được tự động xác nhận và cửa hàng đang chuẩn bị hàng.`
+        : `Đã nhận ${money(order.totalPrice)} cho đơn ${order.code}. Đơn đang chờ cửa hàng xác nhận.`,
+      true,
     );
+    await this.invoices.issueAndSendForOrder(order._id.toString());
     await this.notifications.notifyStaff({
       type: 'payment',
       title: 'Đơn đã thanh toán',
@@ -122,14 +132,39 @@ export class PaymentMatchingService {
     };
   }
 
-  private notifyUser(order: OrderLike, title: string, body: string) {
+  private notifyUser(
+    order: OrderLike,
+    title: string,
+    body: string,
+    email = false,
+  ) {
+    const id = order._id.toString();
+    const base = (
+      this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000'
+    )
+      .split(',')[0]
+      .trim()
+      .replace(/\/$/, '');
     return this.notifications
-      .notifyUser(order.userId, {
-        type: 'payment',
-        title,
-        body,
-        link: `/tai-khoan/don-hang/${order._id.toString()}`,
-      })
+      .notifyUser(
+        order.userId,
+        {
+          type: 'payment',
+          title,
+          body,
+          link: `/tai-khoan/don-hang/${id}`,
+        },
+        email
+          ? (to) =>
+              orderStatusEmail(
+                to,
+                order.code ?? '',
+                title,
+                body,
+                `${base}/tai-khoan/don-hang/${id}`,
+              )
+          : undefined,
+      )
       .catch(() => undefined);
   }
 }

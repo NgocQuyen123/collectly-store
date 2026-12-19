@@ -77,7 +77,7 @@ backend/src/
 | `chat`       | Chat khách ↔ nhân viên, giờ hỗ trợ, trả lời tự động | `conversations`, `chat_messages` |
 | `banners`    | Banner trang chủ                               | `banners`                  |
 | `store-profile` | Thông tin người bán in trên hóa đơn (`GET /store-profile`, admin `PUT /admin/store-profile`) | `store_profiles` |
-| `invoices`   | Hóa đơn bán hàng: phát hành (số liên tục, chụp nội dung), gửi email, huỷ; gọi `OrderLookupService`, `StoreProfileService`, `UsersService` | `invoices` |
+| `invoices`   | Hóa đơn bán hàng: phát hành (số liên tục, chụp nội dung), gửi email, huỷ; tự phát hành + gửi khi đã thu tiền (`issueAndSendForOrder` gọi từ `payments`, job `invoice-auto.service.ts` cho COD); gọi `OrderLookupService`, `StoreProfileService`, `UsersService` | `invoices` |
 | `store-shelves` | Kệ sản phẩm trang Cửa Hàng (admin chọn sản phẩm, thẻ quảng bá nhúng với `position`, thứ tự, ẩn hiện) + 3 section cố định của trang danh mục (`category-sections.ts` / `category-store.service.ts`: tất cả, mới nhất, nổi bật = sản phẩm `isFeatured`), gọi `ProductsService`, `CategoriesService` | `store_shelves` |
 | `campaigns`  | Chiến dịch thông báo khuyến mãi (hẹn giờ, web/email) | `campaigns`          |
 | `reports`    | Dashboard, thống kê, xuất CSV                  | — (đọc qua service export) |

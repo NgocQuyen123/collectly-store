@@ -85,6 +85,23 @@ export class OrderLookupService {
     return { data, total };
   }
 
+  /** Đơn đã thu đủ tiền từ `since`, chưa nằm trong `excludeIds` (job tự phát hành hóa đơn). */
+  findPaidSince(since: Date, excludeIds: Types.ObjectId[], limit: number) {
+    return this.orders
+      .find(
+        {
+          paymentStatus: 'paid',
+          status: { $ne: 'cancelled' },
+          paidAt: { $gte: since },
+          _id: { $nin: excludeIds },
+        },
+        { _id: 1 },
+      )
+      .sort({ paidAt: 1 })
+      .limit(limit)
+      .lean();
+  }
+
   /** Đơn gần đây của khách (hiển thị trong chat UC21 / chi tiết khách hàng UC35). */
   recentForUser(userId: string, limit = 5) {
     return this.orders

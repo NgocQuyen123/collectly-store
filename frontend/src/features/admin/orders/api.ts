@@ -33,6 +33,9 @@ export const cancelOrder = (id: string, reason: string) => patch(`/admin/orders/
 export const setShippingStatus = (id: string, status: "shipping" | "delivered" | "returning", note?: string) =>
   patch(`/admin/orders/${id}/shipping-status`, { status, note });
 
+export const changeOrderStatus = (id: string, status: string, note?: string) =>
+  patch(`/admin/orders/${id}/status`, { status, note });
+
 export const markReturnReceived = (id: string, note?: string) => patch(`/admin/orders/${id}/return-received`, { note });
 
 export const getWaybillDraft = (id: string) => api<WaybillDraft>(`/admin/orders/${id}/waybill-draft`);

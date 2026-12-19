@@ -106,6 +106,50 @@ export class OrderAnalyticsService {
     ]);
   }
 
+  /** Doanh thu chi tiết theo ngày và theo phương thức thanh toán (báo cáo doanh thu in ấn). */
+  async revenueBreakdown(from: Date, to: Date) {
+    const match = { createdAt: { $gte: from, $lt: to }, ...REVENUE_MATCH };
+    const sums = {
+      orders: { $sum: 1 },
+      subtotal: { $sum: { $ifNull: ['$subtotal', '$totalPrice'] } },
+      discount: { $sum: { $ifNull: ['$discount', 0] } },
+      shippingFee: { $sum: { $ifNull: ['$shippingFee', 0] } },
+      revenue: { $sum: '$totalPrice' },
+    };
+    type Row = {
+      _id: string;
+      orders: number;
+      subtotal: number;
+      discount: number;
+      shippingFee: number;
+      revenue: number;
+    };
+    const [daily, byMethod] = await Promise.all([
+      this.orders.aggregate<Row>([
+        { $match: match },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: '%Y-%m-%d',
+                date: '$createdAt',
+                timezone: TIMEZONE,
+              },
+            },
+            ...sums,
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      this.orders.aggregate<Row>([
+        { $match: match },
+        { $group: { _id: '$paymentMethod', ...sums } },
+        { $sort: { revenue: -1 } },
+      ]),
+    ]);
+    return { daily, byMethod };
+  }
+
   /** Thống kê miễn phí vận chuyển (UC30 bước 7). */
   async freeShippingStats(from?: Date, to?: Date) {
     const match: Record<string, unknown> = {

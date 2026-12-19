@@ -15,6 +15,10 @@ export const EXPORT_TYPES = [
 export type ExportType = (typeof EXPORT_TYPES)[number];
 
 export class ExportReportDto {
+  @IsOptional()
+  @IsIn(['csv', 'xlsx'])
+  format?: 'csv' | 'xlsx';
+
   @IsIn(EXPORT_TYPES, { message: 'Loại báo cáo không hợp lệ' })
   type: ExportType;
   @IsString()

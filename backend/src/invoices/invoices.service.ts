@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -32,6 +33,8 @@ const NUMBER_ATTEMPTS = 5;
 /** Phát hành, lưu trữ, gửi và huỷ hóa đơn bán hàng. */
 @Injectable()
 export class InvoicesService {
+  private readonly logger = new Logger(InvoicesService.name);
+
   constructor(
     @InjectModel(Invoice.name)
     private readonly invoices: Model<InvoiceDocument>,
@@ -145,6 +148,27 @@ export class InvoicesService {
   }
 
   async issue(orderId: string, actorId: string) {
+    return this.issueAs(orderId, await this.actorName(actorId));
+  }
+
+  /**
+   * Tự phát hành hóa đơn cho đơn đã thu đủ tiền rồi gửi email cho khách.
+   * Không ném lỗi (chạy sau khi đã ghi nhận thanh toán); đơn đã có hóa đơn (kể cả đã huỷ) thì bỏ qua.
+   */
+  async issueAndSendForOrder(orderId: string) {
+    try {
+      if (await this.invoices.exists({ orderId: new Types.ObjectId(orderId) }))
+        return;
+      const invoice = await this.issueAs(orderId, 'Hệ thống');
+      if (invoice.content.buyer.email) await this.send(invoice._id.toString());
+    } catch (error) {
+      this.logger.warn(
+        `Không tự phát hành/gửi được hóa đơn cho đơn ${orderId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  private async issueAs(orderId: string, issuedBy: string) {
     const existing = await this.findIssued(orderId);
     if (existing) return existing;
     const order = await this.findOrder(orderId);
@@ -153,7 +177,6 @@ export class InvoicesService {
         'Chỉ xuất hóa đơn cho đơn đã thanh toán và không bị huỷ.',
       );
     const content = await this.contentOf(order);
-    const issuedBy = await this.actorName(actorId);
     for (let attempt = 0; attempt < NUMBER_ATTEMPTS; attempt += 1) {
       // Lấy số kế tiếp từ hóa đơn cuối: lỗi giữa chừng không làm nhảy số.
       const last = await this.invoices

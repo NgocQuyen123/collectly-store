@@ -7,24 +7,27 @@ import { AddressFormModal } from "./components/address-form-modal";
 import { useAddressBook } from "./hooks/useAddressBook";
 import { formatAddress, type AddressInput } from "./types";
 
-/** Sổ địa chỉ (UC07). `?add=1&next=/dat-hang…`: mở form ngay và quay lại trang trước sau khi lưu. */
+/** Sổ địa chỉ (UC07). `?add=1` / `?edit=<id>` + `&next=/dat-hang…`: mở form ngay và quay lại trang trước sau khi lưu. */
 export function AddressesPage() {
   const book = useAddressBook();
   const params = useSearchParams();
   const router = useRouter();
   const next = params.get("next");
   const returnTo = next?.startsWith("/") && !next.startsWith("//") ? next : null;
-  const editing = book.editing ?? (params.get("add") === "1" ? "new" : null);
+  const editId = params.get("edit");
+  const editFromLink = editId ? book.addresses?.find((address) => address._id === editId) : undefined;
+  const editing = book.editing ?? editFromLink ?? (params.get("add") === "1" ? "new" : null);
+  const fromLink = !!params.get("add") || !!editId;
 
   const close = () => {
     book.stopEditing();
-    if (params.get("add")) router.replace("/tai-khoan/dia-chi");
+    if (fromLink) router.replace("/tai-khoan/dia-chi");
   };
 
   const save = async (input: AddressInput) => {
     await book.save(input);
     if (returnTo) router.push(returnTo);
-    else if (params.get("add")) router.replace("/tai-khoan/dia-chi");
+    else if (fromLink) router.replace("/tai-khoan/dia-chi");
   };
 
   return (

@@ -7,10 +7,14 @@ import { InventoryService } from '../inventory/inventory.service';
 import { RefundsService } from '../refunds/refunds.service';
 import { ShipmentsService } from '../shipping/shipments.service';
 import { UsersService } from '../users/users.service';
-import { AdminCancelOrderDto, ShippingStatusDto } from './dto/admin-order.dto';
+import {
+  AdminCancelOrderDto,
+  ChangeStatusDto,
+  ShippingStatusDto,
+} from './dto/admin-order.dto';
 import { OrderCancellationService } from './order-cancellation.service';
 import { OrderNotifierService } from './order-notifier.service';
-import { sourcesOf } from './order-status';
+import { canTransition, ORDER_STATUS_LABELS, sourcesOf } from './order-status';
 import { OrderTransitionsService } from './order-transitions.service';
 import type { OrderDocument } from './schemas/order.schema';
 
@@ -45,6 +49,46 @@ export class OrderFulfillmentService {
       `Cửa hàng đã xác nhận đơn ${updated.code} và đang chuẩn bị hàng.`,
     );
     return updated.toObject();
+  }
+
+  /** Admin tự đổi trạng thái theo vòng đời đơn; mỗi trạng thái đích dùng đúng use case có sẵn. */
+  async changeStatus(id: string, dto: ChangeStatusDto, actorId: string) {
+    const order = await this.transitions.findOrThrow(id);
+    if (!canTransition(order.status, dto.status)) {
+      throw new ConflictException(
+        `Không thể chuyển đơn từ "${ORDER_STATUS_LABELS[order.status]}" sang "${ORDER_STATUS_LABELS[dto.status]}".`,
+      );
+    }
+    switch (dto.status) {
+      case 'confirmed':
+        if (order.status !== 'pending')
+          throw new ConflictException(
+            'Đơn đã có vận đơn: hãy dùng "Huỷ vận đơn" để quay về Đã xác nhận.',
+          );
+        return this.confirm(id, actorId);
+      case 'cancelled':
+        if (!dto.note?.trim())
+          throw new BadRequestException('Vui lòng nhập lý do huỷ đơn.');
+        return this.cancel(id, { reason: dto.note }, actorId);
+      case 'shipping':
+      case 'delivered':
+      case 'returning':
+        return this.updateShippingStatus(
+          id,
+          { status: dto.status, note: dto.note },
+          actorId,
+        );
+      case 'returned':
+        return this.markReturnReceived(id, dto.note, actorId);
+      default: {
+        const updated = await this.transitions.moveOrThrow(
+          order._id,
+          dto.status,
+          { by: await this.actorName(actorId), note: dto.note },
+        );
+        return updated.toObject();
+      }
+    }
   }
 
   /** Admin huỷ đơn (UC27 4a): bắt buộc lý do; đơn đã có vận đơn thì huỷ vận đơn trước. */

@@ -41,3 +41,12 @@ export const ADMIN_CANCEL_REASONS = [
   "Nghi ngờ đơn ảo / gian lận",
   "Địa chỉ giao hàng không hợp lệ",
 ];
+
+/** Trạng thái đích admin được tự đổi tới (khớp bảng chuyển trạng thái ở backend `order-status.ts`). */
+export const ADMIN_STATUS_TARGETS: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  pending: ["confirmed", "cancelled"],
+  confirmed: ["awaiting_pickup", "cancelled"],
+  awaiting_pickup: ["shipping", "cancelled"],
+  shipping: ["delivered", "returning"],
+  returning: ["returned"],
+};

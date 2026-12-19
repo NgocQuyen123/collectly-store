@@ -7,6 +7,7 @@ import {
   AdminInvoicesController,
   InvoicesController,
 } from './invoices.controller';
+import { InvoiceAutoService } from './invoice-auto.service';
 import { InvoicesService } from './invoices.service';
 import { Invoice, InvoiceSchema } from './schemas/invoice.schema';
 
@@ -18,6 +19,7 @@ import { Invoice, InvoiceSchema } from './schemas/invoice.schema';
     UsersModule,
   ],
   controllers: [InvoicesController, AdminInvoicesController],
-  providers: [InvoicesService],
+  providers: [InvoicesService, InvoiceAutoService],
+  exports: [InvoicesService],
 })
 export class InvoicesModule {}

@@ -8,6 +8,7 @@ import { AdminTable, Td } from "../components/admin-table";
 import { adminFieldClassName, adminPrimaryButtonClassName } from "../components/form-styles";
 import { MetaBox } from "../components/meta-box";
 import { useReports } from "./hooks/useReports";
+import { ReportPreviewModal } from "./components/report-preview-modal";
 import { EXPORT_TYPES, type ExportType } from "./types";
 
 /** Xuất báo cáo CSV (mở được bằng Excel) và thống kê miễn phí vận chuyển. */
@@ -16,7 +17,10 @@ export function AdminReports() {
   const stats = reports.freeShipping.data;
   return (
     <div className="w-full space-y-5">
-      <AdminPageHeader title="Báo cáo" description="Xuất dữ liệu theo khoảng thời gian (tối đa 366 ngày) ra file CSV mở bằng Excel." />
+      <AdminPageHeader
+        title="Báo cáo"
+        description="Xem trước báo cáo theo khoảng thời gian (tối đa 366 ngày), rồi tải file Excel (CSV) hoặc in / lưu PDF."
+      />
       {reports.action.notice && (
         <AdminAlert tone={reports.action.notice.tone} onDismiss={reports.action.clear}>
           {reports.action.notice.text}
@@ -25,13 +29,27 @@ export function AdminReports() {
       <MetaBox title="Khoảng thời gian">
         <div className="grid gap-3 sm:grid-cols-4">
           <AdminField label="Từ ngày">
-            <input className={adminFieldClassName} type="date" value={reports.from} onChange={(event) => reports.setFrom(event.target.value)} />
+            <input
+              className={adminFieldClassName}
+              type="date"
+              value={reports.from}
+              onChange={(event) => reports.setFrom(event.target.value)}
+            />
           </AdminField>
           <AdminField label="Đến ngày">
-            <input className={adminFieldClassName} type="date" value={reports.to} onChange={(event) => reports.setTo(event.target.value)} />
+            <input
+              className={adminFieldClassName}
+              type="date"
+              value={reports.to}
+              onChange={(event) => reports.setTo(event.target.value)}
+            />
           </AdminField>
           <AdminField label="Loại báo cáo">
-            <select className={adminFieldClassName} value={reports.type} onChange={(event) => reports.setType(event.target.value as ExportType)}>
+            <select
+              className={adminFieldClassName}
+              value={reports.type}
+              onChange={(event) => reports.setType(event.target.value as ExportType)}
+            >
               {EXPORT_TYPES.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -40,12 +58,28 @@ export function AdminReports() {
             </select>
           </AdminField>
           <div className="flex items-end">
-            <button type="button" className={adminPrimaryButtonClassName} disabled={reports.action.busy} onClick={() => void reports.download()}>
-              {reports.action.busy ? "Đang xuất…" : "Xuất file CSV"}
+            <button
+              type="button"
+              className={adminPrimaryButtonClassName}
+              disabled={reports.action.busy}
+              onClick={() => void reports.openPreview()}
+            >
+              {reports.action.busy ? "Đang tải…" : "Xem trước & xuất"}
             </button>
           </div>
         </div>
       </MetaBox>
+
+      {reports.preview && (
+        <ReportPreviewModal
+          preview={reports.preview}
+          title={EXPORT_TYPES.find((option) => option.value === reports.type)?.label ?? "Báo cáo"}
+          period={`${reports.from} → ${reports.to}`}
+          busy={reports.action.busy}
+          onDownload={() => void reports.download().then(reports.closePreview)}
+          onClose={reports.closePreview}
+        />
+      )}
 
       <h2 className="text-[16px] font-semibold">Miễn phí vận chuyển trong kỳ</h2>
       {reports.freeShipping.error && <AdminAlert>{reports.freeShipping.error}</AdminAlert>}

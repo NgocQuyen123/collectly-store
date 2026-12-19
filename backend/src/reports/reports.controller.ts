@@ -22,6 +22,16 @@ export class ReportsController {
     return this.reports.freeShippingStats(query);
   }
 
+  @Get('reports/revenue')
+  revenue(@Query() dto: ExportReportDto) {
+    return this.reports.revenueReport(dto);
+  }
+
+  @Get('reports/preview')
+  preview(@Query() dto: ExportReportDto) {
+    return this.reports.preview(dto);
+  }
+
   @Get('reports/export')
   export(@Query() dto: ExportReportDto) {
     return this.reports.export(dto);

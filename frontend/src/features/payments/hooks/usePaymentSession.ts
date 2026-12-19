@@ -9,10 +9,13 @@ const POLL_MS = 4000;
 
 /** Màn hình chuyển khoản: lấy QR của đơn, đếm ngược hạn thanh toán, kiểm tra trạng thái định kỳ. */
 export function usePaymentSession(orderId: string) {
-  const payment = useApiQuery(`pay:${orderId}`, () => payExistingOrder(orderId, "bank"));
-  const [status, setStatus] = useState<PaymentStatus>("pending");
+  const query = useApiQuery(`pay:${orderId}`, () => payExistingOrder(orderId, "bank"));
+  // Chỉ dùng dữ liệu của đúng đơn đang xem: mua đơn mới không được thừa hưởng kết quả "đã thanh toán" của đơn trước.
+  const payment = query.data?.orderId === orderId ? query.data : undefined;
+  const [polled, setPolled] = useState<{ code: string; status: PaymentStatus }>({ code: "", status: "pending" });
   const [now, setNow] = useState(() => Date.now());
-  const code = payment.data?.code;
+  const code = payment?.code;
+  const status: PaymentStatus = polled.code === code ? polled.status : "pending";
   const done = status === "paid" || status === "expired";
 
   useEffect(() => {
@@ -21,7 +24,7 @@ export function usePaymentSession(orderId: string) {
     const check = () =>
       getPaymentStatus(code)
         .then((result) => {
-          if (active) setStatus(result.status);
+          if (active) setPolled({ code, status: result.status });
         })
         .catch(() => undefined);
     const poll = window.setInterval(check, POLL_MS);
@@ -33,11 +36,11 @@ export function usePaymentSession(orderId: string) {
     };
   }, [code, done]);
 
-  const expiresAt = payment.data?.expiresAt ? new Date(payment.data.expiresAt).getTime() : 0;
+  const expiresAt = payment?.expiresAt ? new Date(payment.expiresAt).getTime() : 0;
   const secondsLeft = expiresAt ? Math.max(0, Math.floor((expiresAt - now) / 1000)) : 0;
   return {
-    payment: payment.data,
-    error: payment.error,
+    payment,
+    error: query.error,
     status: expiresAt && secondsLeft === 0 && status === "pending" ? "expired" : status,
     secondsLeft,
   };

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { InvoicesModule } from '../invoices/invoices.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrdersModule } from '../orders/orders.module';
 import { RefundsModule } from '../refunds/refunds.module';
@@ -28,6 +29,7 @@ import { SepayWebhookService } from './sepay-webhook.service';
     UsersModule,
     RefundsModule,
     NotificationsModule,
+    InvoicesModule,
   ],
   controllers: [
     PaymentsController,

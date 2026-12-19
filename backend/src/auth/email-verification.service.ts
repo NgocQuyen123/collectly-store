@@ -4,6 +4,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -58,6 +59,7 @@ export class EmailVerificationService {
     const sent = await this.mail.trySend(verificationEmail(email, name, link));
     // Môi trường dev chưa cấu hình SMTP: in link ra log để vẫn kích hoạt được tài khoản.
     if (!sent) this.logger.warn(`Link xác thực cho ${email}: ${link}`);
+    return sent;
   }
 
   async verify(token: string) {
@@ -87,7 +89,11 @@ export class EmailVerificationService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    await this.issue(user.id, user.email, user.name);
+    const sent = await this.issue(user.id, user.email, user.name);
+    if (!sent)
+      throw new ServiceUnavailableException(
+        'Chưa gửi được email xác thực (máy chủ email chưa được cấu hình hoặc bị từ chối). Vui lòng thử lại sau hoặc liên hệ cửa hàng.',
+      );
     return response;
   }
 }

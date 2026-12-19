@@ -15,6 +15,7 @@ import { AdminOrdersService } from './admin-orders.service';
 import {
   AdminCancelOrderDto,
   AdminOrdersQueryDto,
+  ChangeStatusDto,
   CreateWaybillDto,
   OrderIdsDto,
   OrderNoteDto,
@@ -55,6 +56,15 @@ export class AdminOrdersController {
   @Patch(':id/confirm')
   confirm(@Param('id') id: string, @CurrentUser() user: TokenPayload) {
     return this.fulfillment.confirm(id, user.sub);
+  }
+
+  @Patch(':id/status')
+  changeStatus(
+    @Param('id') id: string,
+    @Body() dto: ChangeStatusDto,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    return this.fulfillment.changeStatus(id, dto, user.sub);
   }
 
   @Patch(':id/cancel')

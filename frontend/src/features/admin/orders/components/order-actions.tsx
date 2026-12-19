@@ -4,12 +4,12 @@ import { useState } from "react";
 import type { Order } from "@/features/orders/types";
 import { PromptModal } from "../../components/prompt-modal";
 import { adminDangerButtonClassName, adminPrimaryButtonClassName, adminSecondaryButtonClassName } from "../../components/form-styles";
-import { ADMIN_CANCEL_REASONS } from "../order-labels";
+import { ADMIN_CANCEL_REASONS, ADMIN_STATUS_TARGETS, ORDER_STATUS_TEXT } from "../order-labels";
 import type { useOrderDetail } from "../hooks/useOrderDetail";
 import { WaybillModal } from "./waybill-modal";
 
 type Detail = ReturnType<typeof useOrderDetail>;
-type Dialog = "cancel" | "waybill" | "cancelWaybill" | "shipping" | "delivered" | "returning" | "returned" | null;
+type Dialog = "cancel" | "status" | "waybill" | "cancelWaybill" | "shipping" | "delivered" | "returning" | "returned" | null;
 
 /** Nút thao tác theo trạng thái đơn (UC27 xác nhận/huỷ, UC28 vận đơn, cập nhật thủ công). */
 export function OrderActions({ order, detail }: { order: Order; detail: Detail }) {
@@ -19,6 +19,8 @@ export function OrderActions({ order, detail }: { order: Order; detail: Detail }
   const done = (ok: boolean) => ok && close();
   const bankUnpaid = order.paymentMethod === "bank" && order.paymentStatus !== "paid";
   const s = order.status;
+  const [target, setTarget] = useState("");
+  const targets = (ADMIN_STATUS_TARGETS[s] ?? []).filter((t) => !(t === "confirmed" && bankUnpaid));
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -66,6 +68,46 @@ export function OrderActions({ order, detail }: { order: Order; detail: Detail }
         </button>
       )}
 
+      {targets.length > 0 && (
+        <div className="flex items-center gap-2">
+          <select
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+            value={target}
+            disabled={busy}
+            onChange={(event) => setTarget(event.target.value)}
+            aria-label="Đổi trạng thái đơn"
+          >
+            <option value="">Đổi trạng thái…</option>
+            {targets.map((t) => (
+              <option key={t} value={t}>
+                {ORDER_STATUS_TEXT[t]}
+              </option>
+            ))}
+          </select>
+          <button type="button" className={adminSecondaryButtonClassName} disabled={busy || !target} onClick={() => setDialog("status")}>
+            Áp dụng
+          </button>
+        </div>
+      )}
+
+      {dialog === "status" && target && (
+        <PromptModal
+          title={`Chuyển đơn sang "${ORDER_STATUS_TEXT[target as keyof typeof ORDER_STATUS_TEXT]}"`}
+          message="Hệ thống thực hiện đúng các bước đi kèm (hoàn kho, thông báo khách, hoàn tiền…) như khi dùng nút riêng."
+          options={target === "cancelled" ? ADMIN_CANCEL_REASONS : undefined}
+          required={target === "cancelled"}
+          danger={target === "cancelled"}
+          busy={busy}
+          confirmLabel="Xác nhận đổi"
+          onClose={close}
+          onConfirm={(note) =>
+            void detail.changeStatus(target, note || undefined).then((ok) => {
+              if (ok) setTarget("");
+              done(ok);
+            })
+          }
+        />
+      )}
       {dialog === "waybill" && (
         <WaybillModal
           orderId={order._id}

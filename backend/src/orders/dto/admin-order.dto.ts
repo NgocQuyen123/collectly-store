@@ -68,6 +68,21 @@ export class ShippingStatusDto {
   note?: string;
 }
 
+export class ChangeStatusDto {
+  @IsIn(
+    ORDER_STATUSES.filter((s) => !['awaiting_payment', 'pending'].includes(s)),
+  )
+  status: Exclude<
+    (typeof ORDER_STATUSES)[number],
+    'awaiting_payment' | 'pending'
+  >;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}
+
 export class OrderNoteDto {
   @IsOptional()
   @IsString()
