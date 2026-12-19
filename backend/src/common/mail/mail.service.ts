@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 
 export type MailMessage = {
   to: string;
@@ -32,10 +33,24 @@ export class MailService {
       );
     }
     const transporter = nodemailer.createTransport(options.transport);
-    await transporter.sendMail({
+    const result: SMTPTransport.SentMessageInfo = await transporter.sendMail({
       from: { name: 'Apple', address: options.from },
       ...message,
     });
+    const recipient = message.to.trim().toLowerCase();
+    const accepted = result.accepted.some(
+      (address) => address.trim().toLowerCase() === recipient,
+    );
+    if (!accepted) {
+      throw new ServiceUnavailableException(
+        'Máy chủ SMTP chưa chấp nhận địa chỉ nhận email.',
+      );
+    }
+    const maskedRecipient = recipient.replace(/^([^@])[^@]*(?=@)/, '$1***');
+    const responseCode = result.response.match(/^\d{3}/)?.[0] ?? 'không rõ';
+    this.logger.log(
+      `SMTP: messageId=${result.messageId}; recipient=${maskedRecipient}; accepted=${result.accepted.length}; rejected=${result.rejected.length}; responseCode=${responseCode}. Chưa xác nhận thư đã vào hộp thư.`,
+    );
   }
 
   /** Gửi nhưng không ném lỗi: dùng cho email phụ (xác nhận đơn, khuyến mãi). */

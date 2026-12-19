@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { errorText } from "@/lib/api";
 import { register } from "../api";
+import type { RegisterResult } from "../types";
 
 const PHONE_PATTERN = /^(0|\+84)\d{9,10}$/;
 
@@ -13,7 +14,7 @@ export const isStrongPassword = (value: string) => value.length >= 8 && /[A-Za-z
 export function useRegisterForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sentTo, setSentTo] = useState("");
+  const [result, setResult] = useState<RegisterResult | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +29,7 @@ export function useRegisterForm() {
     setBusy(true);
     try {
       const result = await register({ name: field("name"), email: field("email"), phone: field("phone"), password });
-      setSentTo(result.email);
+      setResult(result);
     } catch (cause) {
       setError(errorText(cause));
     } finally {
@@ -36,5 +37,5 @@ export function useRegisterForm() {
     }
   }
 
-  return { error, busy, sentTo, handleSubmit };
+  return { error, busy, result, handleSubmit };
 }

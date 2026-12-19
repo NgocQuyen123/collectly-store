@@ -12,13 +12,23 @@ export function RegisterPage() {
   const form = useRegisterForm();
   const google = useGoogleLogin();
 
-  if (form.sentTo)
+  if (form.result)
     return (
-      <AuthCard title="Kiểm tra email của bạn.">
-        <p>
-          Chúng tôi đã gửi liên kết xác thực tới <strong>{form.sentTo}</strong>. Bấm vào liên kết trong 24 giờ để kích hoạt
-          tài khoản.
-        </p>
+      <AuthCard title={form.result.verificationEmailSent ? "Kiểm tra email của bạn." : "Tài khoản đã được tạo."}>
+        {form.result.verificationEmailSent ? (
+          <p>
+            Chúng tôi đã gửi liên kết xác thực tới <strong>{form.result.email}</strong>. Bấm vào liên kết trong 24 giờ để
+            kích hoạt tài khoản. Nếu chưa thấy thư, hãy kiểm tra thư mục thư rác.
+          </p>
+        ) : (
+          <ErrorMessage>{form.result.message}</ErrorMessage>
+        )}
+        {!form.result.verificationEmailSent && (
+          <p>
+            Đăng nhập bằng email <strong>{form.result.email}</strong> và mật khẩu vừa tạo, sau đó chọn{" "}
+            <strong>Gửi lại email xác thực</strong>. Bạn không cần đăng ký lại.
+          </p>
+        )}
         <Link className="button button-primary" href="/dang-nhap">
           Đến trang đăng nhập
         </Link>

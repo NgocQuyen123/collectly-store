@@ -11,6 +11,10 @@ import { useCustomerChat } from "./hooks/useCustomerChat";
 /** Bong bóng chat góc phải dưới cho khách đã đăng nhập (UC21). */
 export function ChatWidget() {
   const pathname = usePathname();
+  return pathname.startsWith("/admin") ? null : <CustomerChatWidget />;
+}
+
+function CustomerChatWidget() {
   const chat = useCustomerChat();
   const [text, setText] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -21,7 +25,7 @@ export function ChatWidget() {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [count, chat.open]);
 
-  if (!chat.enabled || pathname.startsWith("/admin")) return null;
+  if (!chat.enabled) return null;
 
   const attach = async (file?: File) => {
     if (!file) return;
