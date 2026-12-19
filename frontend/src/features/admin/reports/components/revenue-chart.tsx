@@ -28,10 +28,17 @@ export function RevenueChart({ series }: { series: Point[] }) {
   const labelEvery = Math.ceil(series.length / 12);
   const active = hover === null ? null : series[hover];
 
-  if (!series.length) return <p className="py-10 text-center text-[13px] text-[#646970]">Chưa có doanh thu trong kỳ này.</p>;
+  if (!series.length)
+    return <p className="py-10 text-center text-[13px] text-[#646970]">Chưa có doanh thu trong kỳ này.</p>;
   return (
     <div className="relative overflow-x-auto">
-      <svg width="100%" viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label="Biểu đồ doanh thu theo thời gian" className="min-w-[480px]">
+      <svg
+        width="100%"
+        viewBox={`0 0 ${width} ${HEIGHT}`}
+        role="img"
+        aria-label="Biểu đồ doanh thu theo thời gian"
+        className="min-w-[480px]"
+      >
         {ticks.map((tick) => {
           const y = PAD.top + plotHeight - (tick / max) * plotHeight;
           return (
@@ -52,17 +59,32 @@ export function RevenueChart({ series }: { series: Point[] }) {
               {/* Vùng bắt chuột cao hết cột, lớn hơn chính cột. */}
               <rect x={PAD.left + index * slot} y={PAD.top} width={slot} height={plotHeight} fill="transparent" />
               {barHeight > 0 && (
-                <path d={barPath(x, y, barWidth, PAD.top + plotHeight)} fill={hover === index ? "#135e96" : "#2271b1"} />
+                <path
+                  d={barPath(x, y, barWidth, PAD.top + plotHeight)}
+                  fill={hover === index ? "#135e96" : "#2271b1"}
+                />
               )}
               {index % labelEvery === 0 && (
-                <text x={PAD.left + index * slot + slot / 2} y={HEIGHT - 8} textAnchor="middle" fontSize="11" fill="#646970">
+                <text
+                  x={PAD.left + index * slot + slot / 2}
+                  y={HEIGHT - 8}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill="#646970"
+                >
                   {point.label}
                 </text>
               )}
             </g>
           );
         })}
-        <line x1={PAD.left} x2={width - PAD.right} y1={PAD.top + plotHeight} y2={PAD.top + plotHeight} stroke="#c3c4c7" />
+        <line
+          x1={PAD.left}
+          x2={width - PAD.right}
+          y1={PAD.top + plotHeight}
+          y2={PAD.top + plotHeight}
+          stroke="#c3c4c7"
+        />
       </svg>
       {active && (
         <div className="pointer-events-none absolute right-2 top-0 border border-[#c3c4c7] bg-white px-3 py-2 text-[12px] shadow">

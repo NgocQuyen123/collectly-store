@@ -33,24 +33,47 @@ export function AdminDashboard() {
   if (!allowed)
     return (
       <div className="w-full">
-        <AdminPageHeader title={`Xin chào, ${user?.name ?? ""}`} description="Chọn chức năng ở menu bên trái để bắt đầu làm việc." />
+        <AdminPageHeader
+          title={`Xin chào, ${user?.name ?? ""}`}
+          description="Chọn chức năng ở menu bên trái để bắt đầu làm việc."
+        />
       </div>
     );
 
   return (
     <div className="w-full">
-      <AdminPageHeader title="Tổng quan" description="Số liệu kinh doanh theo khoảng thời gian, so với kỳ liền trước." />
+      <AdminPageHeader
+        title="Tổng quan"
+        description="Số liệu kinh doanh theo khoảng thời gian, so với kỳ liền trước."
+      />
       <StatusTabs tabs={RANGES} value={range} onChange={(value) => setRange(value as DashboardRange)} />
       {error && <AdminAlert>{error}</AdminAlert>}
       {!data && loading && <p className="text-[13px] text-[#646970]">Đang tải số liệu…</p>}
       {data && (
         <div className="space-y-5" style={{ opacity: loading ? 0.6 : 1 }}>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <KpiTile label="Doanh thu" value={money.format(data.kpis.revenue.value)} change={data.kpis.revenue.change} />
+            <KpiTile
+              label="Doanh thu"
+              value={money.format(data.kpis.revenue.value)}
+              change={data.kpis.revenue.change}
+            />
             <KpiTile label="Số đơn" value={String(data.kpis.orders.value)} change={data.kpis.orders.change} />
-            <KpiTile label="Giá trị TB / đơn" value={money.format(data.kpis.averageOrderValue.value)} change={data.kpis.averageOrderValue.change} />
-            <KpiTile label="Khách hàng mới" value={String(data.kpis.newCustomers.value)} change={data.kpis.newCustomers.change} />
-            <KpiTile label="Đơn huỷ / hoàn" value={String(data.kpis.cancelled.value)} change={data.kpis.cancelled.change} invert />
+            <KpiTile
+              label="Giá trị TB / đơn"
+              value={money.format(data.kpis.averageOrderValue.value)}
+              change={data.kpis.averageOrderValue.change}
+            />
+            <KpiTile
+              label="Khách hàng mới"
+              value={String(data.kpis.newCustomers.value)}
+              change={data.kpis.newCustomers.change}
+            />
+            <KpiTile
+              label="Đơn huỷ / hoàn"
+              value={String(data.kpis.cancelled.value)}
+              change={data.kpis.cancelled.change}
+              invert
+            />
           </div>
 
           <MetaBox title="Doanh thu (đơn đã thanh toán / đã giao)">
@@ -61,9 +84,16 @@ export function AdminDashboard() {
             <MetaBox title="Sản phẩm bán chạy" bodyClassName="p-0">
               {data.topProducts.length === 0 && <p className="p-4 text-[13px] text-[#646970]">Chưa có dữ liệu.</p>}
               {data.topProducts.map((product, index) => (
-                <div key={String(product._id)} className="flex items-center gap-3 border-b border-[#f0f0f1] px-4 py-2 text-[13px]">
+                <div
+                  key={String(product._id)}
+                  className="flex items-center gap-3 border-b border-[#f0f0f1] px-4 py-2 text-[13px]"
+                >
                   <span className="w-4 text-[#646970]">{index + 1}</span>
-                  {product.image ? <Img src={product.image} alt="" className="size-9 object-contain" /> : <span className="size-9 bg-[#f0f0f1]" />}
+                  {product.image ? (
+                    <Img src={product.image} alt="" className="size-9 object-contain" />
+                  ) : (
+                    <span className="size-9 bg-[#f0f0f1]" />
+                  )}
                   <span className="flex-1">{product.name}</span>
                   <span className="text-right">
                     <strong>{product.quantity}</strong> <span className="text-[#646970]">đã bán</span>
@@ -93,7 +123,11 @@ export function AdminDashboard() {
             <div className="space-y-5">
               <MetaBox title="Đơn theo trạng thái">
                 {Object.entries(data.byStatus).map(([status, count]) => (
-                  <Link key={status} href="/admin/orders" className="flex justify-between py-1 text-[13px] hover:text-[#2271b1]">
+                  <Link
+                    key={status}
+                    href="/admin/orders"
+                    className="flex justify-between py-1 text-[13px] hover:text-[#2271b1]"
+                  >
                     <span>{ORDER_STATUS_TEXT[status as keyof typeof ORDER_STATUS_TEXT] ?? status}</span>
                     <strong>{count}</strong>
                   </Link>

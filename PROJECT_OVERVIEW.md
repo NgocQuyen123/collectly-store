@@ -1608,6 +1608,25 @@ Frontend chưa cấu hình script test tự động. Để chạy bản build: t
 - Đối soát COD so với tổng đơn; bảng kê đã trừ cước sẽ hiện lệch.
 - Nội dung trang chính sách cần chủ cửa hàng rà soát; hóa đơn chưa có địa chỉ, mã số thuế của cửa hàng.
 
+## Cập nhật 19/12/2026: thanh toán, hóa đơn, báo cáo, đổi trạng thái
+
+**Đã làm**
+- Trang `/thanh-toan/[orderId]`: trạng thái "đã thanh toán" gắn theo mã đơn, không còn dính sang đơn mới khi mua lại (`usePaymentSession`).
+- Chuyển khoản đủ tiền: đơn tự xác nhận (`OrderReconciliationService.autoConfirm`), thông báo web + email "Thanh toán thành công" cho khách, rồi tự phát hành và gửi hóa đơn qua email (`InvoicesService.issueAndSendForOrder`).
+- COD: job `InvoiceAutoService` (mỗi phút) phát hành + gửi hóa đơn cho đơn đã thu tiền khi giao hàng (chỉ xét đơn thu tiền trong 2 ngày gần nhất, bỏ qua đơn đã có hóa đơn kể cả đã huỷ).
+- Bước địa chỉ ở trang đặt hàng: thêm "Sửa địa chỉ này" (`/tai-khoan/dia-chi?edit=<id>&next=…`).
+- Admin tự đổi trạng thái đơn: `PATCH /api/admin/orders/:id/status` (theo bảng chuyển trạng thái, gọi đúng use case xác nhận/huỷ/giao/hoàn) + ô chọn "Đổi trạng thái…" ở chi tiết đơn.
+- Báo cáo: `GET /api/admin/reports/preview` + hộp xem trước trước khi tải Excel (CSV) hoặc in / lưu PDF (hộp thoại in của trình duyệt, không thêm thư viện).
+- Email xác thực: đăng ký/gửi lại báo rõ khi SMTP không gửi được (`emailSent`, 503) thay vì im lặng.
+- Rà phân quyền: mọi route `admin/*` đều có `StaffAccess`; không phát hiện route thiếu guard.
+
+- Báo cáo doanh thu theo mẫu in A4 (mẫu BC-DT-01): `GET /api/admin/reports/revenue` (`reports/revenue-report.service.ts`, `OrderAnalyticsService.revenueBreakdown`) + mẫu HTML `admin/reports/revenue-report-html.ts` dùng chung cho xem trước (iframe) và in / lưu PDF. Gồm: đầu trang cửa hàng, chỉ tiêu tổng hợp + so kỳ trước, theo phương thức thanh toán, theo ngày (có dòng tổng), top 10 sản phẩm, khối chữ ký. Các loại báo cáo khác vẫn xem trước dạng bảng.
+- Xuất Excel là file `.xlsx` thật (`common/export/xlsx.ts`, tự đóng gói zip, không thêm thư viện); báo cáo doanh thu xuất đúng bố cục bản PDF (`reports/revenue-report-sheet.ts`), loại khác xuất bảng có độ rộng cột + tiêu đề đậm. `GET /admin/reports/export?format=csv` vẫn xuất CSV.
+
+**Kiểm tra**: backend `npm run lint`, `npm test` (24 suite, 133 test), `npm run build` đạt. Frontend `npm run lint` đạt; `npx tsc --noEmit` còn 1 lỗi có sẵn ở `admin-store-shelves.tsx:25` (không thuộc đợt này).
+
+**Còn tồn tại**: chưa kiểm thử thật với SMTP/SePay/ngrok; email xác thực chỉ gửi được khi `SMTP_*` trong `backend/.env` đúng; chưa có spec riêng cho `autoConfirm`, `changeStatus`, `InvoiceAutoService`; "PDF" là in từ trình duyệt, "Excel" là CSV.
+
 ## Phạm vi chưa hoàn thiện
 
 - Giỏ hàng, tạo đơn, thanh toán, theo dõi đơn mới có thiết kế trong `database/db.js`; chưa có module API hoặc trang tương ứng. Nút đặt hàng trên trang chi tiết đang bị vô hiệu hóa.

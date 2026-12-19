@@ -3,7 +3,7 @@ import { formatAddress, type UserAddress } from "@/features/users/types";
 
 type Props = { addresses: UserAddress[]; selected?: UserAddress; onSelect: (id: string) => void; returnTo: string };
 
-/** Bước 1: chọn địa chỉ giao hàng từ sổ địa chỉ. */
+/** Bước 1: chọn, sửa hoặc thêm địa chỉ giao hàng (sửa/thêm mở sổ địa chỉ rồi quay lại thanh toán). */
 export function AddressStep({ addresses, selected, onSelect, returnTo }: Props) {
   const addHref = `/tai-khoan/dia-chi?add=1&next=${encodeURIComponent(returnTo)}`;
   return (
@@ -33,6 +33,14 @@ export function AddressStep({ addresses, selected, onSelect, returnTo }: Props) 
                 {address.receiver} · {address.phone} {address.isDefault && <span className="badge badge-blue">Mặc định</span>}
               </span>
               <span className="choice-sub">{formatAddress(address)}</span>
+              {selected?._id === address._id && (
+                <Link
+                  className="text-link small"
+                  href={`/tai-khoan/dia-chi?edit=${address._id}&next=${encodeURIComponent(returnTo)}`}
+                >
+                  Sửa địa chỉ này
+                </Link>
+              )}
             </label>
           ))}
         </div>

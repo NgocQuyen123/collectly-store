@@ -90,6 +90,32 @@ export class OrderReconciliationService {
       .lean();
   }
 
+  /** Đơn chuyển khoản đã thanh toán đủ → tự xác nhận (không chờ nhân viên bấm). */
+  autoConfirm(orderId: Types.ObjectId, at: Date = new Date()) {
+    return this.orders
+      .findOneAndUpdate(
+        {
+          _id: orderId,
+          status: 'pending',
+          paymentStatus: 'paid',
+          paymentMethod: 'bank',
+        },
+        {
+          $set: { status: 'confirmed', confirmedAt: at },
+          $push: {
+            statusHistory: {
+              status: 'confirmed',
+              at,
+              by: 'system',
+              note: 'Tự động xác nhận đơn đã thanh toán',
+            },
+          },
+        },
+        { new: true },
+      )
+      .lean();
+  }
+
   /** Đánh dấu đơn cần admin đối soát thủ công (chuyển thiếu…). */
   async flagForManualReview(orderId: Types.ObjectId, reason: string) {
     await this.orders.updateOne(
