@@ -110,7 +110,7 @@ export function CheckoutSummary(props: Props) {
       >
         {props.submitting ? "Đang đặt hàng…" : props.submitLabel}
       </button>
-      <p className="small muted">Khi đặt hàng, bạn đồng ý với điều khoản mua hàng và chính sách đổi trả của Collectly.</p>
+      <p className="small muted">Khi đặt hàng, bạn đồng ý với điều khoản mua hàng và chính sách đổi trả của Apple.</p>
     </aside>
   );
 }

@@ -1,74 +1,126 @@
-import { formatDateTime, money } from "@/lib/format";
+import type { ReactNode } from "react";
+import { money } from "@/lib/format";
+import { moneyInWords } from "@/lib/number-to-words";
 
-/** Dữ liệu cần để in hóa đơn (khớp với đơn hàng trả về từ API). */
-export type InvoiceData = {
-  _id: string;
-  code?: string;
-  createdAt: string;
-  paidAt?: string;
+/** Nội dung hóa đơn — bản chụp do backend lập lúc phát hành. */
+export type InvoiceContent = {
+  orderCode: string;
   paymentMethod: "bank" | "cod";
+  paidAt?: string;
+  seller: {
+    name: string;
+    taxCode: string;
+    address: string;
+    phone: string;
+    email: string;
+    bankAccount: string;
+  };
+  buyer: { name: string; phone: string; address: string; email: string };
   items: { sku: string; name: string; color?: string; storage?: string; price: number; quantity: number }[];
-  shippingAddress: { receiver: string; phone: string; detail: string; wardName?: string; provinceName?: string };
-  subtotal?: number;
+  subtotal: number;
   discount: number;
   couponCode?: string;
-  shippingFee?: number;
+  shippingFee: number;
   totalPrice: number;
 };
 
-/** Hóa đơn bán hàng để xem, in hoặc lưu PDF từ trình duyệt. Dùng chung cho trang khách và quản trị. */
-export function InvoiceSheet({ invoice }: { invoice: InvoiceData }) {
-  const code = invoice.code ?? invoice._id.slice(-6).toUpperCase();
-  const address = invoice.shippingAddress;
+/** Hóa đơn đã phát hành (có số) hoặc bản nháp (chỉ có `content`). */
+export type InvoiceView = {
+  content: InvoiceContent;
+  number?: number;
+  issuedAt?: string;
+  status?: "issued" | "cancelled";
+  cancelReason?: string;
+};
+
+export const formatInvoiceNumber = (value: number) => String(value).padStart(7, "0");
+
+const BLANK = "…………………………………………";
+
+/** Một dòng "Nhãn: giá trị"; chưa có giá trị thì để dòng chấm cho ghi tay. */
+function Line({ label, value }: { label: string; value?: string }) {
+  return (
+    <p>
+      {label}: {value ? <strong>{value}</strong> : <span className="invoice-blank">{BLANK}</span>}
+    </p>
+  );
+}
+
+function issueDate(value: string) {
+  const date = new Date(value);
+  return `Ngày ${date.getDate()} tháng ${date.getMonth() + 1} năm ${date.getFullYear()}`;
+}
+
+/** Hóa đơn bán hàng (người bán, người mua, chữ ký) để xem, in hoặc lưu PDF. Dùng chung khách và quản trị. */
+export function InvoiceSheet({ invoice, actions }: { invoice: InvoiceView; actions?: ReactNode }) {
+  const { content } = invoice;
+  const { seller, buyer } = content;
+  const draft = invoice.number === undefined;
+  const cancelled = invoice.status === "cancelled";
   return (
     <div className="invoice">
       <div className="invoice-actions">
-        <button type="button" className="button button-primary" onClick={() => window.print()}>
-          In / Lưu PDF
-        </button>
+        {actions}
+        {!draft && (
+          <button type="button" className="button button-primary" onClick={() => window.print()}>
+            In / Lưu PDF
+          </button>
+        )}
       </div>
       <article className="invoice-sheet">
-        <header className="invoice-head">
-          <div>
-            <strong>Collectly Store</strong>
-            <h1>Hóa đơn bán hàng</h1>
-          </div>
-          <dl>
-            <dt>Mã đơn</dt>
-            <dd>{code}</dd>
-            <dt>Ngày đặt</dt>
-            <dd>{formatDateTime(invoice.createdAt)}</dd>
-            {invoice.paidAt && (
-              <>
-                <dt>Ngày thanh toán</dt>
-                <dd>{formatDateTime(invoice.paidAt)}</dd>
-              </>
-            )}
-            <dt>Hình thức</dt>
-            <dd>{invoice.paymentMethod === "cod" ? "Thanh toán khi nhận hàng" : "Chuyển khoản"}</dd>
-          </dl>
+        {draft && <p className="invoice-stamp">BẢN NHÁP — CHƯA PHÁT HÀNH</p>}
+        {cancelled && <p className="invoice-stamp">HÓA ĐƠN ĐÃ HUỶ — {invoice.cancelReason}</p>}
+        <header className="invoice-title">
+          <h1>HÓA ĐƠN BÁN HÀNG</h1>
+          {invoice.issuedAt && <p>{issueDate(invoice.issuedAt)}</p>}
+          <p>
+            Số: <strong>{invoice.number ? formatInvoiceNumber(invoice.number) : "—"}</strong> · Mã đơn:{" "}
+            {content.orderCode}
+          </p>
         </header>
-        <p>
-          <strong>Khách hàng:</strong> {address.receiver} · {address.phone}
-          <br />
-          {[address.detail, address.wardName, address.provinceName].filter(Boolean).join(", ")}
-        </p>
+
+        <section className="invoice-party" aria-label="Người bán">
+          <Line label="Đơn vị bán hàng" value={seller.name} />
+          <Line label="Mã số thuế" value={seller.taxCode} />
+          <Line label="Địa chỉ" value={seller.address} />
+          <Line label="Điện thoại" value={seller.phone} />
+          <Line label="Email" value={seller.email} />
+          <Line label="Số tài khoản" value={seller.bankAccount} />
+        </section>
+
+        <section className="invoice-party" aria-label="Người mua">
+          <Line label="Họ tên người mua hàng" value={buyer.name} />
+          <Line label="Tên đơn vị" />
+          <Line label="Mã số thuế" />
+          <Line label="Địa chỉ" value={buyer.address} />
+          <Line label="Điện thoại" value={buyer.phone} />
+          <Line label="Email" value={buyer.email} />
+          <Line
+            label="Hình thức thanh toán"
+            value={content.paymentMethod === "cod" ? "Tiền mặt khi nhận hàng (COD)" : "Chuyển khoản"}
+          />
+        </section>
+
         <table>
           <thead>
             <tr>
-              <th>Sản phẩm</th>
-              <th>SL</th>
+              <th>STT</th>
+              <th>Tên hàng hóa, dịch vụ</th>
+              <th>Đơn vị tính</th>
+              <th>Số lượng</th>
               <th>Đơn giá</th>
               <th>Thành tiền</th>
             </tr>
           </thead>
           <tbody>
-            {invoice.items.map((item) => (
+            {content.items.map((item, index) => (
               <tr key={item.sku}>
+                <td>{index + 1}</td>
                 <td>
                   {item.name}
                   <div className="invoice-note">{[item.sku, item.color, item.storage].filter(Boolean).join(" · ")}</div>
                 </td>
+                <td>Cái</td>
                 <td>{item.quantity}</td>
                 <td>{money.format(item.price)}</td>
                 <td>{money.format(item.price * item.quantity)}</td>
@@ -77,28 +129,41 @@ export function InvoiceSheet({ invoice }: { invoice: InvoiceData }) {
           </tbody>
           <tfoot>
             <tr>
-              <th colSpan={3}>Tạm tính</th>
-              <td>{money.format(invoice.subtotal ?? 0)}</td>
+              <th colSpan={5}>Cộng tiền hàng</th>
+              <td>{money.format(content.subtotal)}</td>
             </tr>
-            {invoice.discount > 0 && (
+            {content.discount > 0 && (
               <tr>
-                <th colSpan={3}>Giảm giá {invoice.couponCode ? `(${invoice.couponCode})` : ""}</th>
-                <td>−{money.format(invoice.discount)}</td>
+                <th colSpan={5}>Giảm giá {content.couponCode ? `(${content.couponCode})` : ""}</th>
+                <td>−{money.format(content.discount)}</td>
               </tr>
             )}
             <tr>
-              <th colSpan={3}>Phí vận chuyển</th>
-              <td>{money.format(invoice.shippingFee ?? 0)}</td>
+              <th colSpan={5}>Phí vận chuyển</th>
+              <td>{money.format(content.shippingFee)}</td>
             </tr>
             <tr className="invoice-total">
-              <th colSpan={3}>Tổng cộng (đã gồm VAT)</th>
-              <td>{money.format(invoice.totalPrice)}</td>
+              <th colSpan={5}>Tổng cộng tiền thanh toán</th>
+              <td>{money.format(content.totalPrice)}</td>
             </tr>
           </tfoot>
         </table>
+        <p>
+          Số tiền viết bằng chữ: <em>{moneyInWords(content.totalPrice)}.</em>
+        </p>
+
+        <div className="invoice-sign">
+          {["Người mua hàng", "Người bán hàng"].map((role) => (
+            <div key={role}>
+              <strong>{role}</strong>
+              <p className="invoice-note">(Ký, ghi rõ họ tên)</p>
+            </div>
+          ))}
+        </div>
+
         <p className="invoice-note">
-          Chứng từ này xác nhận giao dịch mua hàng tại Collectly Store, không thay thế hóa đơn điện tử theo quy định
-          thuế.
+          Giá đã bao gồm thuế. Chứng từ này xác nhận giao dịch mua hàng, không phải hóa đơn điện tử đã đăng ký với cơ
+          quan thuế.
         </p>
       </article>
     </div>

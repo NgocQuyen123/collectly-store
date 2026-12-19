@@ -1,12 +1,25 @@
 import type { Order } from "@/features/orders/types";
 import { api } from "@/lib/api";
 import { toQuery } from "../hooks/useAdminList";
-import type { AdminOrderDetail, AdminOrdersFilters, AdminOrdersPage, BulkWaybillResult, WaybillDraft, WaybillInput } from "./types";
+import type {
+  AdminOrderDetail,
+  AdminOrdersFilters,
+  AdminOrdersPage,
+  BulkWaybillResult,
+  WaybillDraft,
+  WaybillInput,
+} from "./types";
 
 export const ORDERS_PAGE_SIZE = 20;
 
-export const getAdminOrders = (filters: Partial<AdminOrdersFilters> & { userId?: string }, page: number, limit = ORDERS_PAGE_SIZE) =>
-  api<AdminOrdersPage>(`/admin/orders?${toQuery({ ...filters, page, limit })}`);
+export const getAdminOrders = (
+  filters: Partial<AdminOrdersFilters> & { userId?: string },
+  page: number,
+  limit = ORDERS_PAGE_SIZE,
+) => api<AdminOrdersPage>(`/admin/orders?${toQuery({ ...filters, page, limit })}`);
+
+/** Đường dẫn trang chi tiết đơn trong quản trị. */
+export const adminOrderPath = (id: string) => `/admin/orders/detail?id=${id}`;
 
 export const getAdminOrder = (id: string) => api<AdminOrderDetail>(`/admin/orders/${id}`);
 

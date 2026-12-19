@@ -45,10 +45,10 @@ export function ChatWidget() {
         {chat.unread > 0 && <span className="nav-badge">{chat.unread}</span>}
       </button>
       {chat.open && (
-        <section className="chat-panel" aria-label="Chat với Collectly">
+        <section className="chat-panel" aria-label="Chat với Apple">
           <header className="chat-header">
             <div>
-              <strong>Collectly hỗ trợ</strong>
+              <strong>Apple hỗ trợ</strong>
               <span className={`chat-status${chat.online ? " online" : ""}`}>
                 {chat.online ? "Đang trực tuyến" : "Ngoài giờ hỗ trợ — sẽ phản hồi sớm"}
               </span>

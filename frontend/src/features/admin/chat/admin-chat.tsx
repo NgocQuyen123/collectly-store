@@ -11,6 +11,7 @@ import { ConversationList } from "./components/conversation-list";
 import { MessageComposer } from "./components/message-composer";
 import { MessageThread } from "./components/message-thread";
 import { useStaffChat } from "./hooks/useStaffChat";
+import { adminOrderPath } from "../orders/api";
 
 /** Chat hỗ trợ khách hàng (UC40). */
 export function AdminChat() {
@@ -58,7 +59,7 @@ export function AdminChat() {
               <ul className="space-y-2">
                 {current.orders.map((order) => (
                   <li key={order._id} className="border border-[#f0f0f1] p-2">
-                    <Link href={`/admin/orders?id=${order._id}`} className="font-semibold text-[#2271b1] hover:underline">
+                    <Link href={adminOrderPath(order._id)} className="font-semibold text-[#2271b1] hover:underline">
                       {order.code ?? order._id.slice(-8)}
                     </Link>
                     <div className="text-[12px] text-[#646970]">

@@ -1,7 +1,10 @@
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Order } from "@/features/orders/types";
 import { formatDateTime, money } from "@/lib/format";
 import { AdminBadge } from "../../components/admin-badge";
 import { AdminTable, Td } from "../../components/admin-table";
+import { adminOrderPath } from "../api";
 import { METHOD_TEXT, ORDER_STATUS_TEXT, ORDER_STATUS_TONE, PAYMENT_TEXT, PAYMENT_TONE } from "../order-labels";
 
 type Props = {
@@ -10,11 +13,17 @@ type Props = {
   selected: string[];
   onToggle: (id: string) => void;
   onToggleAll: () => void;
-  onOpen: (id: string) => void;
   footer: React.ReactNode;
 };
 
-export function OrdersTable({ orders, loading, selected, onToggle, onToggleAll, onOpen, footer }: Props) {
+export function OrdersTable({ orders, loading, selected, onToggle, onToggleAll, footer }: Props) {
+  const router = useRouter();
+  /** Bấm chỗ nào trên dòng cũng mở chi tiết; bỏ qua ô chọn, link và lúc đang bôi đen chữ. */
+  const openRow = (event: React.MouseEvent<HTMLTableRowElement>, id: string) => {
+    if ((event.target as HTMLElement).closest("a, button, input")) return;
+    if (window.getSelection()?.toString()) return;
+    router.push(adminOrderPath(id));
+  };
   const allChecked = orders.length > 0 && orders.every((order) => selected.includes(order._id));
   return (
     <AdminTable
@@ -34,14 +43,18 @@ export function OrdersTable({ orders, loading, selected, onToggle, onToggleAll, 
       ]}
     >
       {orders.map((order) => (
-        <tr key={order._id} className="hover:bg-[#f0f6fc]">
+        <tr
+          key={order._id}
+          className="cursor-pointer hover:bg-[#f0f6fc]"
+          onClick={(event) => openRow(event, order._id)}
+        >
           <Td>
             <input type="checkbox" aria-label={`Chọn đơn ${order.code}`} checked={selected.includes(order._id)} onChange={() => onToggle(order._id)} />
           </Td>
           <Td>
-            <button type="button" className="font-semibold text-[#2271b1] hover:underline" onClick={() => onOpen(order._id)}>
+            <Link className="font-semibold text-[#2271b1] hover:underline" href={adminOrderPath(order._id)}>
               #{order.code ?? order._id.slice(-6)}
-            </button>
+            </Link>
             <div className="text-[12px] text-[#50575e]">
               {order.shippingAddress.receiver} · {order.shippingAddress.phone}
             </div>

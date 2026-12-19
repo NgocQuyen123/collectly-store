@@ -1,23 +1,27 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { AdminAlert } from "../components/admin-alert";
 import { AdminPageHeader } from "../components/admin-page-header";
 import { adminSecondaryButtonClassName } from "../components/form-styles";
 import { Pagination } from "../components/pagination";
 import { StatusTabs } from "../components/status-tabs";
-import { ORDERS_PAGE_SIZE } from "./api";
-import { OrderDetailDrawer } from "./components/order-detail-drawer";
+import { adminOrderPath, ORDERS_PAGE_SIZE } from "./api";
 import { OrderFilters } from "./components/order-filters";
 import { OrdersTable } from "./components/orders-table";
 import { useAdminOrders } from "./hooks/useAdminOrders";
 import { ORDER_TABS } from "./order-labels";
 
-/** Màn quản trị đơn hàng (UC27, UC28). `?id=` mở sẵn chi tiết một đơn. */
+/** Danh sách đơn hàng (UC27, UC28). `?id=` / `?open=` (link cũ trong thông báo) chuyển sang trang chi tiết. */
 export function AdminOrders() {
   const orders = useAdminOrders();
-  const [openId, setOpenId] = useState<string | null>(useSearchParams().get("id"));
+  const router = useRouter();
+  const params = useSearchParams();
+  const linkedId = params.get("id") ?? params.get("open");
+  useEffect(() => {
+    if (linkedId) router.replace(adminOrderPath(linkedId));
+  }, [linkedId, router]);
   const page = orders.data;
   const counts = page?.counts ?? {};
   const totalAll = Object.values(counts).reduce((sum, count) => sum + count, 0);
@@ -65,10 +69,8 @@ export function AdminOrders() {
         selected={orders.selected}
         onToggle={orders.toggle}
         onToggleAll={orders.toggleAll}
-        onOpen={setOpenId}
         footer={<Pagination page={orders.page} pageSize={ORDERS_PAGE_SIZE} total={page?.total ?? 0} unit="đơn hàng" disabled={orders.loading} onPageChange={orders.setPage} />}
       />
-      {openId && <OrderDetailDrawer id={openId} onClose={() => setOpenId(null)} onChanged={orders.reload} />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { formatDateTime, money } from "@/lib/format";
 import { MetaBox } from "../../components/meta-box";
 import { adminDangerButtonClassName, adminPrimaryButtonClassName } from "../../components/form-styles";
 import { SlideOver } from "../../components/slide-over";
+import { adminOrderPath } from "../../orders/api";
 
 type Props = {
   request: ReturnRequest;
@@ -24,7 +25,7 @@ export function ReturnDetailDrawer({ request, busy, onClose, onApprove, onReject
       subtitle={
         <>
           Đơn{" "}
-          <Link href={`/admin/orders?id=${request.orderId}`} className="text-[#2271b1] hover:underline">
+          <Link href={adminOrderPath(request.orderId)} className="text-[#2271b1] hover:underline">
             {request.orderCode}
           </Link>{" "}
           · {formatDateTime(request.createdAt)} · {RETURN_STATUS_LABELS[request.status]}

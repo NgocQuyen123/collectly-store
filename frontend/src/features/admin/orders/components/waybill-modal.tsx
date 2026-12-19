@@ -6,6 +6,7 @@ import { AdminField } from "../../components/admin-field";
 import { AdminModal } from "../../components/admin-modal";
 import { adminFieldClassName, adminPrimaryButtonClassName, adminSecondaryButtonClassName } from "../../components/form-styles";
 import { useWaybillForm } from "../hooks/useWaybillForm";
+import { WaybillParcel } from "./waybill-parcel";
 
 const PAYERS = [
   { value: 1, label: "Người gửi trả cước" },
@@ -59,10 +60,8 @@ export function WaybillModal({ orderId, onClose, onCreated }: { orderId: string;
           <div className="text-[#50575e]">
             Giá trị hàng {money.format(draft.productValue)} · Thu hộ (COD) <strong>{money.format(draft.codAmount)}</strong>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <AdminField label="Khối lượng (gram)">
-              <input className={adminFieldClassName} type="number" min={1} value={value.weight ?? ""} onChange={(event) => form.set({ weight: numberOrUndefined(event.target.value) })} />
-            </AdminField>
+          <WaybillParcel draft={draft} />
+          <div className="grid gap-3 sm:grid-cols-2">
             <AdminField label="Mã dịch vụ" hint="VD: VCN, VTK, LCOD">
               <input className={adminFieldClassName} value={value.serviceCode ?? ""} onChange={(event) => form.set({ serviceCode: event.target.value.toUpperCase() })} />
             </AdminField>
@@ -75,6 +74,13 @@ export function WaybillModal({ orderId, onClose, onCreated }: { orderId: string;
                 ))}
               </select>
             </AdminField>
+          </div>
+          <details>
+            <summary className="cursor-pointer text-[#2271b1]">Điều chỉnh gói hàng (khi đóng gói khác thực tế)</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-4">
+            <AdminField label="Khối lượng (gram)">
+              <input className={adminFieldClassName} type="number" min={1} value={value.weight ?? ""} onChange={(event) => form.set({ weight: numberOrUndefined(event.target.value) })} />
+            </AdminField>
             <AdminField label="Dài (cm)">
               <input className={adminFieldClassName} type="number" min={0} value={value.length ?? ""} onChange={(event) => form.set({ length: numberOrUndefined(event.target.value) })} />
             </AdminField>
@@ -84,7 +90,8 @@ export function WaybillModal({ orderId, onClose, onCreated }: { orderId: string;
             <AdminField label="Cao (cm)">
               <input className={adminFieldClassName} type="number" min={0} value={value.height ?? ""} onChange={(event) => form.set({ height: numberOrUndefined(event.target.value) })} />
             </AdminField>
-          </div>
+            </div>
+          </details>
           <AdminField label="Ghi chú cho bưu tá">
             <input className={adminFieldClassName} maxLength={200} value={value.note ?? ""} onChange={(event) => form.set({ note: event.target.value })} />
           </AdminField>

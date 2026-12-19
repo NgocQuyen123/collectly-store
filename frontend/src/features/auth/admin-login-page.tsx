@@ -12,7 +12,7 @@ export function AdminLoginPage() {
     <main className="admin-root flex min-h-screen flex-1 items-center justify-center bg-[#f0f0f1] px-5 py-10 text-[#1d2327]">
       <div className="w-full max-w-[340px]">
         <div className="mb-6 text-center text-[26px] font-semibold tracking-tight">
-          Collectly <span className="font-normal text-[#2271b1]">Admin</span>
+          Apple <span className="font-normal text-[#2271b1]">Admin</span>
         </div>
         <form
           className="space-y-4 border border-[#c3c4c7] bg-white px-6 py-6 shadow-[0_1px_3px_rgba(0,0,0,0.04)]"
@@ -54,7 +54,7 @@ export function AdminLoginPage() {
             Quên mật khẩu?
           </Link>
           <Link className="block text-[#50575e] hover:text-[#2271b1]" href="/">
-            ← Về Collectly Store
+            ← Về Apple
           </Link>
         </div>
       </div>

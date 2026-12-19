@@ -134,7 +134,7 @@ export class ChatService {
     const message = await this.saveMessage(conversation._id, {
       sender: 'staff',
       senderId: new Types.ObjectId(actorId),
-      senderName: actor?.name ?? 'Collectly',
+      senderName: actor?.name ?? 'Apple',
       ...dto,
     });
     if (!message.isNew) return message.doc;
@@ -212,11 +212,11 @@ export class ChatService {
     if (!claimed.modifiedCount) return;
     const open = this.config.get<string>('CHAT_OPEN_HOUR') || '8';
     const close = this.config.get<string>('CHAT_CLOSE_HOUR') || '21';
-    const content = `Cảm ơn bạn đã liên hệ Collectly Store! Hiện chưa có nhân viên trực (giờ hỗ trợ ${open}:00–${close}:00). Chúng tôi đã ghi nhận tin nhắn và sẽ phản hồi sớm nhất.`;
+    const content = `Cảm ơn bạn đã liên hệ Apple! Hiện chưa có nhân viên trực (giờ hỗ trợ ${open}:00–${close}:00). Chúng tôi đã ghi nhận tin nhắn và sẽ phản hồi sớm nhất.`;
     const message = await this.messages.create({
       conversationId: conversation._id,
       sender: 'system',
-      senderName: 'Collectly',
+      senderName: 'Apple',
       content,
     });
     this.realtime.publishToUser(userId, 'chat', {

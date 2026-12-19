@@ -1,6 +1,6 @@
 /**
  * Nội dung trang Cửa Hàng, dựng theo trang apple.com/vn/store (ảnh trong `public/apple-store`).
- * CHỈ dùng khi chạy local để học, không triển khai công khai. Nút/thẻ dẫn tới tìm kiếm sản phẩm Collectly.
+ * CHỈ dùng khi chạy local để học, không triển khai công khai. Nút/thẻ dẫn tới tìm kiếm sản phẩm Apple.
  */
 import type { StoreShelf } from "./types";
 

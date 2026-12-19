@@ -142,7 +142,7 @@ export function AdminReviews() {
         <PromptModal
           title={`Phản hồi ${replying.userName}`}
           message={replying.content}
-          placeholder={replying.reply?.content ?? "Cảm ơn anh/chị đã tin tưởng Collectly…"}
+          placeholder={replying.reply?.content ?? "Cảm ơn anh/chị đã tin tưởng Apple…"}
           required
           busy={action.busy}
           confirmLabel="Gửi phản hồi"

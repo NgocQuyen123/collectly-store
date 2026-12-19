@@ -163,7 +163,7 @@ export class ReviewsService {
         reply: {
           content: dto.content.trim(),
           at: new Date(),
-          by: actor?.name ?? 'Collectly Store',
+          by: actor?.name ?? 'Apple',
         },
       },
     });

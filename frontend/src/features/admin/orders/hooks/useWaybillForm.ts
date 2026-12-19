@@ -6,7 +6,7 @@ import { useApiQuery } from "@/lib/use-api-query";
 import { createWaybill, getWaybillDraft } from "../api";
 import type { WaybillInput } from "../types";
 
-/** Form tạo vận đơn ViettelPost: điền sẵn từ đơn, cho sửa khối lượng / kích thước / dịch vụ / người trả cước. */
+/** Form tạo vận đơn ViettelPost: điền sẵn từ đơn và thông số sản phẩm, cho sửa khối lượng / kích thước / dịch vụ / người trả cước. */
 export function useWaybillForm(orderId: string, onCreated: () => void) {
   const draft = useApiQuery(`waybill-draft:${orderId}`, () => getWaybillDraft(orderId));
   const [input, setInput] = useState<WaybillInput>({});
@@ -15,9 +15,9 @@ export function useWaybillForm(orderId: string, onCreated: () => void) {
   const value: WaybillInput = {
     serviceCode: input.serviceCode ?? draft.data?.serviceCode ?? "",
     weight: input.weight ?? draft.data?.weight,
-    length: input.length,
-    width: input.width,
-    height: input.height,
+    length: input.length ?? draft.data?.length,
+    width: input.width ?? draft.data?.width,
+    height: input.height ?? draft.data?.height,
     payer: input.payer ?? draft.data?.payer,
     note: input.note ?? "",
   };

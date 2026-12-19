@@ -16,6 +16,7 @@ import { MailModule } from './common/mail/mail.module';
 import { RealtimeModule } from './common/realtime/realtime.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { InvoicesModule } from './invoices/invoices.module';
 import { LocationsModule } from './locations/locations.module';
 import { MediaModule } from './media/media.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -27,6 +28,7 @@ import { ReportsModule } from './reports/reports.module';
 import { ReturnsModule } from './returns/returns.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { ShippingModule } from './shipping/shipping.module';
+import { StoreProfileModule } from './store-profile/store-profile.module';
 import { StoreShelvesModule } from './store-shelves/store-shelves.module';
 import { UsersModule } from './users/users.module';
 import { WishlistModule } from './wishlist/wishlist.module';
@@ -59,12 +61,14 @@ import { WishlistModule } from './wishlist/wishlist.module';
     NotificationsModule,
     RefundsModule,
     OrdersModule,
+    InvoicesModule,
     PaymentsModule,
     ReturnsModule,
     ReviewsModule,
     ChatModule,
     BannersModule,
     StoreShelvesModule,
+    StoreProfileModule,
     CampaignsModule,
     ReportsModule,
     MediaModule,

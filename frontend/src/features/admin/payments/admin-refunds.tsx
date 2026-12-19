@@ -16,6 +16,7 @@ import { useAdminAction } from "../hooks/useAdminAction";
 import { useAdminList } from "../hooks/useAdminList";
 import { completeRefund, getRefunds } from "./api";
 import { CompleteRefundModal } from "./components/complete-refund-modal";
+import { adminOrderPath } from "../orders/api";
 
 /** Hoàn tiền (UC31): danh sách khoản cần hoàn, xác nhận đã chuyển khoản. */
 export function AdminRefunds() {
@@ -65,7 +66,7 @@ export function AdminRefunds() {
           <tr key={refund._id}>
             <Td>
               {refund.orderId ? (
-                <Link href={`/admin/orders?id=${refund.orderId}`} className="font-semibold text-[#2271b1] hover:underline">
+                <Link href={adminOrderPath(refund.orderId)} className="font-semibold text-[#2271b1] hover:underline">
                   {refund.orderCode ?? refund.orderId}
                 </Link>
               ) : (

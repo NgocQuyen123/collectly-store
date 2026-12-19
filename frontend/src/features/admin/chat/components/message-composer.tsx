@@ -4,7 +4,7 @@ import { useState } from "react";
 import { adminPrimaryButtonClassName, adminTextareaClassName } from "../../components/form-styles";
 
 const QUICK_REPLIES = [
-  "Chào anh/chị, Collectly có thể hỗ trợ gì ạ?",
+  "Chào anh/chị, Apple có thể hỗ trợ gì ạ?",
   "Anh/chị vui lòng cho em xin mã đơn hàng để kiểm tra ạ.",
   "Cảm ơn anh/chị đã liên hệ. Chúc anh/chị một ngày tốt lành!",
 ];

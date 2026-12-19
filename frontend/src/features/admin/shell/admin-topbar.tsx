@@ -15,7 +15,7 @@ export function AdminTopbar({
     <header className="flex h-8 items-center justify-between bg-[#1d1d1d] px-4 text-[13px] text-white">
       <div className="flex items-center gap-4">
         <Link className="cursor-pointer font-semibold text-white hover:text-[#72aee6]" href="/admin/dashboard">
-          Collectly Store <span className="font-normal text-[#a7aaad]">— Quản trị</span>
+          Apple <span className="font-normal text-[#a7aaad]">— Quản trị</span>
         </Link>
         <Link className="hidden text-[#c3c4c7] hover:text-[#72aee6] sm:inline" href="/" target="_blank">
           Xem cửa hàng ↗

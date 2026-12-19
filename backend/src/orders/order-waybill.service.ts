@@ -3,10 +3,12 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
+import { ProductsService } from '../products/products.service';
 import { ShipmentsService } from '../shipping/shipments.service';
 import { UsersService } from '../users/users.service';
 import { CreateWaybillDto } from './dto/admin-order.dto';
 import { OrderFulfillmentService } from './order-fulfillment.service';
+import { buildParcel } from './order-parcel';
 import { OrderTransitionsService } from './order-transitions.service';
 import type { OrderDocument } from './schemas/order.schema';
 
@@ -18,25 +20,30 @@ export class OrderWaybillService {
     private readonly shipments: ShipmentsService,
     private readonly fulfillment: OrderFulfillmentService,
     private readonly users: UsersService,
+    private readonly products: ProductsService,
   ) {}
 
   /** Thông tin điền sẵn: người nhận, khối lượng, kích thước, COD, dịch vụ mặc định. */
   async draft(id: string) {
     const order = await this.transitions.findOrThrow(id);
     const defaults = await this.shipments.draftDefaults();
+    const parcel = await this.parcelOf(order, defaults.defaultWeight);
     return {
       orderId: order._id,
       code: order.code,
       status: order.status,
       receiver: order.shippingAddress,
-      items: order.items,
-      weight:
-        order.totalWeight ??
-        order.items.reduce(
-          (sum, item) =>
-            sum + (item.weight ?? defaults.defaultWeight) * item.quantity,
-          0,
-        ),
+      items: order.items.map((item, index) => ({
+        sku: item.sku,
+        name: item.name,
+        quantity: item.quantity,
+        ...parcel.lines[index],
+      })),
+      weight: parcel.weight,
+      length: parcel.length,
+      width: parcel.width,
+      height: parcel.height,
+      missingInfo: parcel.missing,
       codAmount: this.codAmountOf(order),
       productValue: order.subtotal ?? order.totalPrice,
       serviceCode: order.shipping?.serviceCode || defaults.defaultServiceCode,
@@ -58,7 +65,8 @@ export class OrderWaybillService {
       );
     }
     const defaults = await this.shipments.draftDefaults();
-    const weight = dto.weight ?? order.totalWeight ?? defaults.defaultWeight;
+    const parcel = await this.parcelOf(order, defaults.defaultWeight);
+    const weight = dto.weight ?? parcel.weight;
     const serviceCode =
       dto.serviceCode ||
       order.shipping?.serviceCode ||
@@ -75,16 +83,16 @@ export class OrderWaybillService {
         districtId: address.districtId,
         wardId: address.wardId,
       },
-      items: order.items.map((item) => ({
+      items: order.items.map((item, index) => ({
         name: item.name,
         price: item.price,
         quantity: item.quantity,
-        weight: item.weight ?? defaults.defaultWeight,
+        weight: parcel.lines[index].weight,
       })),
       weight,
-      length: dto.length,
-      width: dto.width,
-      height: dto.height,
+      length: dto.length ?? parcel.length,
+      width: dto.width ?? parcel.width,
+      height: dto.height ?? parcel.height,
       serviceCode,
       codAmount: this.codAmountOf(order),
       productValue: order.subtotal ?? order.totalPrice,
@@ -185,6 +193,13 @@ export class OrderWaybillService {
     if (!codes.length)
       throw new BadRequestException('Các đơn đã chọn chưa có vận đơn.');
     return this.shipments.printLabel(codes);
+  }
+
+  private async parcelOf(order: OrderDocument, defaultWeight: number) {
+    const products = await this.products.findByIds(
+      order.items.map((item) => item.productId.toString()),
+    );
+    return buildParcel(order.items, products, defaultWeight);
   }
 
   /** Tiền thu hộ: tổng đơn nếu COD, 0 nếu đã chuyển khoản. */

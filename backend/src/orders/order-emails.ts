@@ -32,10 +32,10 @@ export function orderPlacedEmail(
   return {
     to,
     subject: `Xác nhận đơn hàng ${order.code}`,
-    text: `Cảm ơn bạn đã đặt hàng tại Collectly Store. Mã đơn ${order.code}, tổng thanh toán ${money(order.totalPrice)} (${payment}). Theo dõi đơn: ${link}`,
+    text: `Cảm ơn bạn đã đặt hàng tại Apple. Mã đơn ${order.code}, tổng thanh toán ${money(order.totalPrice)} (${payment}). Theo dõi đơn: ${link}`,
     html: emailLayout(
       `Đơn hàng ${order.code} đã được ghi nhận`,
-      `<p>Cảm ơn bạn đã mua sắm tại Collectly Store.</p><table style="width:100%;border-collapse:collapse">${rows}
+      `<p>Cảm ơn bạn đã mua sắm tại Apple.</p><table style="width:100%;border-collapse:collapse">${rows}
 <tr><td style="padding-top:12px;color:#6e6e73">Tạm tính</td><td style="text-align:right;padding-top:12px">${money(order.subtotal)}</td></tr>
 <tr><td style="color:#6e6e73">Giảm giá</td><td style="text-align:right">-${money(order.discount)}</td></tr>
 <tr><td style="color:#6e6e73">Phí vận chuyển</td><td style="text-align:right">${money(order.shippingFee)}</td></tr>

@@ -1,4 +1,4 @@
-import type { Order, OrderAddress, OrderItem } from "@/features/orders/types";
+import type { Order, OrderAddress } from "@/features/orders/types";
 
 export type AdminOrdersFilters = {
   search: string;
@@ -20,15 +20,33 @@ export type AdminOrdersPage = {
 
 export type OrderCustomer = { _id: string; name: string; email?: string; phone?: string };
 
-export type AdminOrderDetail = Order & { customer: OrderCustomer | null };
+export type AdminOrderDetail = Order & {
+  customer: OrderCustomer | null;
+  sepayTransactionId?: string;
+  referenceCode?: string;
+  codRemittance?: { amount: number; remittedAt: string; reference?: string; recordedBy?: string };
+};
 
 export type WaybillDraft = {
   orderId: string;
   code?: string;
   status: string;
   receiver: OrderAddress;
-  items: OrderItem[];
+  items: {
+    sku: string;
+    name: string;
+    quantity: number;
+    weight: number;
+    length?: number;
+    width?: number;
+    height?: number;
+  }[];
   weight: number;
+  length: number;
+  width: number;
+  height: number;
+  /** Sản phẩm chưa khai đủ khối lượng / kích thước. */
+  missingInfo: string[];
   codAmount: number;
   productValue: number;
   serviceCode: string;

@@ -7,16 +7,16 @@ import { CategoryStorePage } from "@/features/store/category-store-page";
 
 type Props = { params: Promise<{ slug: string }> };
 
-/** Tiêu đề/mô tả SEO theo tên danh mục, vd "Mua Mac — Cửa Hàng Collectly Store". */
+/** Tiêu đề/mô tả SEO theo tên danh mục, vd "Mua Mac — Cửa Hàng Apple". */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = decodeURIComponent((await params).slug);
   const category = await getCategories()
     .then((categories) => categories.find((item) => item.slug === slug))
     .catch(() => undefined);
-  if (!category) return { title: "Danh mục — Collectly Store" };
+  if (!category) return { title: "Danh mục — Apple" };
   return {
-    title: `Mua ${category.name} — Cửa Hàng Collectly Store`,
-    description: `Mua ${category.name} chính hãng tại Collectly Store: sản phẩm mới nhất, đủ màu, giá tốt và giao hàng tận nơi.`,
+    title: `Mua ${category.name} — Cửa Hàng Apple`,
+    description: `Mua ${category.name} chính hãng tại Apple: sản phẩm mới nhất, đủ màu, giá tốt và giao hàng tận nơi.`,
     alternates: { canonical: `/cua-hang/${encodeURIComponent(category.slug)}` },
   };
 }

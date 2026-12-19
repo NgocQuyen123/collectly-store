@@ -12,8 +12,8 @@ import {
   setShippingStatus,
 } from "../api";
 
-/** Chi tiết đơn + các thao tác xử lý (UC27, UC28). `onChanged`: làm mới danh sách bên ngoài. */
-export function useOrderDetail(id: string, onChanged: () => void) {
+/** Chi tiết đơn + các thao tác xử lý (UC27, UC28). */
+export function useOrderDetail(id: string) {
   const detail = useApiQuery(`admin-order:${id}`, () => getAdminOrder(id));
   const action = useAdminAction();
 
@@ -21,7 +21,6 @@ export function useOrderDetail(id: string, onChanged: () => void) {
     const result = await action.run(run, message);
     if (result) {
       detail.reload();
-      onChanged();
     }
     return !!result;
   };
@@ -44,7 +43,6 @@ export function useOrderDetail(id: string, onChanged: () => void) {
     afterWaybill() {
       action.setNotice({ tone: "success", text: "Đã tạo vận đơn ViettelPost." });
       detail.reload();
-      onChanged();
     },
   };
 }

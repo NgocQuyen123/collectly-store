@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   Collectly Store — giao diện khách theo phong cách Apple Store
+   Apple — giao diện khách theo phong cách Apple Store
    (nền trắng / xám nhạt, chữ #1d1d1f, nút bo tròn xanh #0071e3, thẻ bo 18px).
    Trang admin dùng Tailwind (.admin-root) theo phong cách WordPress.
    ========================================================================== */
@@ -4568,7 +4568,9 @@ img {
 /* Hóa đơn bán hàng (xem trên web + in). */
 .invoice-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
@@ -4582,25 +4584,41 @@ img {
   overflow-x: auto;
 }
 
-.invoice-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+.invoice-stamp {
+  border: 2px solid var(--red);
+  color: var(--red);
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 16px;
+  padding: 6px;
 }
 
-.invoice-head h1 {
+.invoice-title {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.invoice-title h1 {
   font-size: 22px;
 }
 
-.invoice-head dl {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 2px 16px;
+.invoice-party {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  line-height: 1.7;
 }
 
-.invoice-head dt,
+.invoice-blank {
+  color: var(--faint);
+}
+
+.invoice-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+  margin: 24px 0 88px;
+}
+
 .invoice-note {
   color: var(--muted);
   font-size: 12px;
@@ -4620,8 +4638,8 @@ img {
   vertical-align: top;
 }
 
-.invoice-sheet th:first-child,
-.invoice-sheet td:first-child {
+.invoice-sheet th:nth-child(2),
+.invoice-sheet tbody td:nth-child(2) {
   text-align: left;
 }
 

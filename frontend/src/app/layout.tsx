@@ -18,7 +18,7 @@ import { AccountMenu } from "@/features/users/account-menu";
 const inter = Inter({ subsets: ["latin", "vietnamese"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Collectly Store — Công nghệ được tuyển chọn",
+  title: "Apple — Công nghệ được tuyển chọn",
   description: "Khám phá những món đồ công nghệ được tuyển chọn kỹ càng cho cuộc sống mỗi ngày.",
 };
 

@@ -11,6 +11,7 @@ import { getAdminOrders } from "../../orders/api";
 import { ORDER_STATUS_TEXT, ORDER_STATUS_TONE } from "../../orders/order-labels";
 import { getUser } from "../api";
 import type { AdminUser } from "../types";
+import { adminOrderPath } from "../../orders/api";
 
 type Props = { user: AdminUser; busy: boolean; onClose: () => void; onLock: () => void; onUnlock: () => void };
 
@@ -72,7 +73,7 @@ export function CustomerDetailDrawer({ user, busy, onClose, onLock, onUnlock }: 
           <ul className="divide-y divide-[#f0f0f1]">
             {orders.data?.data.map((order) => (
               <li key={order._id} className="flex items-center justify-between gap-2 py-2">
-                <Link href={`/admin/orders?id=${order._id}`} className="font-semibold text-[#2271b1] hover:underline">
+                <Link href={adminOrderPath(order._id)} className="font-semibold text-[#2271b1] hover:underline">
                   {order.code ?? order._id.slice(-8)}
                 </Link>
                 <span className="text-[#646970]">{formatDate(order.createdAt)}</span>

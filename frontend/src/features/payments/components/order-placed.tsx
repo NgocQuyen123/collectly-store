@@ -14,7 +14,7 @@ export function OrderPlaced({ result, paid }: { result: Pick<PaymentResponse, "o
         </div>
         <h1>{paid ? "Thanh toán thành công." : "Đặt hàng thành công."}</h1>
         <p className="pay-result-lead">
-          Cảm ơn bạn đã mua sắm tại Collectly. Chúng tôi đã gửi email xác nhận và sẽ thông báo khi đơn được giao cho đơn
+          Cảm ơn bạn đã mua sắm tại Apple. Chúng tôi đã gửi email xác nhận và sẽ thông báo khi đơn được giao cho đơn
           vị vận chuyển.
         </p>
         <dl className="pay-result-summary">

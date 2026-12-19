@@ -4,13 +4,13 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { isDuplicateKey } from '../common/mongo/mongo-errors';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OrderReconciliationService } from '../orders/order-reconciliation.service';
 import { PaymentMatchingService } from './payment-matching.service';
+import { PaymentSettingsService } from './payment-settings.service';
 import { WebhookLog, WebhookLogDocument } from './schemas/webhook-log.schema';
 import {
   findSepayOrderCode,
@@ -33,19 +33,8 @@ export class SepayWebhookService {
     private readonly orders: OrderReconciliationService,
     private readonly matching: PaymentMatchingService,
     private readonly notifications: NotificationsService,
-    private readonly config: ConfigService,
+    private readonly settings: PaymentSettingsService,
   ) {}
-
-  private get webhookSecret() {
-    return (
-      this.config.get<string>('SEPAY_WEBHOOK_SECRET') ||
-      this.config.get<string>('SEPAY_WEBHOOK_KEY')
-    );
-  }
-
-  private get bankAccount() {
-    return this.config.get<string>('BANK_ACCOUNT') || '00002346971';
-  }
 
   async handle(
     signature: string | undefined,
@@ -54,7 +43,7 @@ export class SepayWebhookService {
     payload: SepayPayload,
   ) {
     const hmacFailure = getSepaySignatureFailure(
-      this.webhookSecret,
+      await this.settings.getWebhookSecret(),
       signature,
       timestamp,
       rawBody,
@@ -147,7 +136,8 @@ export class SepayWebhookService {
         await finish('ignored');
         return { success: true };
       }
-      if (payload.accountNumber !== this.bankAccount) {
+      const { bankAccount } = await this.settings.getBank();
+      if (payload.accountNumber !== bankAccount) {
         await finish('ignored', {
           error: 'Destination account did not match configuration.',
         });

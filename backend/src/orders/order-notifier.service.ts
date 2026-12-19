@@ -52,7 +52,7 @@ export class OrderNotifierService {
       type: 'order',
       title,
       body,
-      link: `/admin/orders?open=${orderId}`,
+      link: `/admin/orders/detail?id=${orderId}`,
     });
   }
 }

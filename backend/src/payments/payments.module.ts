@@ -5,6 +5,12 @@ import { OrdersModule } from '../orders/orders.module';
 import { RefundsModule } from '../refunds/refunds.module';
 import { UsersModule } from '../users/users.module';
 import { AdminPaymentsController } from './admin-payments.controller';
+import { PaymentSettingsController } from './payment-settings.controller';
+import { PaymentSettingsService } from './payment-settings.service';
+import {
+  PaymentSetting,
+  PaymentSettingSchema,
+} from './schemas/payment-setting.schema';
 import { PaymentMatchingService } from './payment-matching.service';
 import { PaymentTransactionsService } from './payment-transactions.service';
 import { PaymentsController } from './payments.controller';
@@ -16,15 +22,21 @@ import { SepayWebhookService } from './sepay-webhook.service';
   imports: [
     MongooseModule.forFeature([
       { name: WebhookLog.name, schema: WebhookLogSchema },
+      { name: PaymentSetting.name, schema: PaymentSettingSchema },
     ]),
     OrdersModule,
     UsersModule,
     RefundsModule,
     NotificationsModule,
   ],
-  controllers: [PaymentsController, AdminPaymentsController],
+  controllers: [
+    PaymentsController,
+    AdminPaymentsController,
+    PaymentSettingsController,
+  ],
   providers: [
     PaymentsService,
+    PaymentSettingsService,
     SepayWebhookService,
     PaymentMatchingService,
     PaymentTransactionsService,

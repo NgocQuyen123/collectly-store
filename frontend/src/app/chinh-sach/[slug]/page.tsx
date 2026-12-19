@@ -11,7 +11,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const policy = findPolicy((await params).slug);
-  return { title: `${policy?.title ?? "Chính sách"} — Collectly Store` };
+  return { title: `${policy?.title ?? "Chính sách"} — Apple` };
 }
 
 export default async function Page({ params }: Props) {

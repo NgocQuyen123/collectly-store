@@ -50,7 +50,7 @@ export function PaymentPage() {
           <p className="pay-eyebrow">Đơn hàng {payment.code}</p>
           <h1>Quét mã để thanh toán.</h1>
           <p className="pay-lead">
-            Dùng ứng dụng ngân hàng quét mã VietQR bên dưới. Trang sẽ tự cập nhật khi Collectly nhận được tiền.
+            Dùng ứng dụng ngân hàng quét mã VietQR bên dưới. Trang sẽ tự cập nhật khi Apple nhận được tiền.
           </p>
         </header>
 

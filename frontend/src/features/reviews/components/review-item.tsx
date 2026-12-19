@@ -32,7 +32,7 @@ export function ReviewItem({ review }: { review: Review }) {
       )}
       {review.reply && (
         <div className="review-reply">
-          <strong>Phản hồi từ Collectly</strong>
+          <strong>Phản hồi từ Apple</strong>
           <p>{review.reply.content}</p>
         </div>
       )}

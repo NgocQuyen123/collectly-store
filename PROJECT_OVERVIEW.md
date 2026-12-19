@@ -1584,6 +1584,20 @@ Frontend chưa cấu hình script test tự động. Để chạy bản build: t
 - Trang chính sách `/chinh-sach/{mua-hang,van-chuyen,doi-tra,bao-mat}`, link ở chân trang.
 - Trang xem và xoá sản phẩm đã xem gần đây: `/tai-khoan/da-xem`.
 
+- Trang quản trị bỏ giới hạn chiều rộng nội dung.
+- Bấm vào đơn hàng mở trang chi tiết đầy đủ `/admin/orders/detail?id=` (thay panel trượt); các link từ chat, hoàn tiền, đổi trả, khách hàng và thông báo trỏ về trang này.
+
+- Vận đơn ViettelPost tự lấy khối lượng và kích thước gói hàng từ sản phẩm (`orders/order-parcel.ts`), áp dụng cả khi tạo hàng loạt; chỉ cần sửa tay khi đóng gói khác thực tế.
+
+- Menu **Đơn hàng → Hóa đơn** (`/admin/orders/invoices`): các đơn đã thanh toán, không bị huỷ (`GET /api/admin/orders?invoiceable=true`).
+
+- Hóa đơn làm theo bố cục "Hóa đơn bán hàng": người bán, người mua, bảng hàng, số tiền bằng chữ, chữ ký hai bên. Thông tin người bán admin sửa ở **Tài khoản → Thông tin người bán** (`/admin/seller`), lưu trong collection `store_profiles`.
+- Tên hiển thị của cửa hàng đổi từ "Collectly Store" thành "Apple" (web, email, chat). Định danh nội bộ (`collectly-token`, thư mục Cloudinary, tên repo) giữ nguyên. Chỉ dùng để học: "Apple" là nhãn hiệu của Apple Inc.
+
+- Menu **Thanh toán → Cấu hình SePay** (`/admin/sepay`, chỉ admin): ngân hàng, số tài khoản, khoá webhook (mã hoá trong `payment_settings`). Bỏ trống thì dùng giá trị trong biến môi trường.
+
+- Hóa đơn được **phát hành và lưu** (collection `invoices`, module `invoices`): số liên tục, nội dung chụp tại thời điểm phát hành, gửi email cho khách, huỷ kèm lý do rồi phát hành lại. Admin: **Đơn hàng → Hóa đơn** (tab đã phát hành / chờ phát hành). Khách chỉ xem được bản đã phát hành. Thay cho bộ lọc `invoiceable` ở trên.
+
 **File chính**: `backend/src/{returns,orders}/`, `frontend/src/features/{admin/cod,policies,orders,returns,products}/`, `frontend/src/components/invoice-sheet.tsx`, `frontend/src/app/globals.css`, `docs/ARCHITECTURE.md`.
 
 **Kiểm tra**: backend `npm test` (125 test qua), `npm run build` qua, ESLint qua; frontend `npm run lint` qua; `npx tsc --noEmit` và `npm run build` còn lỗi có sẵn ở `features/admin/store-shelves/admin-store-shelves.tsx:25` (build qua khi vá tạm dòng này). Chưa chạy thử trên trình duyệt và database thật.

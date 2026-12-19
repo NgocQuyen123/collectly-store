@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
+import { escapeRegex } from '../common/query/pagination';
 import { Order, OrderDocument } from './schemas/order.schema';
 
 /** Truy vấn đơn hàng cho module khác (đánh giá, đổi trả, chat, chiến dịch, khách hàng). */
@@ -46,6 +47,42 @@ export class OrderLookupService {
   findById(orderId: string) {
     if (!isValidObjectId(orderId)) return Promise.resolve(null);
     return this.orders.findById(orderId).lean();
+  }
+
+  /** Đơn đã thanh toán, không bị huỷ và chưa nằm trong `excludeIds` (chờ phát hành hóa đơn). */
+  async findInvoiceable(options: {
+    excludeIds: Types.ObjectId[];
+    search?: string;
+    skip: number;
+    limit: number;
+  }) {
+    const filter: Record<string, unknown> = {
+      paymentStatus: 'paid',
+      status: { $ne: 'cancelled' },
+      _id: { $nin: options.excludeIds },
+    };
+    const search = options.search?.trim();
+    if (search) {
+      const pattern = new RegExp(escapeRegex(search), 'i');
+      filter.$or = [
+        { code: pattern },
+        { 'shippingAddress.receiver': pattern },
+        { 'shippingAddress.phone': pattern },
+      ];
+    }
+    const [data, total] = await Promise.all([
+      this.orders
+        .find(filter)
+        .select(
+          'code totalPrice paidAt createdAt paymentMethod shippingAddress',
+        )
+        .sort({ createdAt: -1 })
+        .skip(options.skip)
+        .limit(options.limit)
+        .lean(),
+      this.orders.countDocuments(filter).exec(),
+    ]);
+    return { data, total };
   }
 
   /** Đơn gần đây của khách (hiển thị trong chat UC21 / chi tiết khách hàng UC35). */

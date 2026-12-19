@@ -34,7 +34,7 @@ const directory = [
     ],
   },
   {
-    title: "Về Collectly",
+    title: "Về Apple",
     links: [
       { label: "Chính Sách Vận Chuyển", href: "/chinh-sach/van-chuyen" },
       { label: "Chính Sách Đổi Trả", href: "/chinh-sach/doi-tra" },
@@ -75,10 +75,10 @@ export function SiteFooter() {
           ))}
         </nav>
         <p className="footer-more">
-          Xem thêm cách để mua hàng: <Link href="/cua-hang">ghé Cửa Hàng</Link> hoặc chat với nhân viên Collectly ở góc phải màn hình.
+          Xem thêm cách để mua hàng: <Link href="/cua-hang">ghé Cửa Hàng</Link> hoặc chat với nhân viên Apple ở góc phải màn hình.
         </p>
         <div className="footer-legal">
-          <span>Bản quyền © {new Date().getFullYear()} Collectly Store. Bảo lưu mọi quyền.</span>
+          <span>Bản quyền © {new Date().getFullYear()} Apple. Bảo lưu mọi quyền.</span>
           <ul>
             {legal.map((link) => (
               <li key={link.label}>

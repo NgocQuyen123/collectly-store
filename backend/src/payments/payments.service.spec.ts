@@ -1,22 +1,22 @@
 import { ConflictException } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
 import type { OrdersService } from '../orders/orders.service';
 import type { OrderPaymentSummary } from '../orders/orders.types';
+import type { PaymentSettingsService } from './payment-settings.service';
 import { PaymentsService } from './payments.service';
 
-jest.mock('@nestjs/config', () => ({ ConfigService: class ConfigService {} }));
+jest.mock('./payment-settings.service', () => ({
+  PaymentSettingsService: class PaymentSettingsService {},
+}));
 jest.mock('../orders/orders.service', () => ({
   OrdersService: class OrdersService {},
 }));
 
 describe('PaymentsService', () => {
   const userId = '507f1f77bcf86cd799439022';
-  const config = {
-    get: jest.fn(
-      (key: string) =>
-        ({ BANK_NAME: 'TPBank', BANK_ACCOUNT: '00002346971' })[key],
-    ),
-  } as unknown as ConfigService;
+  const settings = {
+    getBank: () =>
+      Promise.resolve({ bankName: 'TPBank', bankAccount: '00002346971' }),
+  } as unknown as PaymentSettingsService;
 
   function createService(summary: Partial<OrderPaymentSummary>) {
     const orders = {
@@ -33,7 +33,10 @@ describe('PaymentsService', () => {
       preparePayment: jest.fn(),
     };
     return {
-      service: new PaymentsService(orders as unknown as OrdersService, config),
+      service: new PaymentsService(
+        orders as unknown as OrdersService,
+        settings,
+      ),
       orders,
     };
   }

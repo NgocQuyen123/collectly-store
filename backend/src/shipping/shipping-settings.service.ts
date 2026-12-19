@@ -145,7 +145,7 @@ export class ShippingSettingsService {
   > {
     const sender = (await this.load()).sender ?? {};
     return {
-      name: sender.name || 'Collectly Store',
+      name: sender.name || 'Apple',
       phone: sender.phone || '',
       address:
         sender.address ||

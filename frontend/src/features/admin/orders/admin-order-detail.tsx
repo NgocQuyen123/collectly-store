@@ -1,0 +1,84 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { canInvoice } from "@/features/orders/types";
+import { formatDateTime } from "@/lib/format";
+import { useRealtime } from "@/lib/realtime";
+import { AdminAlert } from "../components/admin-alert";
+import { AdminBadge } from "../components/admin-badge";
+import { AdminPageHeader } from "../components/admin-page-header";
+import { adminSecondaryButtonClassName } from "../components/form-styles";
+import { OrderActions } from "./components/order-actions";
+import { OrderHistoryBox } from "./components/order-history-box";
+import { OrderItemsBox } from "./components/order-items-box";
+import { OrderSideBoxes } from "./components/order-side-boxes";
+import { useOrderDetail } from "./hooks/useOrderDetail";
+import { METHOD_TEXT, ORDER_STATUS_TEXT, ORDER_STATUS_TONE, PAYMENT_TEXT, PAYMENT_TONE } from "./order-labels";
+
+/** Trang chi tiết một đơn hàng (`/admin/orders/detail?id=`): toàn bộ thông tin và thao tác xử lý. */
+export function AdminOrderDetail() {
+  const id = useSearchParams().get("id") ?? "";
+  if (!id) return <AdminAlert>Thiếu mã đơn hàng.</AdminAlert>;
+  return <OrderDetailContent key={id} id={id} />;
+}
+
+function OrderDetailContent({ id }: { id: string }) {
+  const detail = useOrderDetail(id);
+  useRealtime("notification", detail.reload);
+  const { order } = detail;
+
+  return (
+    <div className="w-full text-[13px]">
+      <Link className="mb-3 inline-block text-[#2271b1] hover:underline" href="/admin/orders">
+        ‹ Danh sách đơn hàng
+      </Link>
+      {detail.error && <AdminAlert>{detail.error}</AdminAlert>}
+      {detail.action.notice && (
+        <AdminAlert tone={detail.action.notice.tone} onDismiss={detail.action.clear}>
+          {detail.action.notice.text}
+        </AdminAlert>
+      )}
+      {!order && !detail.error && <p className="text-[#646970]">Đang tải…</p>}
+      {order && (
+        <>
+          <AdminPageHeader
+            title={`Đơn #${order.code ?? order._id.slice(-6)}`}
+            description={`Đặt lúc ${formatDateTime(order.createdAt)}`}
+            actions={
+              canInvoice(order) && (
+                <Link className={adminSecondaryButtonClassName} href={`/admin/orders/invoice?id=${order._id}`}>
+                  Hóa đơn
+                </Link>
+              )
+            }
+          />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <AdminBadge tone={ORDER_STATUS_TONE[order.status]}>{ORDER_STATUS_TEXT[order.status]}</AdminBadge>
+              <AdminBadge tone={PAYMENT_TONE[order.paymentStatus]}>{PAYMENT_TEXT[order.paymentStatus]}</AdminBadge>
+              <AdminBadge>{METHOD_TEXT[order.paymentMethod]}</AdminBadge>
+            </div>
+            <OrderActions order={order} detail={detail} />
+          </div>
+          {order.manualReview && <AdminAlert tone="warning">Cần đối soát: {order.manualReviewReason}</AdminAlert>}
+          {order.cancelReason && (
+            <AdminAlert tone="warning">
+              Đơn đã huỷ{order.cancelledAt ? ` lúc ${formatDateTime(order.cancelledAt)}` : ""}. Lý do:{" "}
+              {order.cancelReason}
+            </AdminAlert>
+          )}
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="space-y-4">
+              <OrderItemsBox order={order} />
+              <OrderHistoryBox order={order} />
+            </div>
+            <div className="space-y-4">
+              <OrderSideBoxes order={order} />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

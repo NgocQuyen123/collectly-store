@@ -41,6 +41,7 @@ export const adminNavigation: AdminNavEntry[] = [
     pathPrefixes: ["/admin/orders", "/admin/returns"],
     items: [
       { label: "Tất cả đơn hàng", href: "/admin/orders", permission: "orders" },
+      { label: "Hóa đơn", href: "/admin/orders/invoices", permission: "orders" },
       { label: "Đổi / trả hàng", href: "/admin/returns", permission: "returns" },
     ],
   },
@@ -49,11 +50,12 @@ export const adminNavigation: AdminNavEntry[] = [
     key: "payments",
     label: "Thanh toán",
     icon: "payments",
-    pathPrefixes: ["/admin/transactions", "/admin/refunds", "/admin/cod"],
+    pathPrefixes: ["/admin/transactions", "/admin/refunds", "/admin/cod", "/admin/sepay"],
     items: [
       { label: "Giao dịch SePay", href: "/admin/transactions", permission: "payments" },
       { label: "Hoàn tiền", href: "/admin/refunds", permission: "payments" },
       { label: "Đối soát COD", href: "/admin/cod", permission: "payments" },
+      { label: "Cấu hình SePay", href: "/admin/sepay", permission: undefined },
     ],
   },
   {
@@ -102,10 +104,11 @@ export const adminNavigation: AdminNavEntry[] = [
     key: "accounts",
     label: "Tài khoản",
     icon: "accounts",
-    pathPrefixes: ["/admin/customers", "/admin/staff"],
+    pathPrefixes: ["/admin/customers", "/admin/staff", "/admin/seller"],
     items: [
       { label: "Khách hàng", href: "/admin/customers", permission: "customers" },
       { label: "Nhân viên", href: "/admin/staff", permission: undefined },
+      { label: "Thông tin người bán", href: "/admin/seller", permission: undefined },
     ],
   },
   { kind: "link", label: "Báo cáo", href: "/admin/reports", icon: "reports", permission: "reports" },

@@ -33,7 +33,7 @@ export class MailService {
     }
     const transporter = nodemailer.createTransport(options.transport);
     await transporter.sendMail({
-      from: { name: 'Collectly Store', address: options.from },
+      from: { name: 'Apple', address: options.from },
       ...message,
     });
   }
