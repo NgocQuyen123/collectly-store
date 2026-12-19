@@ -1,25 +1,29 @@
 import Link from "next/link";
 import { AdminMenuIcon, ChevronIcon } from "./admin-menu-icon";
-import { isInGroup, type AdminNavEntry, type AdminNavGroup } from "./admin-navigation";
+import { NavBadge } from "./admin-badge-count";
+import { groupBadge, isInGroup, type AdminBadgeKey, type AdminNavEntry, type AdminNavGroup } from "./admin-navigation";
 
 type AdminSidebarProps = {
   entries: AdminNavEntry[];
   pathname: string;
+  /** href của mục đang chọn (xem `activeHref`). */
+  active: string | undefined;
+  badges: Record<AdminBadgeKey, number>;
   isOpen: (group: AdminNavGroup) => boolean;
   onToggle: (group: AdminNavGroup) => void;
 };
 
 /** Sidebar desktop (ẩn dưới md). */
-export function AdminSidebar({ entries, pathname, isOpen, onToggle }: AdminSidebarProps) {
+export function AdminSidebar({ entries, pathname, active, badges, isOpen, onToggle }: AdminSidebarProps) {
   return (
-    <aside className="hidden w-40 shrink-0 bg-[#1d1d1d] pt-3 text-[13px] text-white md:block">
-      <nav aria-label="Điều hướng quản trị" className="space-y-0.5">
+    <aside className="hidden w-52 shrink-0 bg-[#1d1d1d] pt-3 text-[13px] text-white md:block">
+      <nav aria-label="Điều hướng quản trị" className="sticky top-0 max-h-screen space-y-0.5 overflow-y-auto pb-3">
         {entries.map((entry) =>
           entry.kind === "link" ? (
             <Link
               key={entry.href}
               className={`relative flex cursor-pointer items-center gap-3 px-4 py-2.5 text-white transition-colors ${
-                pathname === entry.href ? "bg-[#3858e9] font-medium" : "hover:bg-[#2c2c2c]"
+                active === entry.href ? "bg-[#3858e9] font-medium" : "hover:bg-[#2c2c2c]"
               }`}
               href={entry.href}
             >
@@ -31,6 +35,8 @@ export function AdminSidebar({ entries, pathname, isOpen, onToggle }: AdminSideb
               key={entry.key}
               group={entry}
               pathname={pathname}
+              active={active}
+              badges={badges}
               open={isOpen(entry)}
               onToggle={() => onToggle(entry)}
             />
@@ -44,11 +50,15 @@ export function AdminSidebar({ entries, pathname, isOpen, onToggle }: AdminSideb
 function SidebarGroup({
   group,
   pathname,
+  active,
+  badges,
   open,
   onToggle,
 }: {
   group: AdminNavGroup;
   pathname: string;
+  active: string | undefined;
+  badges: Record<AdminBadgeKey, number>;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -64,22 +74,24 @@ function SidebarGroup({
       >
         <AdminMenuIcon name={group.icon} />
         <span className="flex-1">{group.label}</span>
+        {!open && <NavBadge count={groupBadge(group, badges)} />}
         <ChevronIcon open={open} />
       </button>
       {open && (
         <ul className="bg-[#2c2c2c] py-1">
           {group.items.map((item) => {
-            const active = pathname === item.href;
+            const current = active === item.href;
             return (
               <li key={item.href}>
                 <Link
-                  aria-current={active ? "page" : undefined}
-                  className={`block cursor-pointer py-2 pl-12 pr-3 text-[12px] text-white hover:bg-[#383838] ${
-                    active ? "font-semibold text-[#72aee6]" : ""
+                  aria-current={current ? "page" : undefined}
+                  className={`flex cursor-pointer items-center py-2 pl-12 pr-3 text-[12px] text-white hover:bg-[#383838] ${
+                    current ? "font-semibold text-[#72aee6]" : ""
                   }`}
                   href={item.href}
                 >
                   {item.label}
+                  {item.badge && <NavBadge count={badges[item.badge]} />}
                 </Link>
               </li>
             );

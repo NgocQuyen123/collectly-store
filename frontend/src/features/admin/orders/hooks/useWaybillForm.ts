@@ -34,7 +34,11 @@ export function useWaybillForm(orderId: string, onCreated: () => void) {
       setSaving(true);
       setError("");
       try {
-        await createWaybill(orderId, { ...value, note: value.note || undefined, serviceCode: value.serviceCode || undefined });
+        await createWaybill(orderId, {
+          ...value,
+          note: value.note || undefined,
+          serviceCode: value.serviceCode || undefined,
+        });
         onCreated();
       } catch (cause) {
         setError(errorText(cause, "Không tạo được vận đơn."));

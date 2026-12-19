@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { CartService } from '../cart/cart.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { StoreSettingsService } from '../settings/store-settings.service';
 import { UsersService } from '../users/users.service';
 import { QuoteOrderDto } from './dto/order-input.dto';
 import { OrderCodeService } from './order-code.service';
@@ -43,17 +43,14 @@ export class OrdersService {
     private readonly users: UsersService,
     private readonly notifier: OrderNotifierService,
     private readonly notifications: NotificationsService,
-    private readonly config: ConfigService,
+    private readonly settings: StoreSettingsService,
     private readonly payment: OrderPaymentService,
   ) {}
 
-  private get expirationMinutes() {
-    const value = Number(
-      this.config.get<string>('ORDER_EXPIRE_MINUTES') || DEFAULT_EXPIRE_MINUTES,
-    );
-    return Number.isInteger(value) && value > 0
-      ? value
-      : DEFAULT_EXPIRE_MINUTES;
+  /** Thời gian giữ đơn chuyển khoản (phút), admin chỉnh trong Cài đặt. */
+  private async expirationMinutes() {
+    const { orderExpireMinutes } = await this.settings.get();
+    return orderExpireMinutes || DEFAULT_EXPIRE_MINUTES;
   }
 
   /** Xem trước tiền đơn ở trang thanh toán. */
@@ -98,17 +95,23 @@ export class OrdersService {
     const now = new Date();
     const expiresAt =
       paymentMethod === 'bank'
-        ? new Date(now.getTime() + this.expirationMinutes * 60_000)
+        ? new Date(now.getTime() + (await this.expirationMinutes()) * 60_000)
         : undefined;
     const initialStatus: OrderStatus =
       paymentMethod === 'bank' ? 'awaiting_payment' : 'pending';
     const address = input.shippingAddress;
     const ids = pricing.shipping.resolvedIds;
     const orderId = new Types.ObjectId();
+    const costs = await this.inventory.costsFor(
+      pricing.orderItems.map((item) => item.sku),
+    );
     const baseOrder = {
       _id: orderId,
       userId: new Types.ObjectId(userId),
-      items: pricing.orderItems,
+      items: pricing.orderItems.map((item) => ({
+        ...item,
+        costPrice: costs.get(item.sku),
+      })),
       shippingAddress: {
         receiver: address.receiver.trim(),
         phone: address.phone.trim(),
@@ -208,6 +211,7 @@ export class OrdersService {
       const order = await this.orders.findById(orderId).lean();
       if (!order) return;
       const link = this.notifier.link(orderId.toString());
+      const minutes = await this.expirationMinutes();
       await this.notifications.notifyUser(
         userId,
         {
@@ -215,7 +219,7 @@ export class OrdersService {
           title: `Đặt hàng thành công ${code}`,
           body:
             paymentMethod === 'bank'
-              ? `Vui lòng chuyển khoản ${money(total)} trong ${this.expirationMinutes} phút để giữ đơn.`
+              ? `Vui lòng chuyển khoản ${money(total)} trong ${minutes} phút để giữ đơn.`
               : `Đơn ${money(total)} đang chờ cửa hàng xác nhận.`,
           link: `/tai-khoan/don-hang/${orderId.toString()}`,
           image: order.items[0]?.image,

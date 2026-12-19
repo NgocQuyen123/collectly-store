@@ -9,10 +9,12 @@ import {
   VerifyEmailDto,
 } from './dto/email-verification.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { FacebookTokenDto } from './dto/facebook.dto';
 import { GoogleCredentialDto } from './dto/google.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ResendLoginCodeDto, VerifyLoginCodeDto } from './dto/two-factor.dto';
 import { VerifyResetOtpDto } from './dto/verify-reset-otp.dto';
 import { EmailVerificationService } from './email-verification.service';
 import { PasswordResetService } from './password-reset.service';
@@ -34,6 +36,24 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Post('login/verify-code')
+  @HttpCode(200)
+  verifyLoginCode(@Body() dto: VerifyLoginCodeDto) {
+    return this.auth.verifyLoginCode(dto);
+  }
+
+  @Post('login/resend-code')
+  @HttpCode(200)
+  resendLoginCode(@Body() dto: ResendLoginCodeDto) {
+    return this.auth.resendLoginCode(dto);
+  }
+
+  @Post('facebook')
+  @HttpCode(200)
+  loginWithFacebook(@Body() dto: FacebookTokenDto) {
+    return this.auth.loginWithFacebook(dto.accessToken);
   }
 
   @Post('google')

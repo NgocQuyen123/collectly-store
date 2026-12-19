@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { ORDER_STATUS_LABELS } from './order-status';
 import { Order, OrderDocument } from './schemas/order.schema';
 
@@ -53,6 +53,110 @@ export class OrderAnalyticsService {
         : 0,
       byStatus,
     };
+  }
+
+  /**
+   * Lãi gộp của đơn đã thu tiền: tiền hàng (sau giảm giá) − giá vốn chụp lúc bán.
+   * Dòng hàng chưa có giá vốn (bán trước khi nhập giá vốn) tính giá vốn 0 và được đếm riêng để cảnh báo.
+   */
+  async grossProfit(from: Date, to: Date) {
+    const match = { createdAt: { $gte: from, $lt: to }, ...REVENUE_MATCH };
+    const [lines, discounts] = await Promise.all([
+      this.orders.aggregate<{
+        goods: number;
+        cost: number;
+        missingCostItems: number;
+      }>([
+        { $match: match },
+        { $unwind: '$items' },
+        {
+          $group: {
+            _id: null,
+            goods: { $sum: { $multiply: ['$items.price', '$items.quantity'] } },
+            cost: {
+              $sum: {
+                $multiply: [
+                  { $ifNull: ['$items.costPrice', 0] },
+                  '$items.quantity',
+                ],
+              },
+            },
+            missingCostItems: {
+              $sum: {
+                $cond: [
+                  { $gt: ['$items.costPrice', null] },
+                  0,
+                  '$items.quantity',
+                ],
+              },
+            },
+          },
+        },
+      ]),
+      this.orders.aggregate<{ discount: number }>([
+        { $match: match },
+        { $group: { _id: null, discount: { $sum: '$discount' } } },
+      ]),
+    ]);
+    const goods = (lines[0]?.goods ?? 0) - (discounts[0]?.discount ?? 0);
+    const cost = lines[0]?.cost ?? 0;
+    const profit = goods - cost;
+    return {
+      goodsRevenue: goods,
+      cost,
+      grossProfit: profit,
+      margin: goods > 0 ? Math.round((profit / goods) * 1000) / 10 : 0,
+      missingCostItems: lines[0]?.missingCostItems ?? 0,
+    };
+  }
+
+  /** Số đơn, số đơn đã thu tiền, tổng chi tiêu và lần mua gần nhất của từng khách (file xuất khách hàng). */
+  async customerStats(userIds: Types.ObjectId[]) {
+    const rows = await this.orders.aggregate<{
+      _id: Types.ObjectId;
+      orders: number;
+      paidOrders: number;
+      spent: number;
+      lastOrderAt: Date;
+    }>([
+      { $match: { userId: { $in: userIds } } },
+      {
+        $group: {
+          _id: '$userId',
+          orders: { $sum: 1 },
+          paidOrders: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$paymentStatus', 'paid'] },
+                    { $not: { $in: ['$status', ['cancelled', 'returned']] } },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          spent: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$paymentStatus', 'paid'] },
+                    { $not: { $in: ['$status', ['cancelled', 'returned']] } },
+                  ],
+                },
+                '$totalPrice',
+                0,
+              ],
+            },
+          },
+          lastOrderAt: { $max: '$createdAt' },
+        },
+      },
+    ]);
+    return new Map(rows.map((row) => [row._id.toString(), row]));
   }
 
   async revenueSeries(from: Date, to: Date, unit: SeriesUnit) {

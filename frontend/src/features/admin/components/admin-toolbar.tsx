@@ -36,6 +36,18 @@ export function AdminToolbar({
           <button type="submit" className={adminSecondaryButtonClassName}>
             Tìm
           </button>
+          {(text || search) && (
+            <button
+              type="button"
+              className="cursor-pointer text-[12px] text-[#2271b1] hover:underline"
+              onClick={() => {
+                setText("");
+                onSearch("");
+              }}
+            >
+              Xoá tìm kiếm
+            </button>
+          )}
         </form>
       )}
     </div>

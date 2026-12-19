@@ -4,6 +4,7 @@ import type { RequiredPermission } from "./admin-permissions";
 export type AdminIconName =
   | "dashboard"
   | "products"
+  | "inventory"
   | "accounts"
   | "orders"
   | "payments"
@@ -13,9 +14,13 @@ export type AdminIconName =
   | "reports"
   | "reviews"
   | "logs"
-  | "media";
+  | "media"
+  | "settings";
 
-type NavItem = { label: string; href: string; permission: RequiredPermission };
+/** Huy hiệu số hiện cạnh mục menu (lấy từ `useNavBadges`). */
+export type AdminBadgeKey = "orders" | "chat";
+
+type NavItem = { label: string; href: string; permission: RequiredPermission; badge?: AdminBadgeKey };
 
 export type AdminNavLink = { kind: "link"; icon: AdminIconName } & NavItem;
 
@@ -31,6 +36,7 @@ export type AdminNavGroup = {
 
 export type AdminNavEntry = AdminNavLink | AdminNavGroup;
 
+/** Thứ tự: việc cần xử lý hằng ngày ở trên, cài đặt (chỉ admin) ở cuối. */
 export const adminNavigation: AdminNavEntry[] = [
   { kind: "link", label: "Tổng quan", href: "/admin/dashboard", icon: "dashboard", permission: "any" },
   {
@@ -40,22 +46,9 @@ export const adminNavigation: AdminNavEntry[] = [
     icon: "orders",
     pathPrefixes: ["/admin/orders", "/admin/returns"],
     items: [
-      { label: "Tất cả đơn hàng", href: "/admin/orders", permission: "orders" },
-      { label: "Hóa đơn", href: "/admin/orders/invoices", permission: "orders" },
+      { label: "Tất cả đơn hàng", href: "/admin/orders", permission: "orders", badge: "orders" },
       { label: "Đổi / trả hàng", href: "/admin/returns", permission: "returns" },
-    ],
-  },
-  {
-    kind: "group",
-    key: "payments",
-    label: "Thanh toán",
-    icon: "payments",
-    pathPrefixes: ["/admin/transactions", "/admin/refunds", "/admin/cod", "/admin/sepay"],
-    items: [
-      { label: "Giao dịch SePay", href: "/admin/transactions", permission: "payments" },
-      { label: "Hoàn tiền", href: "/admin/refunds", permission: "payments" },
-      { label: "Đối soát COD", href: "/admin/cod", permission: "payments" },
-      { label: "Cấu hình SePay", href: "/admin/sepay", permission: undefined },
+      { label: "Hóa đơn", href: "/admin/orders/invoices", permission: "orders" },
     ],
   },
   {
@@ -63,13 +56,34 @@ export const adminNavigation: AdminNavEntry[] = [
     key: "products",
     label: "Sản phẩm",
     icon: "products",
-    pathPrefixes: ["/admin/products", "/admin/categories", "/admin/brands", "/admin/inventory", "/admin/reviews"],
+    pathPrefixes: ["/admin/products", "/admin/categories", "/admin/brands"],
     items: [
       { label: "Tất cả sản phẩm", href: "/admin/products", permission: "products" },
-      { label: "Thêm sản phẩm", href: "/admin/products/new", permission: "products" },
       { label: "Danh mục", href: "/admin/categories", permission: "products" },
       { label: "Thương hiệu", href: "/admin/brands", permission: "products" },
+    ],
+  },
+  {
+    kind: "group",
+    key: "warehouse",
+    label: "Kho hàng",
+    icon: "inventory",
+    pathPrefixes: ["/admin/inventory", "/admin/stock-receipts", "/admin/suppliers"],
+    items: [
       { label: "Tồn kho", href: "/admin/inventory", permission: "inventory" },
+      { label: "Nhập hàng", href: "/admin/stock-receipts", permission: "inventory" },
+      { label: "Nhà cung cấp", href: "/admin/suppliers", permission: "inventory" },
+    ],
+  },
+  {
+    kind: "group",
+    key: "customers",
+    label: "Khách hàng & hỗ trợ",
+    icon: "accounts",
+    pathPrefixes: ["/admin/customers", "/admin/chat", "/admin/reviews"],
+    items: [
+      { label: "Khách hàng", href: "/admin/customers", permission: "customers" },
+      { label: "Chat hỗ trợ", href: "/admin/chat", permission: "chat", badge: "chat" },
       { label: "Đánh giá", href: "/admin/reviews", permission: "reviews" },
     ],
   },
@@ -78,9 +92,16 @@ export const adminNavigation: AdminNavEntry[] = [
     key: "marketing",
     label: "Marketing",
     icon: "marketing",
-    pathPrefixes: ["/admin/coupons", "/admin/banners", "/admin/store-shelves", "/admin/campaigns"],
+    pathPrefixes: [
+      "/admin/coupons",
+      "/admin/banners",
+      "/admin/store-shelves",
+      "/admin/campaigns",
+      "/admin/shipping/rules",
+    ],
     items: [
       { label: "Mã giảm giá", href: "/admin/coupons", permission: "marketing" },
+      { label: "Miễn phí vận chuyển", href: "/admin/shipping/rules", permission: "marketing" },
       { label: "Banner", href: "/admin/banners", permission: "marketing" },
       { label: "Kệ cửa hàng", href: "/admin/store-shelves", permission: "marketing" },
       { label: "Gửi thông báo", href: "/admin/campaigns", permission: "marketing" },
@@ -88,32 +109,58 @@ export const adminNavigation: AdminNavEntry[] = [
   },
   {
     kind: "group",
-    key: "shipping",
-    label: "Vận chuyển",
-    icon: "shipping",
-    pathPrefixes: ["/admin/shipping"],
+    key: "finance",
+    label: "Tài chính",
+    icon: "payments",
+    pathPrefixes: ["/admin/transactions", "/admin/refunds", "/admin/cod"],
     items: [
-      { label: "Miễn phí vận chuyển", href: "/admin/shipping/rules", permission: "marketing" },
-      { label: "Cấu hình ViettelPost", href: "/admin/shipping/settings", permission: undefined },
-    ],
-  },
-  { kind: "link", label: "Thư viện ảnh", href: "/admin/media", icon: "media", permission: "any" },
-  { kind: "link", label: "Chat hỗ trợ", href: "/admin/chat", icon: "chat", permission: "chat" },
-  {
-    kind: "group",
-    key: "accounts",
-    label: "Tài khoản",
-    icon: "accounts",
-    pathPrefixes: ["/admin/customers", "/admin/staff", "/admin/seller"],
-    items: [
-      { label: "Khách hàng", href: "/admin/customers", permission: "customers" },
-      { label: "Nhân viên", href: "/admin/staff", permission: undefined },
-      { label: "Thông tin người bán", href: "/admin/seller", permission: undefined },
+      { label: "Giao dịch SePay", href: "/admin/transactions", permission: "payments" },
+      { label: "Hoàn tiền", href: "/admin/refunds", permission: "payments" },
+      { label: "Đối soát COD", href: "/admin/cod", permission: "payments" },
     ],
   },
   { kind: "link", label: "Báo cáo", href: "/admin/reports", icon: "reports", permission: "reports" },
-  { kind: "link", label: "Nhật ký hoạt động", href: "/admin/activity-logs", icon: "logs", permission: undefined },
+  { kind: "link", label: "Thư viện ảnh", href: "/admin/media", icon: "media", permission: "any" },
+  {
+    kind: "group",
+    key: "settings",
+    label: "Cài đặt",
+    icon: "settings",
+    pathPrefixes: [
+      "/admin/settings",
+      "/admin/sepay",
+      "/admin/shipping/settings",
+      "/admin/seller",
+      "/admin/staff",
+      "/admin/activity-logs",
+    ],
+    items: [
+      { label: "Cài đặt chung", href: "/admin/settings", permission: undefined },
+      { label: "Thanh toán SePay", href: "/admin/sepay", permission: undefined },
+      { label: "Vận chuyển ViettelPost", href: "/admin/shipping/settings", permission: undefined },
+      { label: "Thông tin người bán", href: "/admin/seller", permission: undefined },
+      { label: "Nhân viên & phân quyền", href: "/admin/staff", permission: undefined },
+      { label: "Nhật ký hoạt động", href: "/admin/activity-logs", permission: undefined },
+    ],
+  },
 ];
+
+/**
+ * Mục menu đang được chọn: href dài nhất khớp đường dẫn hiện tại (kể cả trang con như chi tiết đơn,
+ * sửa sản phẩm), để `/admin/orders/invoices` chỉ sáng "Hóa đơn" chứ không sáng cả "Tất cả đơn hàng".
+ */
+export function activeHref(entries: AdminNavEntry[], pathname: string): string | undefined {
+  const hrefs = entries.flatMap((entry) =>
+    entry.kind === "link" ? [entry.href] : entry.items.map((item) => item.href),
+  );
+  return hrefs
+    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0];
+}
+
+/** Tổng huy hiệu của một nhóm (hiện ở dòng nhóm khi đang thu gọn). */
+export const groupBadge = (group: AdminNavGroup, badges: Record<AdminBadgeKey, number>) =>
+  group.items.reduce((sum, item) => sum + (item.badge ? badges[item.badge] : 0), 0);
 
 export const isInGroup = (group: AdminNavGroup, pathname: string) =>
   group.pathPrefixes.some((prefix) => pathname.startsWith(prefix));

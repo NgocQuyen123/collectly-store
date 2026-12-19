@@ -25,13 +25,20 @@ export const ORDER_STATUS_TONE: Record<OrderStatus, BadgeTone> = {
   cancelled: "red",
 };
 
-export const PAYMENT_TEXT: Record<string, string> = { pending: "Chưa thanh toán", paid: "Đã thanh toán", expired: "Hết hạn" };
+export const PAYMENT_TEXT: Record<string, string> = {
+  pending: "Chưa thanh toán",
+  paid: "Đã thanh toán",
+  expired: "Hết hạn",
+};
 export const PAYMENT_TONE: Record<string, BadgeTone> = { pending: "yellow", paid: "green", expired: "red" };
 export const METHOD_TEXT: Record<string, string> = { bank: "Chuyển khoản", cod: "COD" };
 
 export const ORDER_TABS: { value: string; label: string }[] = [
   { value: "", label: "Tất cả" },
-  ...(Object.keys(ORDER_STATUS_TEXT) as OrderStatus[]).map((status) => ({ value: status, label: ORDER_STATUS_TEXT[status] })),
+  ...(Object.keys(ORDER_STATUS_TEXT) as OrderStatus[]).map((status) => ({
+    value: status,
+    label: ORDER_STATUS_TEXT[status],
+  })),
 ];
 
 export const ADMIN_CANCEL_REASONS = [
@@ -43,10 +50,36 @@ export const ADMIN_CANCEL_REASONS = [
 ];
 
 /** Trạng thái đích admin được tự đổi tới (khớp bảng chuyển trạng thái ở backend `order-status.ts`). */
+/** Thứ tự các bước tới khi giao thành công (khớp `forwardSteps` ở backend). */
+export const FORWARD_PATH: OrderStatus[] = ["pending", "confirmed", "awaiting_pickup", "shipping", "delivered"];
+
+/** Trạng thái chỉ có với đơn giao qua đơn vị vận chuyển (đơn nhận tại cửa hàng không có). */
+const CARRIER_STATUSES: OrderStatus[] = ["awaiting_pickup", "shipping", "returning"];
+
+/**
+ * Trạng thái đích cho một đơn: đơn chuyển khoản chưa thanh toán chưa được đi tới (cần xác nhận trước);
+ * đơn nhận tại cửa hàng đi thẳng tới "Đã giao" (khách lấy hàng tại quầy).
+ */
+export function adminStatusTargets(order: {
+  status: OrderStatus;
+  paymentMethod: string;
+  paymentStatus: string;
+  deliveryMethod?: string;
+}) {
+  let targets = ADMIN_STATUS_TARGETS[order.status] ?? [];
+  if (order.deliveryMethod === "pickup") targets = targets.filter((target) => !CARRIER_STATUSES.includes(target));
+  const bankUnpaid = order.paymentMethod === "bank" && order.paymentStatus !== "paid";
+  return bankUnpaid && order.status === "pending"
+    ? targets.filter((target) => !FORWARD_PATH.includes(target))
+    : targets;
+}
+
+export const DELIVERY_TEXT: Record<string, string> = { shipping: "Giao tận nơi", pickup: "Nhận tại cửa hàng" };
+
 export const ADMIN_STATUS_TARGETS: Partial<Record<OrderStatus, OrderStatus[]>> = {
-  pending: ["confirmed", "cancelled"],
-  confirmed: ["awaiting_pickup", "cancelled"],
-  awaiting_pickup: ["shipping", "cancelled"],
+  pending: ["confirmed", "awaiting_pickup", "shipping", "delivered", "cancelled"],
+  confirmed: ["awaiting_pickup", "shipping", "delivered", "cancelled"],
+  awaiting_pickup: ["shipping", "delivered", "cancelled"],
   shipping: ["delivered", "returning"],
   returning: ["returned"],
 };

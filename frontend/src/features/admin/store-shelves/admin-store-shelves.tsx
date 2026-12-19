@@ -9,6 +9,7 @@ import { AdminPageHeader } from "../components/admin-page-header";
 import { AdminTable, Td } from "../components/admin-table";
 import { adminPrimaryButtonClassName, adminRowActionClassName } from "../components/form-styles";
 import { useAdminAction } from "../hooks/useAdminAction";
+import { useConfirm } from "../hooks/useConfirm";
 import { deleteStoreShelf, getAdminStoreShelves } from "./api";
 import { ShelfFormModal } from "./components/shelf-form-modal";
 
@@ -16,13 +17,17 @@ import { ShelfFormModal } from "./components/shelf-form-modal";
 export function AdminStoreShelves() {
   const query = useApiQuery("admin-store-shelves", getAdminStoreShelves);
   const action = useAdminAction();
+  const { confirm, dialog } = useConfirm();
   const [editing, setEditing] = useState<ProductShelf | "new" | null>(null);
   const shelves = query.data ?? [];
 
-  function remove(shelf: ProductShelf) {
-    if (!window.confirm(`Xoá kệ “${shelf.title}”?`)) return;
+  async function remove(shelf: ProductShelf) {
+    const id = shelf._id;
+    if (!id) return;
+    const ok = await confirm({ title: "Xoá kệ", message: `Xoá kệ “${shelf.title}”?`, confirmLabel: "Xoá", danger: true });
+    if (!ok) return;
     void action
-      .run(() => deleteStoreShelf(shelf._id), "Đã xoá kệ sản phẩm.")
+      .run(() => deleteStoreShelf(id), "Đã xoá kệ sản phẩm.")
       .then((result) => {
         if (result) query.reload();
       });
@@ -30,6 +35,7 @@ export function AdminStoreShelves() {
 
   return (
     <div className="w-full">
+      {dialog}
       <AdminPageHeader
         title="Kệ cửa hàng"
         description="Chọn sản phẩm hiển thị trên trang Cửa Hàng. Kệ thứ 1, 2, 3… (theo thứ tự) thay lần lượt các kệ mẫu (Sản phẩm mới nhất, Cá nhân hóa, …); mỗi sản phẩm hiện bằng thẻ lớn với ảnh bìa phủ kín."

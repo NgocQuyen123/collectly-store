@@ -1,11 +1,24 @@
 import {
   randomBytes,
+  randomInt,
   scrypt as scryptCallback,
   timingSafeEqual,
 } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCallback);
+
+/** Bỏ ký tự dễ nhầm (0/O, 1/l/I) để đọc mật khẩu tạm cho người khác dễ. */
+const PASSWORD_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+/** Mật khẩu tạm ngẫu nhiên (admin đặt lại cho nhân viên). */
+export function generatePassword(length = 12) {
+  return Array.from(
+    { length },
+    () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)],
+  ).join('');
+}
 
 /** Băm mật khẩu bằng scrypt + salt ngẫu nhiên, lưu dạng `salt:hash`. */
 export async function hashPassword(password: string) {

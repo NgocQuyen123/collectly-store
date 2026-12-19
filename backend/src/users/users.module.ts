@@ -6,6 +6,7 @@ import { PermissionsGuard } from '../common/auth/permissions.guard';
 import { CloudinaryModule } from '../common/cloudinary/cloudinary.module';
 import { AdminUsersController } from './admin-users.controller';
 import { AdminUsersService } from './admin-users.service';
+import { CustomerAccountsService } from './customer-accounts.service';
 import { User, UserSchema } from './schemas/user.schema';
 import { UserAddressesService } from './user-addresses.service';
 import { UsersController } from './users.controller';
@@ -21,6 +22,7 @@ import { UsersService } from './users.service';
     UsersService,
     UserAddressesService,
     AdminUsersService,
+    CustomerAccountsService,
     JwtAuthGuard,
     AdminGuard,
     PermissionsGuard,
@@ -29,6 +31,7 @@ import { UsersService } from './users.service';
   exports: [
     UsersService,
     UserAddressesService,
+    CustomerAccountsService,
     JwtAuthGuard,
     AdminGuard,
     PermissionsGuard,

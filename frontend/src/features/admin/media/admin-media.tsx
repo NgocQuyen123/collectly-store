@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminPageHeader } from "../components/admin-page-header";
+import { useConfirm } from "../hooks/useConfirm";
 import { useAdminAccess } from "../shell/hooks/useAdminAccess";
 import { MediaBrowser } from "./components/media-browser";
 import { MediaDetails } from "./components/media-details";
@@ -11,16 +12,21 @@ import type { MediaItem } from "./types";
 export function AdminMedia() {
   const library = useMediaLibrary();
   const { isAdmin } = useAdminAccess();
+  const { confirm, dialog } = useConfirm();
 
   async function remove(item: MediaItem) {
-    const ok = window.confirm(
-      "Xoá vĩnh viễn ảnh này khỏi Cloudinary?\nSản phẩm, danh mục, banner… đang dùng ảnh này sẽ bị mất ảnh.",
-    );
+    const ok = await confirm({
+      title: "Xoá ảnh vĩnh viễn",
+      message: "Xoá vĩnh viễn ảnh này khỏi Cloudinary? Sản phẩm, danh mục, banner… đang dùng ảnh này sẽ bị mất ảnh.",
+      confirmLabel: "Xoá ảnh",
+      danger: true,
+    });
     if (ok) await library.remove(item);
   }
 
   return (
     <div className="w-full">
+      {dialog}
       <AdminPageHeader
         title="Thư viện ảnh"
         description="Toàn bộ ảnh của website trên Cloudinary. Tải ảnh lên ở đây rồi chọn lại khi soạn sản phẩm, kệ cửa hàng, banner…"

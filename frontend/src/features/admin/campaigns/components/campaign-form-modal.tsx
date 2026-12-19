@@ -17,7 +17,7 @@ type Props = { campaign: Campaign | null; onClose: () => void; onSaved: (message
 
 /** Soạn chiến dịch thông báo (UC38). */
 export function CampaignFormModal({ campaign, onClose, onSaved }: Props) {
-  const { form, patch, setAudience, audienceCount, countAudience, upload, save, busy, error } = useCampaignForm(
+  const { form, patch, setAudience, audienceCount, countAudience, upload, save, busy, error, dialog } = useCampaignForm(
     campaign,
     onSaved,
   );
@@ -50,6 +50,7 @@ export function CampaignFormModal({ campaign, onClose, onSaved }: Props) {
         </>
       }
     >
+      {dialog}
       {error && <p className="border-l-4 border-[#d63638] bg-[#fcf0f1] px-3 py-2">{error}</p>}
       <AdminField label="Tên chiến dịch (nội bộ) *">
         <input

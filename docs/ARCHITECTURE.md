@@ -31,7 +31,7 @@ backend/src/
 ├── common/                    # HẠ TẦNG dùng chung — KHÔNG chứa nghiệp vụ
 │   ├── auth/                  # JwtAuthGuard, AdminGuard, PermissionsGuard, @StaffAccess(), jwt.ts, password.ts (scrypt), @CurrentUser()
 │   ├── cloudinary/            # CloudinaryModule/Service: upload, liệt kê (Search API), xoá ảnh (mọi module dùng chung)
-│   ├── export/                # csv.ts — xuất CSV (có BOM để Excel đọc đúng tiếng Việt)
+│   ├── export/                # csv.ts (CSV có BOM), xlsx.ts (ghi .xlsx), xlsx-reader.ts (đọc .xlsx khi nhập file) — tự đóng gói zip, không thêm thư viện
 │   ├── mail/                  # MailService (SMTP) + email-layout
 │   ├── mongo/                 # helper hạ tầng Mongo (isDuplicateKey…)
 │   ├── query/                 # parsePagination, escapeRegex, parseDate
@@ -55,32 +55,34 @@ backend/src/
 
 | Module       | Trách nhiệm                                    | Collection sở hữu          |
 | ------------ | ---------------------------------------------- | -------------------------- |
-| `auth`       | Đăng ký + xác thực email, đăng nhập (Google), quên/đổi mật khẩu | `email_verifications` |
-| `users`      | Hồ sơ, sổ địa chỉ; admin: khách hàng (khoá/mở), nhân viên + phân quyền | `users`  |
+| `auth`       | Đăng ký + xác thực email, đăng nhập (Google/Facebook), quên/đổi mật khẩu; xác thực 2 lớp qua email cho admin/nhân viên (`staff-two-factor.service.ts`, `POST /auth/login/verify-code`, `/auth/login/resend-code`) | `email_verifications`, `login_challenges` |
+| `users`      | Hồ sơ, sổ địa chỉ; admin: khách hàng (khoá/mở), nhân viên + phân quyền, sửa thông tin + đặt lại mật khẩu nhân viên | `users`  |
+| `settings`   | Cài đặt chung (`GET/PUT /admin/settings`, chỉ admin): ngưỡng + cảnh báo sắp hết hàng, phút giữ đơn chờ chuyển khoản, bật xác thực 2 lớp. `StoreSettingsService.get()` có cache 30 giây, export cho module khác | `store_settings` |
 | `categories` | CRUD danh mục 2 cấp, ảnh danh mục              | `categories`               |
 | `brands`     | CRUD thương hiệu, logo                         | `brands`                   |
-| `products`   | CRUD sản phẩm, biến thể, thông số, tìm kiếm/lọc/gợi ý, sản phẩm liên quan | `products` |
-| `catalog`    | Xoá danh mục/thương hiệu/sản phẩm có kiểm ràng buộc (gọi service 3 module trên) | — |
-| `inventory`  | Trừ/hoàn kho nguyên tử, điều chỉnh kho, nhật ký kho | `inventory_logs`      |
+| `products`   | CRUD sản phẩm, biến thể, thông số, tìm kiếm/lọc/gợi ý, sản phẩm liên quan; admin (`product-admin.service.ts`): danh sách phân trang + lọc tồn kho, thao tác hàng loạt, nhân bản, tìm phiên bản theo tên/SKU | `products` |
+| `catalog`    | Xoá danh mục/thương hiệu/sản phẩm có kiểm ràng buộc, xoá hàng loạt; xuất/nhập Excel sản phẩm (`catalog-transfer.service.ts`, `product-sheet.ts`: cập nhật giá, tồn kho, giá vốn theo SKU) | — |
+| `inventory`  | Trừ/hoàn kho nguyên tử, điều chỉnh kho, nhật ký kho, cảnh báo sắp hết hàng (thông báo nhân viên); giá vốn bình quân gia quyền (`inventory-cost.service.ts`, `cost.ts`) | `inventory_logs`, `inventory_costs` |
+| `purchasing` | Nhà cung cấp, phiếu nhập kho (`/admin/suppliers`, `/admin/stock-receipts`, quyền `inventory`): nhập hàng cộng kho qua `InventoryService` và cập nhật giá vốn | `suppliers`, `stock_receipts` |
 | `media`      | `POST /media/images` — upload ảnh của khách (review, chat, đổi trả); thư viện ảnh admin `GET/POST/DELETE /admin/media` (liệt kê ảnh Cloudinary theo thư mục, tải vào `collectly-store/library`, chỉ admin được xoá) | — (đọc thẳng Cloudinary) |
 | `locations`  | Tra cứu Tỉnh/TP, Phường/Xã (ViettelPost)       | — (cache bộ nhớ)           |
 | `shipping`   | Tính cước, cấu hình ViettelPost, quy tắc miễn phí vận chuyển | `shipping_settings`, `shipping_rules` |
 | `cart`       | Giỏ hàng, áp mã giảm giá                       | `carts`                    |
 | `wishlist`   | Sản phẩm yêu thích                             | `wishlists`                |
 | `coupons`    | Mã giảm giá + lượt dùng                        | `coupons`, `coupon_usages` |
-| `orders`     | Đặt đơn, thanh toán của đơn, huỷ, xử lý/vận đơn, theo dõi, đối soát, job hết hạn, admin đơn hàng | `orders` |
+| `orders`     | Đặt đơn, thanh toán của đơn, huỷ, xử lý/vận đơn, theo dõi, đối soát, job hết hạn, admin đơn hàng (tạo đơn thủ công, sửa đơn, hoàn tiền một phần, nhận tại cửa hàng) | `orders` |
 | `payments`   | `POST /payments` (QR SePay / COD), webhook SePay, giao dịch & gán thủ công | `webhook_logs`, `payment_settings` (tài khoản nhận tiền + khoá webhook mã hoá, admin `GET/PUT /admin/payments/settings`, DB ưu tiên hơn env) |
-| `refunds`    | Khoản hoàn tiền (huỷ đơn đã trả, trả hàng, chuyển thừa/trễ) | `refunds`         |
+| `refunds`    | Khoản hoàn tiền (huỷ đơn đã trả, trả hàng, chuyển thừa/trễ, hoàn thủ công `manual`, điều chỉnh khi sửa đơn `adjustment`) | `refunds`         |
 | `returns`    | Yêu cầu đổi/trả hàng                           | `return_requests`          |
 | `reviews`    | Đánh giá sản phẩm, kiểm duyệt, phản hồi        | `reviews`                  |
 | `notifications` | Thông báo web (+ email) cho khách và nhân viên | `notifications`         |
 | `chat`       | Chat khách ↔ nhân viên, giờ hỗ trợ, trả lời tự động | `conversations`, `chat_messages` |
 | `banners`    | Banner trang chủ                               | `banners`                  |
-| `store-profile` | Thông tin người bán in trên hóa đơn (`GET /store-profile`, admin `PUT /admin/store-profile`) | `store_profiles` |
+| `store-profile` | Thông tin người bán in trên hóa đơn (`GET /store-profile`, admin `PUT /admin/store-profile`), thuế suất GTGT in trên hóa đơn (`vatRate`: không ghi / 0 / 5 / 8 / 10%) | `store_profiles` |
 | `invoices`   | Hóa đơn bán hàng: phát hành (số liên tục, chụp nội dung), gửi email, huỷ; tự phát hành + gửi khi đã thu tiền (`issueAndSendForOrder` gọi từ `payments`, job `invoice-auto.service.ts` cho COD); gọi `OrderLookupService`, `StoreProfileService`, `UsersService` | `invoices` |
 | `store-shelves` | Kệ sản phẩm trang Cửa Hàng (admin chọn sản phẩm, thẻ quảng bá nhúng với `position`, thứ tự, ẩn hiện) + 3 section cố định của trang danh mục (`category-sections.ts` / `category-store.service.ts`: tất cả, mới nhất, nổi bật = sản phẩm `isFeatured`), gọi `ProductsService`, `CategoriesService` | `store_shelves` |
 | `campaigns`  | Chiến dịch thông báo khuyến mãi (hẹn giờ, web/email) | `campaigns`          |
-| `reports`    | Dashboard, thống kê, xuất CSV                  | — (đọc qua service export) |
+| `reports`    | Dashboard (gồm lãi gộp theo giá vốn), thống kê, xuất Excel/CSV; xuất Excel khách hàng `GET /admin/customer-export` (quyền `customers`) | — (đọc qua service export) |
 | `audit`      | Nhật ký thao tác admin/nhân viên (interceptor) | `activity_logs`            |
 
 Module `orders` là mẫu "service chia theo use case":
@@ -98,21 +100,28 @@ Module `orders` là mẫu "service chia theo use case":
 | `order-reconciliation.service.ts` | Đổi trạng thái thanh toán nguyên tử: `markPaid`, `flagForManualReview`, `expire…` (export cho `payments`) |
 | `order-expiration.service.ts` | Job nền hết hạn đơn |
 | `cod-reconciliation.service.ts` / `admin-cod.controller.ts` | Đối soát tiền thu hộ ViettelPost của đơn COD đã giao (`/admin/cod`, quyền `payments`) |
-| `admin-orders.service.ts` / `.controller.ts` | Danh sách đơn cho admin |
+| `admin-orders.service.ts` / `.controller.ts` | Danh sách đơn cho admin (lọc theo kênh bán), đổi trạng thái; `order-bulk.service.ts`: xác nhận / huỷ hàng loạt |
+| `order-manual.service.ts` + `manual-order.ts` | Nhân viên tạo đơn thủ công (điện thoại, Zalo, tại cửa hàng…): tìm khách / phiên bản, báo giá, giao tận nơi hoặc nhận tại cửa hàng (`deliveryMethod: 'pickup'`, không phí ship, không vận đơn) |
+| `order-edit-planner.service.ts` + `order-edit.ts` / `order-editing.service.ts` | Sửa đơn khi chưa "Đang giao" (khách: người nhận/địa chỉ/ghi chú; nhân viên: thêm sản phẩm, giảm giá, phí ship, hình thức nhận): tính trước (không ghi) rồi áp dụng — trừ/hoàn kho phần chênh, huỷ vận đơn đã tạo, ghi đè có điều kiện theo `updatedAt`, tổng giảm của đơn đã trả → khoản hoàn `adjustment` |
+| `order-refunds.service.ts` + `order-money.ts` / `admin-order-refunds.controller.ts` | Hoàn tiền thủ công / một phần (`GET/POST /admin/orders/:id/refunds`, quyền `payments`), không vượt số đã thu trừ số đã hoàn |
+| `order-costs.ts` | `withoutCosts` / `itemsWithoutCosts`: bỏ giá vốn khỏi dữ liệu đơn trả cho khách và cho nhân viên chỉ có quyền `orders` |
 
 Sơ đồ phụ thuộc hiện tại (mũi tên = "import module / gọi service"):
 
 ```
-payments ──► orders ──► products ──► categories, brands
-   │            ├──► inventory ──► products
-   │            ├──► coupons, cart, notifications, refunds, users
+payments ──► orders ──► products ──► categories, brands, settings
+   │            ├──► inventory ──► products, settings, notifications
+   │            ├──► coupons, cart, notifications, refunds, users, settings
    │            └──► shipping ──► locations
    └──► refunds
 returns ──► orders (OrderLookupService), refunds, inventory
 reviews, chat, campaigns ──► orders (OrderLookupService), users, notifications
-reports ──► orders (OrderAnalyticsService), products, users, payments
-catalog ──► categories, brands, products
+reports ──► orders (OrderAnalyticsService), products, users, payments, store-profile, settings
+catalog ──► categories, brands, products (ProductAdminService), orders, inventory (tồn kho / giá vốn khi nhập Excel)
+purchasing ──► products, inventory (cộng kho + giá vốn khi nhập hàng)
+auth ──► users, settings (bật xác thực 2 lớp)
 store-shelves ──► products (findActiveByIds / findByIds / findActiveInCategories), categories (findByIdOrNull / findAll)
+settings ──► users (chỉ để PermissionsGuard) — settings không gọi module nghiệp vụ nào khác
 mọi module có route bảo vệ ──► users (PermissionsGuard cần UsersService)
 ```
 
@@ -212,7 +221,7 @@ frontend/src/
 Feature hiện có: `admin`, `auth`, `cart`, `categories`, `chat`, `home`, `invoices` (type + api hóa đơn của khách; admin ở `admin/invoices`), `locations`, `notifications`, `orders`, `payments`, `policies` (trang chính sách tĩnh `/chinh-sach/<slug>`), `products`, `refunds`, `returns`, `reviews`, `shipping`, `store-profile` (type + api thông tin người bán; màn sửa ở `admin/store-profile`), `store` (trang Cửa Hàng `/cua-hang` và trang danh mục `/cua-hang/[slug]` cùng bố cục — `category-store-page.tsx` hiện 3 section cố định từ `GET /store-shelves/categories/<id>` (tất cả các phiên bản = thẻ "Mua" / sản phẩm mới nhất và nổi bật = thẻ sản phẩm kiểu phụ kiện `recommend`; nổi bật = sản phẩm tích "nổi bật" trong form sản phẩm; section rỗng bị ẩn), `shelf-cards.ts` vẽ theo `cardStyle` (thẻ Mua / thẻ lớn ảnh bìa / thẻ nhỏ) và gán `anchor` cho menu mục `StoreSectionNav` (bấm chỉ cuộn, không ghi `#` lên URL); hàng danh mục lấy từ database qua `categories/api.ts`; kệ mẫu tĩnh `store-showcase.ts`; trên `/cua-hang` kệ từ `GET /store-shelves` (admin quản lý ở `/admin/store-shelves`) thay lần lượt kệ mẫu qua `mergeShelves`, thẻ quảng bá chèn theo `position` qua `placeShelfCards` (hàm thuần trong `store/types.ts`, form admin dùng lại), ảnh `public/apple-store` chỉ dùng local), `users`, `wishlist`.
 
 `lib/` hiện có: `api.ts` (thêm `ApiError`, `errorText`, `uploadImage`, `downloadFile`, `realtimeUrl`), `auth-storage.ts`, `browser-storage.ts`, `format.ts` (`money`, `formatDate`, `formatDateTime`, `timeAgo`, `toDateInput`),
-`use-api-query.ts` (`useApiQuery(key, fetcher)` — tải dữ liệu đúng quy ước effect), `use-session.ts`, `realtime.ts` (`useRealtime(type, handler)` — một `EventSource` dùng chung), `message-list.ts` (gộp tin nhắn chat), `chat-events.ts` (`requestOpenChat()` — phát sự kiện `collectly-open-chat` để feature khác mở khung chat mà không import `chat`).
+`use-api-query.ts` (`useApiQuery(key, fetcher)` — tải dữ liệu đúng quy ước effect), `use-debounced-value.ts` (`useDebouncedValue` — ô tìm kiếm, xem trước tiền trễ vài trăm ms), `use-session.ts`, `realtime.ts` (`useRealtime(type, handler)` — một `EventSource` dùng chung), `message-list.ts` (gộp tin nhắn chat), `chat-events.ts` (`requestOpenChat()` — phát sự kiện `collectly-open-chat` để feature khác mở khung chat mà không import `chat`).
 
 `features/admin/` tổ chức như sau:
 
@@ -222,10 +231,13 @@ admin/
 ├── shell/                 # admin-navigation.ts (menu + quyền từng mục), admin-permissions.ts, sidebar, mobile nav, topbar,
 │                          #   chuông thông báo, hooks/useAdminGuard (cho phép admin + staff), useAdminAccess
 ├── components/            # UI KIT ADMIN dùng chung: AdminPageHeader, AdminAlert, AdminTable/Td, StatusTabs, AdminToolbar,
-│                          #   AdminModal, PromptModal, AdminField, AdminBadge, MetaBox, Pagination, SlideOver, form-styles.ts
-│                          #   — màn mới phải dùng lại, không tự vẽ lại
-├── hooks/                 # useAdminList (lọc + phân trang + toQuery), useAdminAction (busy + thông báo)
-└── <màn>/                 # orders, returns, payments (giao dịch + hoàn tiền), products, categories, brands, inventory,
+│                          #   AdminModal, PromptModal, AdminField, AdminBadge, MetaBox, Pagination, SlideOver, form-styles.ts,
+│                          #   VariantSearchBox (ô tìm phiên bản theo tên/SKU để thêm dòng hàng) — màn mới phải dùng lại, không tự vẽ lại
+├── hooks/                 # useAdminList (lọc + phân trang + toQuery), useAdminAction (busy + thông báo), useConfirm,
+│                          #   useVariantSearch (tìm phiên bản có trễ, dùng với VariantSearchBox)
+└── <màn>/                 # orders (+ tạo đơn `/admin/orders/new`, sửa đơn `/admin/orders/edit?id=`), returns, payments (giao dịch + hoàn tiền),
+    │                      #   products (danh sách phân trang server, hàng loạt, nhân bản, Excel), categories, brands, inventory (+ giá vốn),
+    │                      #   purchasing (nhà cung cấp, phiếu nhập `/admin/stock-receipts`), settings (Cài đặt chung),
     │                      #   reviews, coupons, banners, store-shelves, campaigns, media (thư viện ảnh + `LibraryPickButton`/`MediaPickerModal`
     │                      #   để form khác chọn ảnh), shipping, chat, users (khách hàng + nhân viên),
     │                      #   reports (dashboard + báo cáo), activity-logs, cod (đối soát COD)
@@ -303,6 +315,7 @@ Danh sách này để biết đâu là code cũ, **không phải mẫu để b�
 | ------ | ------ | ----------- |
 | Rate limit, job hết hạn đơn, job gửi chiến dịch | Lưu trong bộ nhớ (`Map`, `setInterval`) | Chấp nhận khi chạy 1 instance; khi scale chuyển sang `@nestjs/throttler` + Redis, job có khoá |
 | Realtime (`common/realtime`) | SSE trong bộ nhớ thay cho Socket.io (không thêm thư viện) | Đủ cho 1 instance; khi scale cần Redis pub/sub |
-| Xuất báo cáo | CSV có BOM thay cho file `.xlsx` (không thêm thư viện) | Thêm thư viện xlsx nếu được duyệt |
+| Xuất / nhập Excel | `.xlsx` tự ghi/đọc trong `common/export` (không thêm thư viện): chỉ ô chữ/số, định dạng cơ bản, đọc sheet đầu tiên | Thêm thư viện xlsx nếu cần công thức, nhiều sheet, định dạng phức tạp |
 | Đặt hàng / hoàn kho | Không dùng transaction Mongo (standalone không hỗ trợ); mỗi bước là update có điều kiện, lỗi giữa chừng thì bù trừ (hoàn kho, trả lượt mã) | Dùng transaction khi chạy replica set |
 | Backend `common/` | Chưa có validate env lúc khởi động, global exception filter, health check | Thêm `common/config` (validationSchema), `common/filters`, `GET /api/health` |
+| Phiên đăng nhập (JWT) | Đặt lại mật khẩu / đổi email nhân viên không làm phiên cũ hết hạn (chỉ khoá tài khoản mới chặn ngay vì guard đọc trạng thái từ DB) | Thêm `tokenVersion` vào `users`, ghi vào JWT và kiểm trong guard |

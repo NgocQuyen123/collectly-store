@@ -18,13 +18,15 @@ export class RevenueReportService {
   async build(from: Date, to: Date) {
     const span = to.getTime() - from.getTime();
     const previousFrom = new Date(from.getTime() - span);
-    const [store, current, previous, breakdown, top] = await Promise.all([
-      this.storeProfile.get(),
-      this.analytics.summary(from, to),
-      this.analytics.summary(previousFrom, from),
-      this.analytics.revenueBreakdown(from, to),
-      this.analytics.topProducts(from, to, TOP_PRODUCTS),
-    ]);
+    const [store, current, previous, breakdown, top, profit] =
+      await Promise.all([
+        this.storeProfile.get(),
+        this.analytics.summary(from, to),
+        this.analytics.summary(previousFrom, from),
+        this.analytics.revenueBreakdown(from, to),
+        this.analytics.topProducts(from, to, TOP_PRODUCTS),
+        this.analytics.grossProfit(from, to),
+      ]);
     const sum = (key: 'subtotal' | 'discount' | 'shippingFee') =>
       breakdown.daily.reduce((total, row) => total + row[key], 0);
     return {
@@ -46,6 +48,11 @@ export class RevenueReportService {
         averageOrderValue: current.averageOrderValue,
         previousRevenue: previous.revenue,
         revenueChange: percentChange(current.revenue, previous.revenue),
+        goodsRevenue: profit.goodsRevenue,
+        cost: profit.cost,
+        grossProfit: profit.grossProfit,
+        margin: profit.margin,
+        missingCostItems: profit.missingCostItems,
       },
       byMethod: breakdown.byMethod.map((row) => ({
         method:

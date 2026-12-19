@@ -7,7 +7,21 @@ export type InvoiceSeller = {
   phone: string;
   email: string;
   bankAccount: string;
+  /** Thuế suất GTGT (%); null/không có = hóa đơn không ghi VAT. */
+  vatRate?: number | null;
 };
+
+/** Tách thuế GTGT từ tổng tiền đã gồm thuế (giá bán lẻ niêm yết đã gồm VAT). */
+export type InvoiceVat = { rate: number; beforeTax: number; amount: number };
+
+export function vatBreakdown(
+  total: number,
+  rate: number | null | undefined,
+): InvoiceVat | undefined {
+  if (typeof rate !== 'number' || rate < 0) return undefined;
+  const beforeTax = Math.round((total * 100) / (100 + rate));
+  return { rate, beforeTax, amount: total - beforeTax };
+}
 
 export type InvoiceContent = {
   orderCode: string;
@@ -28,6 +42,8 @@ export type InvoiceContent = {
   couponCode?: string;
   shippingFee: number;
   totalPrice: number;
+  /** Có khi người bán chọn thuế suất GTGT trong "Thông tin người bán". */
+  vat?: InvoiceVat;
 };
 
 export type InvoiceOrder = {
@@ -64,6 +80,7 @@ export function buildInvoiceContent(
   buyerEmail: string,
 ): InvoiceContent {
   const address = order.shippingAddress;
+  const vat = vatBreakdown(order.totalPrice, seller.vatRate);
   const items = order.items.map((item) => ({
     sku: item.sku,
     name: item.name,
@@ -93,6 +110,7 @@ export function buildInvoiceContent(
     couponCode: order.couponCode,
     shippingFee: order.shippingFee ?? 0,
     totalPrice: order.totalPrice,
+    ...(vat ? { vat } : {}),
   };
 }
 

@@ -106,7 +106,26 @@ export type CustomerOrderDetail = Order & {
   canPay: boolean;
   canReview: boolean;
   canReturn: boolean;
+  /** Còn sửa được người nhận / địa chỉ / ghi chú (đơn chưa "Đang giao"). */
+  canEdit?: boolean;
+  /** `pickup` = nhận tại cửa hàng. */
+  deliveryMethod?: "shipping" | "pickup";
   returnDeadline?: string;
+};
+
+/** Khách sửa thông tin nhận hàng. */
+export type CustomerEditInput = { shippingAddress?: OrderAddress; note?: string };
+
+/** Kết quả xem trước / sau khi sửa: thay đổi gì, tổng cũ → mới. */
+export type CustomerEditSummary = {
+  changes: string[];
+  subtotal: number;
+  discount: number;
+  shippingFee: number;
+  oldTotal: number;
+  total: number;
+  refund: number;
+  cancelWaybill: boolean;
 };
 
 /** Có hóa đơn khi đơn đã thu đủ tiền và không bị huỷ. */

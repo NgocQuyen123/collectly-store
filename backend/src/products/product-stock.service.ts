@@ -66,6 +66,21 @@ export class ProductStockService {
     }
   }
 
+  /** Tồn kho hiện tại theo `productId:sku` (dùng để biết biến thể nào vừa xuống dưới ngưỡng). */
+  async stockOf(lines: { productId: string; sku: string }[]) {
+    const ids = [...new Set(lines.map((line) => line.productId))].filter((id) =>
+      isValidObjectId(id),
+    );
+    const found = await this.products
+      .find({ _id: { $in: ids } }, { variants: 1 })
+      .lean();
+    const stock = new Map<string, number>();
+    for (const product of found)
+      for (const variant of product.variants)
+        stock.set(`${product._id.toString()}:${variant.sku}`, variant.stock);
+    return stock;
+  }
+
   /** Nhập hàng / điều chỉnh tồn kho; từ chối nếu kết quả âm (UC26 2a). Trả tồn kho mới. */
   async adjust(productId: string, sku: string, delta: number) {
     if (!isValidObjectId(productId))

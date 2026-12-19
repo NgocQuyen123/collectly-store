@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import type { Category } from "@/features/categories/types";
+import { useConfirm } from "../../hooks/useConfirm";
 import { deleteAdminCategory, getAdminCategories } from "../api";
 
 const errorMessage = (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback);
 
 /** Danh sách danh mục admin: tải, xóa, mở form sửa, thông báo. */
 export function useAdminCategories(shouldLoad: boolean) {
+  const { confirm, dialog } = useConfirm();
   const [categories, setCategories] = useState<Category[]>([]);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deletingId, setDeletingId] = useState("");
@@ -41,7 +43,13 @@ export function useAdminCategories(shouldLoad: boolean) {
   }
 
   async function remove(category: Category) {
-    if (!window.confirm(`Xóa danh mục “${category.name}”?`)) return;
+    const ok = await confirm({
+      title: "Xóa danh mục",
+      message: `Xóa danh mục “${category.name}”?`,
+      confirmLabel: "Xóa",
+      danger: true,
+    });
+    if (!ok) return;
     setDeletingId(category._id);
     resetMessages();
     try {
@@ -60,6 +68,7 @@ export function useAdminCategories(shouldLoad: boolean) {
   }
 
   return {
+    dialog,
     categories,
     loading,
     error,

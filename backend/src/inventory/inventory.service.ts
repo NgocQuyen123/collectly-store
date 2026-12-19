@@ -1,18 +1,22 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { parsePagination } from '../common/query/pagination';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   ProductStockService,
   type StockLine,
 } from '../products/product-stock.service';
+import { StoreSettingsService } from '../settings/store-settings.service';
 import { UsersService } from '../users/users.service';
+import { crossedLowStock } from './cost';
 import {
   AdjustStockDto,
   InventoryLogQueryDto,
   InventoryQueryDto,
+  SetCostDto,
 } from './dto/inventory.dto';
+import { InventoryCostService } from './inventory-cost.service';
 import {
   INVENTORY_LOG_TYPES,
   InventoryLog,
@@ -21,33 +25,40 @@ import {
 } from './schemas/inventory-log.schema';
 
 export type InventoryLine = StockLine & { name: string };
+export type ReceiptLine = InventoryLine & { unitCost: number };
 
 /**
  * Cổng duy nhất thay đổi tồn kho: trừ/hoàn khi đặt/huỷ đơn, nhập hàng, điều chỉnh.
- * Mỗi thay đổi đều ghi `inventory_logs` để đối chiếu.
+ * Mỗi thay đổi đều ghi `inventory_logs` để đối chiếu; xuống dưới ngưỡng thì báo nhân viên.
  */
 @Injectable()
 export class InventoryService {
+  private readonly logger = new Logger(InventoryService.name);
+
   constructor(
     @InjectModel(InventoryLog.name)
     private readonly logs: Model<InventoryLogDocument>,
     private readonly stock: ProductStockService,
-    private readonly config: ConfigService,
+    private readonly costs: InventoryCostService,
+    private readonly settings: StoreSettingsService,
+    private readonly notifications: NotificationsService,
     private readonly users: UsersService,
   ) {}
 
-  get lowStockThreshold() {
-    const value = Number(this.config.get<string>('LOW_STOCK_THRESHOLD') || 5);
-    return Number.isInteger(value) && value >= 0 ? value : 5;
-  }
-
-  overview(query: InventoryQueryDto) {
-    return this.stock.overview({
+  async overview(query: InventoryQueryDto) {
+    const { lowStockThreshold } = await this.settings.get();
+    const page = await this.stock.overview({
       search: query.search,
       lowOnly: query.lowOnly === 'true',
-      threshold: this.lowStockThreshold,
+      threshold: lowStockThreshold,
       page: query.page,
     });
+    const rows = page.data as { sku: string }[];
+    const costs = await this.costs.costsFor(rows.map((row) => row.sku));
+    return {
+      ...page,
+      data: rows.map((row) => ({ ...row, costPrice: costs.get(row.sku) })),
+    };
   }
 
   /** Nhập hàng / điều chỉnh tồn kho (UC26). */
@@ -71,7 +82,71 @@ export class InventoryService {
       actorId: new Types.ObjectId(actorId),
       actorName: actor?.name,
     });
+    if (dto.quantity < 0) {
+      void this.alertLowStock([
+        {
+          name: result.productName,
+          sku: dto.sku,
+          before: result.stock - dto.quantity,
+          after: result.stock,
+        },
+      ]);
+    }
     return result;
+  }
+
+  /** Đặt giá vốn tay cho một SKU (hàng tồn từ trước khi có phiếu nhập). */
+  async setCost(dto: SetCostDto, actorId: string) {
+    const actor = await this.users.findAccessById(actorId);
+    return this.costs.setCost(
+      dto.productId,
+      dto.sku,
+      dto.costPrice,
+      actor?.name,
+    );
+  }
+
+  /** Giá vốn hiện tại theo SKU, để chụp vào dòng hàng của đơn và tính lãi. */
+  costsFor(skus: string[]) {
+    return this.costs.costsFor(skus);
+  }
+
+  /**
+   * Nhập hàng theo phiếu nhập: cộng tồn kho, tính lại giá vốn bình quân, ghi nhật ký kho.
+   * Dòng lỗi (SKU không tồn tại) dừng phiếu; các dòng trước đó đã được cộng — phiếu nhập kiểm tra SKU trước khi gọi.
+   */
+  async receive(lines: ReceiptLine[], reference: string, actorId: string) {
+    const actor = await this.users.findAccessById(actorId);
+    const results: { sku: string; stock: number; costPrice: number }[] = [];
+    for (const line of lines) {
+      const result = await this.stock.adjust(
+        line.productId,
+        line.sku,
+        line.quantity,
+      );
+      const costPrice = await this.costs.applyReceipt(
+        line.productId,
+        line.sku,
+        result.stock - line.quantity,
+        line.quantity,
+        line.unitCost,
+        actor?.name,
+      );
+      await this.logs.create({
+        productId: new Types.ObjectId(line.productId),
+        productName: result.productName,
+        sku: line.sku,
+        change: line.quantity,
+        stockAfter: result.stock,
+        type: 'import',
+        note: `Phiếu nhập ${reference}`,
+        reference,
+        actorId: new Types.ObjectId(actorId),
+        actorName: actor?.name,
+      });
+      results.push({ sku: line.sku, stock: result.stock, costPrice });
+    }
+    return results;
   }
 
   async listLogs(query: InventoryLogQueryDto) {
@@ -97,12 +172,17 @@ export class InventoryService {
   }
 
   /** Trừ tồn kho khi tạo đơn (nguyên tử, tự hoàn khi thiếu hàng). */
-  async reserveForOrder(lines: InventoryLine[], orderCode: string) {
+  async reserveForOrder(
+    lines: InventoryLine[],
+    orderCode: string,
+    note = 'Đặt hàng',
+  ) {
     await this.stock.decrease(lines);
-    await this.record(lines, -1, 'order', orderCode, 'Đặt hàng');
+    await this.record(lines, -1, 'order', orderCode, note);
+    void this.checkAfterDecrease(lines);
   }
 
-  /** Hoàn tồn kho khi huỷ đơn / hết hạn thanh toán / nhận lại hàng hoàn. */
+  /** Hoàn tồn kho khi huỷ đơn / hết hạn thanh toán / nhận lại hàng hoàn / bớt hàng khỏi đơn. */
   async releaseForOrder(
     lines: InventoryLine[],
     orderCode: string,
@@ -111,6 +191,51 @@ export class InventoryService {
   ) {
     await this.stock.increase(lines, true);
     await this.record(lines, 1, type, orderCode, note);
+  }
+
+  private async checkAfterDecrease(lines: InventoryLine[]) {
+    try {
+      const current = await this.stock.stockOf(lines);
+      await this.alertLowStock(
+        lines.flatMap((line) => {
+          const after = current.get(`${line.productId}:${line.sku}`);
+          return after === undefined
+            ? []
+            : [
+                {
+                  name: line.name,
+                  sku: line.sku,
+                  before: after + line.quantity,
+                  after,
+                },
+              ];
+        }),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not check low stock: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /** Báo nhân viên khi phiên bản vừa xuống tới ngưỡng "sắp hết" (tắt được trong Cài đặt). */
+  private async alertLowStock(
+    items: { name: string; sku: string; before: number; after: number }[],
+  ) {
+    const { lowStockAlert, lowStockThreshold } = await this.settings.get();
+    if (!lowStockAlert) return;
+    for (const item of items) {
+      if (!crossedLowStock(item.before, item.after, lowStockThreshold))
+        continue;
+      await this.notifications
+        .notifyStaff({
+          type: 'system',
+          title: item.after > 0 ? 'Sắp hết hàng' : 'Đã hết hàng',
+          body: `${item.name} (${item.sku}) còn ${item.after} sản phẩm.`,
+          link: `/admin/inventory?search=${encodeURIComponent(item.sku)}`,
+        })
+        .catch(() => undefined);
+    }
   }
 
   private async record(

@@ -116,7 +116,12 @@ export function ReturnRequestPage() {
       )}
       {form.error && <ErrorMessage>{form.error}</ErrorMessage>}
       <div>
-        <button type="button" className="button button-primary" disabled={form.saving} onClick={() => void form.submit()}>
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={form.saving}
+          onClick={() => void form.submit()}
+        >
           {form.saving ? "Đang gửi…" : "Gửi yêu cầu"}
         </button>
       </div>

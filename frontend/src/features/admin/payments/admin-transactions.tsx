@@ -51,8 +51,8 @@ export function AdminTransactions() {
         placeholder="Mã GD, mã đơn, nội dung…"
         filters={
           <>
-            <input className={`${adminFieldClassName} w-auto`} type="date" aria-label="Từ ngày" value={list.filters.from} onChange={(event) => list.setFilter({ from: event.target.value })} />
-            <input className={`${adminFieldClassName} w-auto`} type="date" aria-label="Đến ngày" value={list.filters.to} onChange={(event) => list.setFilter({ to: event.target.value })} />
+            <input className={`${adminFieldClassName} !w-auto`} type="date" aria-label="Từ ngày" value={list.filters.from} onChange={(event) => list.setFilter({ from: event.target.value })} />
+            <input className={`${adminFieldClassName} !w-auto`} type="date" aria-label="Đến ngày" value={list.filters.to} onChange={(event) => list.setFilter({ to: event.target.value })} />
           </>
         }
       />

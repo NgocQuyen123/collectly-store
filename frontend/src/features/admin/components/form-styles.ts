@@ -18,4 +18,7 @@ export const adminDangerButtonClassName =
 /** Liên kết thao tác nhỏ dưới tên dòng (row actions kiểu WordPress). */
 export const adminRowActionClassName = "cursor-pointer text-[12px] text-[#2271b1] hover:text-[#135e96] hover:underline";
 
+/** Liên kết thao tác xoá (đỏ) cùng cỡ với `adminRowActionClassName`. */
+export const adminDeleteLinkClassName = "cursor-pointer text-[12px] text-[#d63638] hover:text-[#a00] hover:underline";
+
 export const adminLabelClassName = "mb-1 block text-[13px] font-semibold text-[#1d2327]";

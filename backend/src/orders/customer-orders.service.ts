@@ -14,12 +14,20 @@ import {
   CustomerOrdersQueryDto,
 } from './dto/customer-order.dto';
 import { OrderCancellationService } from './order-cancellation.service';
-import { CUSTOMER_CANCELLABLE, ORDER_STATUS_LABELS } from './order-status';
+import { withoutCosts } from './order-costs';
+import {
+  CUSTOMER_CANCELLABLE,
+  EDITABLE_STATUSES,
+  ORDER_STATUS_LABELS,
+} from './order-status';
 import { Order, OrderDocument } from './schemas/order.schema';
 
 const RETURN_WINDOW_DAYS = 7;
 const CUSTOMER_HIDDEN_FIELDS =
-  '-metadata -sepayTransactionId -manualReviewReason -codRemittance';
+  '-metadata -sepayTransactionId -manualReviewReason -codRemittance -items.costPrice';
+/** Trường của dòng hàng khách được xem (không có giá vốn). */
+const CUSTOMER_ITEM_FIELDS =
+  'items.productId items.sku items.name items.price items.quantity items.weight items.color items.storage items.image';
 
 /** Đơn hàng của tôi (UC16, UC17): danh sách, chi tiết + hành trình, tự huỷ. */
 @Injectable()
@@ -67,7 +75,7 @@ export class CustomerOrdersService {
       this.orders
         .find(filter)
         .select(
-          'code items totalPrice status paymentMethod paymentStatus createdAt expiresAt',
+          `code ${CUSTOMER_ITEM_FIELDS} totalPrice status paymentMethod paymentStatus createdAt expiresAt`,
         )
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -101,6 +109,7 @@ export class CustomerOrdersService {
       ...order,
       statusLabel: ORDER_STATUS_LABELS[order.status],
       canCancel: CUSTOMER_CANCELLABLE.includes(order.status),
+      canEdit: EDITABLE_STATUSES.includes(order.status),
       canPay:
         order.status === 'awaiting_payment' &&
         order.paymentStatus === 'pending',
@@ -127,7 +136,7 @@ export class CustomerOrdersService {
         'Vui lòng nhập tài khoản ngân hàng để nhận tiền hoàn.',
       );
     }
-    return this.cancellation.cancel(
+    const cancelled = await this.cancellation.cancel(
       { _id: order._id, userId: new Types.ObjectId(userId) },
       {
         by: 'customer',
@@ -136,6 +145,7 @@ export class CustomerOrdersService {
         refundAccount: dto.refundAccount,
       },
     );
+    return withoutCosts(cancelled);
   }
 
   private async findMine(userId: string, id: string) {

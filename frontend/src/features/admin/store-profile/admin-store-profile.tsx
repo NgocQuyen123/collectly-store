@@ -1,5 +1,6 @@
 "use client";
 
+import { VAT_RATES } from "@/features/store-profile/types";
 import { AdminAlert } from "../components/admin-alert";
 import { AdminField } from "../components/admin-field";
 import { AdminPageHeader } from "../components/admin-page-header";
@@ -53,7 +54,31 @@ export function AdminStoreProfile() {
                 />
               </AdminField>
             ))}
+            <AdminField
+              label="Thuế suất GTGT"
+              hint="Giá bán đã gồm thuế. Chọn thuế suất để hóa đơn ghi thêm tiền trước thuế và tiền thuế GTGT."
+            >
+              <select
+                className={adminFieldClassName}
+                value={
+                  form.value.vatRate === null || form.value.vatRate === undefined ? "" : String(form.value.vatRate)
+                }
+                onChange={(event) =>
+                  form.set({ vatRate: event.target.value === "" ? null : Number(event.target.value) })
+                }
+              >
+                <option value="">Không ghi thuế GTGT</option>
+                {VAT_RATES.map((rate) => (
+                  <option key={rate} value={rate}>
+                    {rate}%
+                  </option>
+                ))}
+              </select>
+            </AdminField>
           </div>
+          <p className="text-[12px] text-[#646970]">
+            Hóa đơn ở đây là hóa đơn bán hàng của cửa hàng, chưa phải hóa đơn điện tử gửi cơ quan thuế.
+          </p>
           <button type="submit" className={adminPrimaryButtonClassName} disabled={form.action.busy}>
             {form.action.busy ? "Đang lưu…" : "Lưu thông tin"}
           </button>

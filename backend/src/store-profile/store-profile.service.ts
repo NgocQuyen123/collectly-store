@@ -25,6 +25,7 @@ export class StoreProfileService {
       phone: saved?.phone ?? '',
       email: saved?.email ?? '',
       bankAccount: saved?.bankAccount ?? '',
+      vatRate: typeof saved?.vatRate === 'number' ? saved.vatRate : null,
     };
   }
 

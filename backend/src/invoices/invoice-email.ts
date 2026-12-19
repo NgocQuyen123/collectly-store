@@ -34,6 +34,12 @@ export function buildInvoiceEmail(
       ? [['Giảm giá', `-${money(content.discount)}`] as [string, string]]
       : []),
     ['Phí vận chuyển', money(content.shippingFee)],
+    ...(content.vat
+      ? ([
+          ['Tiền trước thuế GTGT', money(content.vat.beforeTax)],
+          [`Thuế GTGT (${content.vat.rate}%)`, money(content.vat.amount)],
+        ] as [string, string][])
+      : []),
     ['Tổng cộng tiền thanh toán', money(content.totalPrice)],
   ];
   const { seller, buyer } = content;

@@ -12,6 +12,11 @@ export type RevenueReport = {
     averageOrderValue: number;
     previousRevenue: number;
     revenueChange: number | null;
+    goodsRevenue: number;
+    cost: number;
+    grossProfit: number;
+    margin: number;
+    missingCostItems: number;
   };
   byMethod: { method: string; orders: number; revenue: number }[];
   daily: { date: string; orders: number; subtotal: number; discount: number; shippingFee: number; revenue: number }[];
@@ -67,6 +72,10 @@ export function revenueReportHtml(report: RevenueReport, from: string, to: strin
     ["Giá trị trung bình mỗi đơn", `${num(k.averageOrderValue)} đ`],
     ["Doanh thu kỳ trước (cùng độ dài)", `${num(k.previousRevenue)} đ`],
     ["Tăng / giảm so với kỳ trước", change],
+    ["Doanh thu hàng hoá (sau giảm giá)", `${num(k.goodsRevenue)} đ`],
+    ["Trừ: giá vốn hàng bán", `${num(k.cost)} đ`],
+    ["LÃI GỘP", `<b>${num(k.grossProfit)} đ</b>`],
+    ["Biên lãi gộp", `${k.margin}%`],
   ];
   const sumRows = summary
     .map(
@@ -106,7 +115,9 @@ export function revenueReportHtml(report: RevenueReport, from: string, to: strin
 
 <h3>I. Tổng hợp chỉ tiêu</h3>
 <table><thead><tr><th>STT</th><th>Chỉ tiêu</th><th>Giá trị</th></tr></thead><tbody>${sumRows}</tbody></table>
-<p class="note">Doanh thu thực thu = đơn đã thanh toán (chuyển khoản đã nhận hoặc COD đã giao), không tính đơn huỷ / hoàn; đơn tính theo ngày đặt. Đơn vị: VND.</p>
+<p class="note">Doanh thu thực thu = đơn đã thanh toán (chuyển khoản đã nhận hoặc COD đã giao), không tính đơn huỷ / hoàn; đơn tính theo ngày đặt. Lãi gộp = tiền hàng sau giảm giá − giá vốn lúc bán (không gồm phí vận chuyển).${
+  k.missingCostItems ? ` <b>Có ${num(k.missingCostItems)} sản phẩm bán ra chưa có giá vốn nên lãi gộp đang cao hơn thực tế.</b>` : ""
+} Đơn vị: VND.</p>
 
 <h3>II. Doanh thu theo phương thức thanh toán</h3>
 <table><thead><tr><th>Phương thức</th><th>Số đơn</th><th>Doanh thu (đ)</th><th>Tỷ trọng</th></tr></thead><tbody>${methodRows}

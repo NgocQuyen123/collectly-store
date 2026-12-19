@@ -3,7 +3,14 @@ import type { RefundAccount } from "@/features/orders/types";
 export type ReturnStatus = "pending" | "approved" | "rejected" | "received" | "completed" | "cancelled";
 export type ReturnType = "refund" | "exchange";
 
-export type ReturnItem = { productId: string; sku: string; name: string; price: number; quantity: number; image?: string };
+export type ReturnItem = {
+  productId: string;
+  sku: string;
+  name: string;
+  price: number;
+  quantity: number;
+  image?: string;
+};
 
 export type ReturnRequest = {
   _id: string;
@@ -62,4 +69,7 @@ export const RETURN_STATUS_BADGE: Record<ReturnStatus, string> = {
   cancelled: "badge-red",
 };
 
-export const RETURN_TYPE_LABELS: Record<ReturnType, string> = { refund: "Trả hàng hoàn tiền", exchange: "Đổi sản phẩm" };
+export const RETURN_TYPE_LABELS: Record<ReturnType, string> = {
+  refund: "Trả hàng hoàn tiền",
+  exchange: "Đổi sản phẩm",
+};

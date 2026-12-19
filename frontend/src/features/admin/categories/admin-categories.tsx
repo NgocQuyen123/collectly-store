@@ -32,6 +32,7 @@ export function AdminCategories({ initialMode = "list" }: { initialMode?: "list"
 
   return (
     <div className="w-full">
+      {state.dialog}
       <div className="mb-6 flex items-center gap-3 border-b border-[#c3c4c7] pb-4">
         <h1 className="text-[23px] font-normal">Tất cả danh mục</h1>
         <Link

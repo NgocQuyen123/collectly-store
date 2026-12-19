@@ -17,11 +17,12 @@ const STATE_TEXT: Record<CodState, string> = { pending: "Chưa nhận tiền", m
 
 /** Đối soát tiền thu hộ (COD) với ViettelPost. */
 export function AdminCod() {
-  const { list, action, result, record, undo } = useAdminCod();
+  const { list, action, result, record, undo, dialog } = useAdminCod();
   const page = list.data;
 
   return (
     <div className="w-full">
+      {dialog}
       <AdminPageHeader
         title="Đối soát COD"
         description="So tiền ViettelPost chuyển về với tiền phải thu của các đơn COD đã giao. Nếu bảng kê đã trừ cước, đơn sẽ hiện là lệch tiền."

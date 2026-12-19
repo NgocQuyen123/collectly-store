@@ -16,7 +16,14 @@ export function ChangePasswordPage() {
         </label>
         <label className="field">
           <span className="field-label">Mật khẩu mới</span>
-          <input className="input" name="newPassword" type="password" autoComplete="new-password" required minLength={8} />
+          <input
+            className="input"
+            name="newPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+          />
           <span className="field-hint">Tối thiểu 8 ký tự, gồm cả chữ và số.</span>
         </label>
         <label className="field">

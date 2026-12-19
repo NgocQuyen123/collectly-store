@@ -3,27 +3,32 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ErrorMessage, InfoMessage, LoadingMessage } from "@/components/feedback";
+import { ErrorMessage, InfoMessage, LoadingMessage, SuccessMessage } from "@/components/feedback";
 import { formatDateTime, money } from "@/lib/format";
 import { CancelOrderModal } from "./components/cancel-order-modal";
+import { EditDeliveryModal } from "./components/edit-delivery-modal";
 import { OrderItems } from "./components/order-items";
 import { OrderProgress, OrderTimeline } from "./components/order-timeline";
 import { ReorderNotice } from "./components/reorder-notice";
+import { editResultText, isPickupOrder } from "./edit-delivery-model";
 import { useMyOrder } from "./hooks/useMyOrder";
 import { useReorder } from "./hooks/useReorder";
 import { ORDER_STATUS_BADGE, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from "./order-labels";
 import { canInvoice } from "./types";
 
-/** Chi tiết đơn của tôi (UC17): tiến trình, hành trình vận đơn, huỷ đơn, thanh toán lại, đổi trả. */
+/** Chi tiết đơn của tôi (UC17): tiến trình, hành trình vận đơn, sửa thông tin nhận, huỷ đơn, thanh toán lại. */
 export function MyOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { data: order, error, reload } = useMyOrder(id);
+  const { data: order, error, reload, setData } = useMyOrder(id);
   const [cancelling, setCancelling] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [edited, setEdited] = useState("");
   const again = useReorder(id);
 
   if (error) return <ErrorMessage>{error}</ErrorMessage>;
   if (!order) return <LoadingMessage label="Đang tải đơn hàng…" />;
   const address = order.shippingAddress;
+  const pickup = isPickupOrder(order);
 
   return (
     <div className="stack">
@@ -59,12 +64,22 @@ export function MyOrderDetailPage() {
             Thanh toán ngay
           </Link>
         )}
+        {order.canEdit && (
+          <button type="button" className="button button-outline" onClick={() => setEditing(true)}>
+            Sửa thông tin nhận hàng
+          </button>
+        )}
         {order.canCancel && (
           <button type="button" className="button button-outline" onClick={() => setCancelling(true)}>
             Huỷ đơn
           </button>
         )}
-        <button type="button" className="button button-outline" disabled={again.busy} onClick={() => void again.reorder()}>
+        <button
+          type="button"
+          className="button button-outline"
+          disabled={again.busy}
+          onClick={() => void again.reorder()}
+        >
           {again.busy ? "Đang thêm…" : "Mua lại"}
         </button>
         {canInvoice(order) && (
@@ -73,6 +88,7 @@ export function MyOrderDetailPage() {
           </Link>
         )}
       </div>
+      {edited && <SuccessMessage>{edited}</SuccessMessage>}
       {again.error && <ErrorMessage>{again.error}</ErrorMessage>}
       {again.result && <ReorderNotice result={again.result} />}
 
@@ -115,12 +131,14 @@ export function MyOrderDetailPage() {
       </section>
 
       <section className="card card-padded">
-        <h2 className="card-title">Giao hàng</h2>
+        <h2 className="card-title">{pickup ? "Nhận tại cửa hàng" : "Giao hàng"}</h2>
         <p>
           <strong>{address.receiver}</strong> · {address.phone}
         </p>
-        <p className="muted">{[address.detail, address.wardName, address.provinceName].filter(Boolean).join(", ")}</p>
-        {order.shipping?.serviceName && <p className="small muted">Dịch vụ: {order.shipping.serviceName}</p>}
+        {!pickup && (
+          <p className="muted">{[address.detail, address.wardName, address.provinceName].filter(Boolean).join(", ")}</p>
+        )}
+        {!pickup && order.shipping?.serviceName && <p className="small muted">Dịch vụ: {order.shipping.serviceName}</p>}
         {order.shipment?.trackingCode && (
           <p className="small">
             Mã vận đơn ViettelPost: <strong>{order.shipment.trackingCode}</strong>
@@ -134,6 +152,17 @@ export function MyOrderDetailPage() {
         <OrderTimeline order={order} />
       </section>
 
+      {editing && (
+        <EditDeliveryModal
+          order={order}
+          onClose={() => setEditing(false)}
+          onDone={(result) => {
+            setEditing(false);
+            setData(result.order);
+            setEdited(editResultText(result));
+          }}
+        />
+      )}
       {cancelling && (
         <CancelOrderModal
           order={order}

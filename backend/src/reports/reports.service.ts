@@ -4,7 +4,6 @@ import {
   NotFoundException,
   StreamableFile,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { toCsv } from '../common/export/csv';
 import { toXlsx } from '../common/export/xlsx';
 import { revenueReportXlsx } from './revenue-report-sheet';
@@ -12,6 +11,7 @@ import { parseDate } from '../common/query/pagination';
 import { OrderAnalyticsService } from '../orders/order-analytics.service';
 import { PaymentTransactionsService } from '../payments/payment-transactions.service';
 import { ProductStockService } from '../products/product-stock.service';
+import { StoreSettingsService } from '../settings/store-settings.service';
 import { UsersService } from '../users/users.service';
 import {
   DashboardQueryDto,
@@ -32,15 +32,13 @@ export class ReportsService {
     private readonly transactions: PaymentTransactionsService,
     private readonly stock: ProductStockService,
     private readonly users: UsersService,
-    private readonly config: ConfigService,
+    private readonly settings: StoreSettingsService,
     private readonly revenue: RevenueReportService,
   ) {}
 
   async dashboard(query: DashboardQueryDto) {
     const range = rangeOf(query.range ?? 'month', new Date());
-    const threshold = Number(
-      this.config.get<string>('LOW_STOCK_THRESHOLD') || 5,
-    );
+    const { lowStockThreshold: threshold } = await this.settings.get();
     const [
       current,
       previous,
@@ -50,6 +48,8 @@ export class ReportsService {
       newCustomers,
       previousCustomers,
       freeShipping,
+      profit,
+      previousProfit,
     ] = await Promise.all([
       this.analytics.summary(range.from, range.to),
       this.analytics.summary(range.previousFrom, range.from),
@@ -59,6 +59,8 @@ export class ReportsService {
       this.users.countNewCustomers(range.from, range.to),
       this.users.countNewCustomers(range.previousFrom, range.from),
       this.analytics.freeShippingStats(range.from, range.to),
+      this.analytics.grossProfit(range.from, range.to),
+      this.analytics.grossProfit(range.previousFrom, range.from),
     ]);
     return {
       range: {
@@ -90,6 +92,12 @@ export class ReportsService {
         cancelled: {
           value: current.cancelled,
           change: percentChange(current.cancelled, previous.cancelled),
+        },
+        grossProfit: {
+          value: profit.grossProfit,
+          change: percentChange(profit.grossProfit, previousProfit.grossProfit),
+          margin: profit.margin,
+          missingCostItems: profit.missingCostItems,
         },
       },
       byStatus: current.byStatus,

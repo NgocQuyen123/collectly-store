@@ -9,6 +9,10 @@ export const REFUND_SOURCES = [
   'return',
   'overpaid',
   'late_payment',
+  /** Admin tạo tay: bồi thường, hoàn một phần… */
+  'manual',
+  /** Sửa đơn đã thanh toán làm tổng tiền giảm → hoàn phần chênh lệch. */
+  'adjustment',
 ] as const;
 export type RefundSource = (typeof REFUND_SOURCES)[number];
 
@@ -40,6 +44,8 @@ export class Refund {
   status: 'pending' | 'completed';
   @Prop({ trim: true }) transactionRef?: string;
   @Prop({ trim: true }) note?: string;
+  /** Người tạo yêu cầu (với yêu cầu admin tạo tay). */
+  @Prop() createdBy?: string;
   @Prop() processedBy?: string;
   @Prop() processedAt?: Date;
 

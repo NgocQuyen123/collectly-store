@@ -54,6 +54,10 @@ export class OrderWaybillService {
 
   async create(id: string, dto: CreateWaybillDto, actorId: string) {
     const order = await this.transitions.findOrThrow(id);
+    if (order.deliveryMethod === 'pickup')
+      throw new ConflictException(
+        'Đơn khách nhận tại cửa hàng, không cần tạo vận đơn.',
+      );
     if (order.status !== 'confirmed')
       throw new ConflictException('Chỉ tạo vận đơn cho đơn đã xác nhận.');
     if (order.shipment?.trackingCode)

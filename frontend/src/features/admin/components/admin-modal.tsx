@@ -17,6 +17,15 @@ const openModals: symbol[] = [];
 /** Hộp thoại kiểu WordPress (thông báo xác nhận, form nhỏ). */
 export function AdminModal({ title, onClose, children, footer, wide }: AdminModalProps) {
   const titleId = useId();
+  useEffect(() => {
+    // Khoá cuộn trang nền khi hộp thoại đang mở.
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
   const close = useEffectEvent(() => onClose());
   useEffect(() => {
     const id = Symbol("admin-modal");

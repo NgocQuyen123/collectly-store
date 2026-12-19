@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatDateTime, money } from "@/lib/format";
 import { MetaBox } from "../../components/meta-box";
 import { METHOD_TEXT, PAYMENT_TEXT } from "../order-labels";
-import type { AdminOrderDetail } from "../types";
+import { CHANNEL_TEXT, type AdminOrderDetail } from "../types";
 import { InfoRow } from "./info-row";
 
 /** Cột phải trang chi tiết: khách hàng, giao hàng, thanh toán, vận chuyển. */
@@ -10,6 +10,7 @@ export function OrderSideBoxes({ order }: { order: AdminOrderDetail }) {
   const address = order.shippingAddress;
   const shipment = order.shipment;
   const remittance = order.codRemittance;
+  const pickup = order.deliveryMethod === "pickup";
   return (
     <>
       <MetaBox title="Khách hàng">
@@ -26,14 +27,22 @@ export function OrderSideBoxes({ order }: { order: AdminOrderDetail }) {
         )}
       </MetaBox>
 
-      <MetaBox title="Địa chỉ giao hàng">
+      <MetaBox title={pickup ? "Nhận tại cửa hàng" : "Địa chỉ giao hàng"}>
         <div className="font-medium">
           {address.receiver} · {address.phone}
         </div>
-        <div className="text-[#50575e]">
-          {[address.detail, address.wardName, address.provinceName].filter(Boolean).join(", ")}
-        </div>
-        {order.note && <div className="mt-2 text-[#50575e]">Ghi chú của khách: {order.note}</div>}
+        {!pickup && (
+          <div className="text-[#50575e]">
+            {[address.detail, address.wardName, address.provinceName].filter(Boolean).join(", ")}
+          </div>
+        )}
+        {order.channel && order.channel !== "web" && (
+          <div className="mt-2 text-[#50575e]">
+            Đơn tạo tay qua {CHANNEL_TEXT[order.channel]}
+            {order.createdBy ? ` bởi ${order.createdBy}` : ""}
+          </div>
+        )}
+        {order.note && <div className="mt-2 text-[#50575e]">Ghi chú: {order.note}</div>}
       </MetaBox>
 
       <MetaBox title="Thanh toán">
@@ -46,24 +55,26 @@ export function OrderSideBoxes({ order }: { order: AdminOrderDetail }) {
         )}
         {order.sepayTransactionId && <InfoRow label="Mã giao dịch">{order.sepayTransactionId}</InfoRow>}
         {order.referenceCode && <InfoRow label="Mã tham chiếu">{order.referenceCode}</InfoRow>}
-        {order.paymentMethod === "cod" && (
+        {order.paymentMethod === "cod" && !pickup && (
           <InfoRow label="ViettelPost đã chuyển">
             {remittance ? `${money.format(remittance.amount)} · ${formatDateTime(remittance.remittedAt)}` : "Chưa"}
           </InfoRow>
         )}
       </MetaBox>
 
-      <MetaBox title="Vận chuyển">
-        <InfoRow label="Dịch vụ">{order.shipping?.serviceName ?? order.shipping?.serviceCode ?? "—"}</InfoRow>
-        <InfoRow label="Mã vận đơn">{shipment?.trackingCode ?? "—"}</InfoRow>
-        {shipment?.statusName && <InfoRow label="Trạng thái VTP">{shipment.statusName}</InfoRow>}
-        {shipment?.fee ? <InfoRow label="Cước ViettelPost">{money.format(shipment.fee)}</InfoRow> : null}
-        {order.totalWeight ? <InfoRow label="Khối lượng">{order.totalWeight} g</InfoRow> : null}
-        {order.deliveredAt && <InfoRow label="Giao lúc">{formatDateTime(order.deliveredAt)}</InfoRow>}
-        {shipment?.cancelledTrackingCodes?.length ? (
-          <InfoRow label="Vận đơn đã huỷ">{shipment.cancelledTrackingCodes.join(", ")}</InfoRow>
-        ) : null}
-      </MetaBox>
+      {!pickup && (
+        <MetaBox title="Vận chuyển">
+          <InfoRow label="Dịch vụ">{order.shipping?.serviceName ?? order.shipping?.serviceCode ?? "—"}</InfoRow>
+          <InfoRow label="Mã vận đơn">{shipment?.trackingCode ?? "—"}</InfoRow>
+          {shipment?.statusName && <InfoRow label="Trạng thái VTP">{shipment.statusName}</InfoRow>}
+          {shipment?.fee ? <InfoRow label="Cước ViettelPost">{money.format(shipment.fee)}</InfoRow> : null}
+          {order.totalWeight ? <InfoRow label="Khối lượng">{order.totalWeight} g</InfoRow> : null}
+          {order.deliveredAt && <InfoRow label="Giao lúc">{formatDateTime(order.deliveredAt)}</InfoRow>}
+          {shipment?.cancelledTrackingCodes?.length ? (
+            <InfoRow label="Vận đơn đã huỷ">{shipment.cancelledTrackingCodes.join(", ")}</InfoRow>
+          ) : null}
+        </MetaBox>
+      )}
     </>
   );
 }

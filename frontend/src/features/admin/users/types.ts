@@ -25,6 +25,21 @@ export type UserPage = { data: AdminUser[]; total: number; page: number; limit: 
 
 export type StaffInput = { name: string; email: string; password: string; permissions: StaffPermission[] };
 
-export const ROLE_TEXT: Record<UserRole, string> = { customer: "Khách hàng", staff: "Nhân viên", admin: "Quản trị viên" };
+/** Sửa thông tin nhân viên: chỉ gửi trường đã đổi. */
+export type StaffProfileInput = { name?: string; email?: string; phone?: string };
 
-export const LOCK_REASONS = ["Vi phạm chính sách mua hàng", "Nghi ngờ gian lận / đặt hàng ảo", "Theo yêu cầu của khách hàng", "Spam / quấy rối"];
+/** `temporaryPassword` chỉ có khi hệ thống tự tạo mật khẩu (hiện một lần). */
+export type ResetPasswordResult = { message: string; temporaryPassword?: string };
+
+export const ROLE_TEXT: Record<UserRole, string> = {
+  customer: "Khách hàng",
+  staff: "Nhân viên",
+  admin: "Quản trị viên",
+};
+
+export const LOCK_REASONS = [
+  "Vi phạm chính sách mua hàng",
+  "Nghi ngờ gian lận / đặt hàng ảo",
+  "Theo yêu cầu của khách hàng",
+  "Spam / quấy rối",
+];

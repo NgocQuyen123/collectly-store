@@ -28,6 +28,8 @@ export class InventoryLog {
   @Prop({ required: true, enum: INVENTORY_LOG_TYPES }) type: InventoryLogType;
   @Prop({ trim: true }) note?: string;
   @Prop() orderCode?: string;
+  /** Mã chứng từ khác (phiếu nhập PN…). */
+  @Prop({ index: true, sparse: true }) reference?: string;
   @Prop({ type: MongooseSchema.Types.ObjectId }) actorId?: Types.ObjectId;
   @Prop() actorName?: string;
   createdAt?: Date;

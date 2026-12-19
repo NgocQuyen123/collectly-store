@@ -41,8 +41,7 @@ export class OrderPricingService {
   ) {}
 
   async quote(input: PricingInput, userId: string): Promise<OrderPricing> {
-    const { defaultWeight } = await this.shippingSettings.getDefaults();
-    const items = await this.orderItems.build(input.items, defaultWeight);
+    const items = await this.buildItems(input.items);
 
     const coupon = input.couponCode?.trim()
       ? await this.coupons.quote(input.couponCode, userId, items.subtotal)
@@ -51,40 +50,64 @@ export class OrderPricingService {
       coupon && !coupon.error ? Math.min(coupon.discount, items.subtotal) : 0;
     const goodsTotal = items.subtotal - discount;
 
-    const shipping = await this.shippingQuote.resolve(input.shippingAddress, {
+    const shipping = await this.shippingFor(input.shippingAddress, {
       serviceCode: input.serviceCode,
       subtotal: items.subtotal,
-      moneyCollection: input.paymentMethod === 'cod' ? goodsTotal : 0,
+      goodsTotal,
+      paymentMethod: input.paymentMethod,
       weight: items.totalWeight,
+    });
+    const total = goodsTotal + shipping.shippingFee;
+    if (!Number.isSafeInteger(total))
+      throw new ConflictException('Tổng tiền đơn hàng vượt giới hạn.');
+
+    return { ...items, coupon, discount, ...shipping, total };
+  }
+
+  /** Dựng dòng hàng theo giá hiện tại (kiểm tồn kho), khối lượng thiếu lấy mặc định của cửa hàng. */
+  async buildItems(items: OrderItemDto[]) {
+    return this.orderItems.build(items, await this.defaultWeight());
+  }
+
+  /** Khối lượng mặc định (gram) cho sản phẩm chưa khai báo khối lượng. */
+  async defaultWeight() {
+    const { defaultWeight } = await this.shippingSettings.getDefaults();
+    return defaultWeight;
+  }
+
+  /** Phí ship tới một địa chỉ (ViettelPost/dự phòng) sau khi áp quy tắc miễn phí vận chuyển. */
+  async shippingFor(
+    address: OrderShippingAddressDto | undefined,
+    context: {
+      serviceCode?: string;
+      subtotal: number;
+      goodsTotal: number;
+      paymentMethod?: PaymentMethod;
+      weight: number;
+    },
+  ) {
+    const shipping = await this.shippingQuote.resolve(address, {
+      serviceCode: context.serviceCode,
+      subtotal: context.subtotal,
+      moneyCollection: context.paymentMethod === 'cod' ? context.goodsTotal : 0,
+      weight: context.weight,
     });
     const rule =
       shipping.fee > 0
         ? await this.shippingRules.findBest({
-            provinceId:
-              shipping.resolvedIds?.provinceId ??
-              input.shippingAddress?.provinceId,
-            wardId:
-              shipping.resolvedIds?.wardId ?? input.shippingAddress?.wardId,
-            subtotal: items.subtotal,
+            provinceId: shipping.resolvedIds?.provinceId ?? address?.provinceId,
+            wardId: shipping.resolvedIds?.wardId ?? address?.wardId,
+            subtotal: context.subtotal,
             shippingFee: shipping.fee,
           })
         : null;
     const shippingDiscount = rule ? Math.min(rule.discount, shipping.fee) : 0;
-    const shippingFee = shipping.fee - shippingDiscount;
-    const total = goodsTotal + shippingFee;
-    if (!Number.isSafeInteger(total))
-      throw new ConflictException('Tổng tiền đơn hàng vượt giới hạn.');
-
     return {
-      ...items,
-      coupon,
-      discount,
       shipping,
       shippingFeeOriginal: shipping.fee,
       shippingDiscount,
-      shippingFee,
+      shippingFee: shipping.fee - shippingDiscount,
       shippingRule: rule ? { id: rule.ruleId, name: rule.ruleName } : null,
-      total,
     };
   }
 }

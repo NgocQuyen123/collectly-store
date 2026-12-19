@@ -4,7 +4,11 @@ import { money } from "@/lib/format";
 import { AdminAlert } from "../../components/admin-alert";
 import { AdminField } from "../../components/admin-field";
 import { AdminModal } from "../../components/admin-modal";
-import { adminFieldClassName, adminPrimaryButtonClassName, adminSecondaryButtonClassName } from "../../components/form-styles";
+import {
+  adminFieldClassName,
+  adminPrimaryButtonClassName,
+  adminSecondaryButtonClassName,
+} from "../../components/form-styles";
 import { useWaybillForm } from "../hooks/useWaybillForm";
 import { WaybillParcel } from "./waybill-parcel";
 
@@ -18,7 +22,15 @@ const PAYERS = [
 const numberOrUndefined = (value: string) => (value === "" ? undefined : Number(value));
 
 /** Tạo vận đơn ViettelPost cho một đơn đã xác nhận (UC28). */
-export function WaybillModal({ orderId, onClose, onCreated }: { orderId: string; onClose: () => void; onCreated: () => void }) {
+export function WaybillModal({
+  orderId,
+  onClose,
+  onCreated,
+}: {
+  orderId: string;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
   const form = useWaybillForm(orderId, onCreated);
   const { draft, value } = form;
   return (
@@ -31,7 +43,12 @@ export function WaybillModal({ orderId, onClose, onCreated }: { orderId: string;
           <button type="button" className={adminSecondaryButtonClassName} onClick={onClose}>
             Huỷ
           </button>
-          <button type="button" className={adminPrimaryButtonClassName} disabled={!draft || form.saving} onClick={() => void form.submit()}>
+          <button
+            type="button"
+            className={adminPrimaryButtonClassName}
+            disabled={!draft || form.saving}
+            onClick={() => void form.submit()}
+          >
             {form.saving ? "Đang tạo…" : "Tạo vận đơn"}
           </button>
         </>
@@ -53,20 +70,31 @@ export function WaybillModal({ orderId, onClose, onCreated }: { orderId: string;
                 {draft.receiver.receiver} · {draft.receiver.phone}
               </div>
               <div className="text-[#50575e]">
-                {[draft.receiver.detail, draft.receiver.wardName, draft.receiver.provinceName].filter(Boolean).join(", ")}
+                {[draft.receiver.detail, draft.receiver.wardName, draft.receiver.provinceName]
+                  .filter(Boolean)
+                  .join(", ")}
               </div>
             </div>
           </div>
           <div className="text-[#50575e]">
-            Giá trị hàng {money.format(draft.productValue)} · Thu hộ (COD) <strong>{money.format(draft.codAmount)}</strong>
+            Giá trị hàng {money.format(draft.productValue)} · Thu hộ (COD){" "}
+            <strong>{money.format(draft.codAmount)}</strong>
           </div>
           <WaybillParcel draft={draft} />
           <div className="grid gap-3 sm:grid-cols-2">
             <AdminField label="Mã dịch vụ" hint="VD: VCN, VTK, LCOD">
-              <input className={adminFieldClassName} value={value.serviceCode ?? ""} onChange={(event) => form.set({ serviceCode: event.target.value.toUpperCase() })} />
+              <input
+                className={adminFieldClassName}
+                value={value.serviceCode ?? ""}
+                onChange={(event) => form.set({ serviceCode: event.target.value.toUpperCase() })}
+              />
             </AdminField>
             <AdminField label="Người trả cước">
-              <select className={adminFieldClassName} value={value.payer ?? 1} onChange={(event) => form.set({ payer: Number(event.target.value) })}>
+              <select
+                className={adminFieldClassName}
+                value={value.payer ?? 1}
+                onChange={(event) => form.set({ payer: Number(event.target.value) })}
+              >
                 {PAYERS.map((payer) => (
                   <option key={payer.value} value={payer.value}>
                     {payer.label}
@@ -78,22 +106,51 @@ export function WaybillModal({ orderId, onClose, onCreated }: { orderId: string;
           <details>
             <summary className="cursor-pointer text-[#2271b1]">Điều chỉnh gói hàng (khi đóng gói khác thực tế)</summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-4">
-            <AdminField label="Khối lượng (gram)">
-              <input className={adminFieldClassName} type="number" min={1} value={value.weight ?? ""} onChange={(event) => form.set({ weight: numberOrUndefined(event.target.value) })} />
-            </AdminField>
-            <AdminField label="Dài (cm)">
-              <input className={adminFieldClassName} type="number" min={0} value={value.length ?? ""} onChange={(event) => form.set({ length: numberOrUndefined(event.target.value) })} />
-            </AdminField>
-            <AdminField label="Rộng (cm)">
-              <input className={adminFieldClassName} type="number" min={0} value={value.width ?? ""} onChange={(event) => form.set({ width: numberOrUndefined(event.target.value) })} />
-            </AdminField>
-            <AdminField label="Cao (cm)">
-              <input className={adminFieldClassName} type="number" min={0} value={value.height ?? ""} onChange={(event) => form.set({ height: numberOrUndefined(event.target.value) })} />
-            </AdminField>
+              <AdminField label="Khối lượng (gram)">
+                <input
+                  className={adminFieldClassName}
+                  type="number"
+                  min={1}
+                  value={value.weight ?? ""}
+                  onChange={(event) => form.set({ weight: numberOrUndefined(event.target.value) })}
+                />
+              </AdminField>
+              <AdminField label="Dài (cm)">
+                <input
+                  className={adminFieldClassName}
+                  type="number"
+                  min={0}
+                  value={value.length ?? ""}
+                  onChange={(event) => form.set({ length: numberOrUndefined(event.target.value) })}
+                />
+              </AdminField>
+              <AdminField label="Rộng (cm)">
+                <input
+                  className={adminFieldClassName}
+                  type="number"
+                  min={0}
+                  value={value.width ?? ""}
+                  onChange={(event) => form.set({ width: numberOrUndefined(event.target.value) })}
+                />
+              </AdminField>
+              <AdminField label="Cao (cm)">
+                <input
+                  className={adminFieldClassName}
+                  type="number"
+                  min={0}
+                  value={value.height ?? ""}
+                  onChange={(event) => form.set({ height: numberOrUndefined(event.target.value) })}
+                />
+              </AdminField>
             </div>
           </details>
           <AdminField label="Ghi chú cho bưu tá">
-            <input className={adminFieldClassName} maxLength={200} value={value.note ?? ""} onChange={(event) => form.set({ note: event.target.value })} />
+            <input
+              className={adminFieldClassName}
+              maxLength={200}
+              value={value.note ?? ""}
+              onChange={(event) => form.set({ note: event.target.value })}
+            />
           </AdminField>
         </>
       )}

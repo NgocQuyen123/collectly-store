@@ -1,11 +1,16 @@
 import {
   IsEmail,
+  IsIn,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+
+/** Thuế suất GTGT được chọn (%); null = không ghi VAT trên hóa đơn. */
+export const VAT_RATES = [0, 5, 8, 10] as const;
 
 export class UpdateStoreProfileDto {
   @IsString()
@@ -27,4 +32,9 @@ export class UpdateStoreProfileDto {
   email: string;
 
   @IsString() @MaxLength(200) bankAccount: string;
+
+  @IsOptional()
+  @ValidateIf((dto: UpdateStoreProfileDto) => dto.vatRate !== null)
+  @IsIn(VAT_RATES, { message: 'Thuế suất GTGT chỉ được 0%, 5%, 8% hoặc 10%' })
+  vatRate?: number | null;
 }

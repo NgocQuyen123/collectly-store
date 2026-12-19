@@ -7,6 +7,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import type { UserRole } from '../common/auth/jwt';
 import { CloudinaryService } from '../common/cloudinary/cloudinary.service';
+import { escapeRegex } from '../common/query/pagination';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { User, UserDocument } from './schemas/user.schema';
 import 'multer';
@@ -278,5 +279,35 @@ export class UsersService {
     return this.users
       .countDocuments({ role: 'customer', createdAt: { $gte: from, $lt: to } })
       .exec();
+  }
+  /** Khách hàng cho file xuất (lọc như trang Khách hàng), tối đa `limit` người mới nhất. */
+  customersForExport(
+    query: { status?: string; search?: string },
+    limit = 20_000,
+  ) {
+    const filter: Record<string, unknown> = { role: 'customer' };
+    if (query.status) filter.status = query.status;
+    const search = query.search?.trim();
+    if (search) {
+      const expression = new RegExp(escapeRegex(search), 'i');
+      filter.$or = [
+        { name: expression },
+        { email: expression },
+        { phone: expression },
+      ];
+    }
+    return this.users
+      .find(filter, {
+        name: 1,
+        email: 1,
+        phone: 1,
+        status: 1,
+        emailVerified: 1,
+        createdAt: 1,
+        addresses: 1,
+      })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
   }
 }

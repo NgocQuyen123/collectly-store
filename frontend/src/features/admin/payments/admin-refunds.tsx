@@ -29,7 +29,9 @@ export function AdminRefunds() {
     <div className="w-full">
       <AdminPageHeader
         title="Hoàn tiền"
-        description={page ? `Tổng tiền đang chờ hoàn: ${money.format(page.pendingAmount)}` : "Các khoản tiền cần trả lại khách."}
+        description={
+          page ? `Tổng tiền đang chờ hoàn: ${money.format(page.pendingAmount)}` : "Các khoản tiền cần trả lại khách."
+        }
       />
       {list.error && <AdminAlert>{list.error}</AdminAlert>}
       {action.notice && (
@@ -46,7 +48,11 @@ export function AdminRefunds() {
         value={list.filters.status}
         onChange={(status) => list.setFilter({ status })}
       />
-      <AdminToolbar search={list.filters.search} onSearch={(search) => list.setFilter({ search })} placeholder="Mã đơn, số tài khoản…" />
+      <AdminToolbar
+        search={list.filters.search}
+        onSearch={(search) => list.setFilter({ search })}
+        placeholder="Mã đơn, số tài khoản…"
+      />
       <AdminTable
         loading={list.loading}
         rowCount={page?.data.length ?? 0}
@@ -60,7 +66,15 @@ export function AdminRefunds() {
           { label: "Trạng thái" },
           { label: "Ngày tạo" },
         ]}
-        footer={<Pagination page={list.page} pageSize={page?.limit ?? 20} total={page?.total ?? 0} unit="khoản" onPageChange={list.setPage} />}
+        footer={
+          <Pagination
+            page={list.page}
+            pageSize={page?.limit ?? 20}
+            total={page?.total ?? 0}
+            unit="khoản"
+            onPageChange={list.setPage}
+          />
+        }
       >
         {page?.data.map((refund) => (
           <tr key={refund._id}>
@@ -81,8 +95,9 @@ export function AdminRefunds() {
               )}
             </Td>
             <Td>
-              <div className="font-medium">{REFUND_SOURCE_LABELS[refund.source]}</div>
+              <div className="font-medium">{REFUND_SOURCE_LABELS[refund.source] ?? refund.source}</div>
               <div className="text-[12px] text-[#646970]">{refund.reason}</div>
+              {refund.createdBy && <div className="text-[12px] text-[#646970]">Tạo bởi {refund.createdBy}</div>}
             </Td>
             <Td className="text-right font-semibold">{money.format(refund.amount)}</Td>
             <Td className="text-[12px]">
@@ -97,13 +112,17 @@ export function AdminRefunds() {
               )}
             </Td>
             <Td>
-              <AdminBadge tone={refund.status === "completed" ? "green" : "yellow"}>{REFUND_STATUS_LABELS[refund.status]}</AdminBadge>
+              <AdminBadge tone={refund.status === "completed" ? "green" : "yellow"}>
+                {REFUND_STATUS_LABELS[refund.status]}
+              </AdminBadge>
               {refund.transactionRef && <div className="mt-1 font-mono text-[12px]">{refund.transactionRef}</div>}
               {refund.note && <div className="text-[12px] text-[#646970]">{refund.note}</div>}
             </Td>
             <Td className="whitespace-nowrap">
               {formatDateTime(refund.createdAt)}
-              {refund.processedAt && <div className="text-[12px] text-[#646970]">Hoàn: {formatDateTime(refund.processedAt)}</div>}
+              {refund.processedAt && (
+                <div className="text-[12px] text-[#646970]">Hoàn: {formatDateTime(refund.processedAt)}</div>
+              )}
             </Td>
           </tr>
         ))}
@@ -114,12 +133,14 @@ export function AdminRefunds() {
           busy={action.busy}
           onClose={() => setCompleting(null)}
           onConfirm={(input) =>
-            void action.run(() => completeRefund(completing._id, input), "Đã ghi nhận hoàn tiền.").then((result) => {
-              if (result !== undefined) {
-                setCompleting(null);
-                list.reload();
-              }
-            })
+            void action
+              .run(() => completeRefund(completing._id, input), "Đã ghi nhận hoàn tiền.")
+              .then((result) => {
+                if (result !== undefined) {
+                  setCompleting(null);
+                  list.reload();
+                }
+              })
           }
         />
       )}

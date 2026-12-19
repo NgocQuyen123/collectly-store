@@ -105,9 +105,13 @@ export function revenueReportXlsx(
     ['Giá trị trung bình mỗi đơn', { v: k.averageOrderValue, s: XS.money }],
     ['Doanh thu kỳ trước (cùng độ dài)', { v: k.previousRevenue, s: XS.money }],
     ['Tăng / giảm so với kỳ trước', { v: change, s: XS.textRight }],
+    ['Doanh thu hàng hoá (sau giảm giá)', { v: k.goodsRevenue, s: XS.money }],
+    ['Trừ: giá vốn hàng bán', { v: k.cost, s: XS.money }],
+    ['LÃI GỘP', { v: k.grossProfit, s: XS.moneyBold }],
+    ['Biên lãi gộp', { v: `${k.margin}%`, s: XS.textRight }],
   ];
   kpiRows.forEach(([label, value], index) => {
-    const strong = label === 'DOANH THU THỰC THU';
+    const strong = label === 'DOANH THU THỰC THU' || label === 'LÃI GỘP';
     push([
       { v: index + 1, s: XS.center },
       { v: label, s: strong ? XS.totalText : XS.text, span: 4 },

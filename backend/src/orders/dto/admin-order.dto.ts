@@ -14,6 +14,7 @@ import {
   Min,
 } from 'class-validator';
 import { MANUAL_SHIPPING_TARGETS, ORDER_STATUSES } from '../order-status';
+import { ORDER_CHANNELS } from '../schemas/order.schema';
 
 export class AdminOrdersQueryDto {
   @IsOptional() @IsString() @MaxLength(100) search?: string;
@@ -24,6 +25,7 @@ export class AdminOrdersQueryDto {
   @IsOptional() @IsString() to?: string;
   @IsOptional() @IsMongoId() userId?: string;
   @IsOptional() @IsIn(['true']) manualReview?: string;
+  @IsOptional() @IsIn(ORDER_CHANNELS) channel?: string;
   @IsOptional() @IsString() page?: string;
   @IsOptional() @IsString() limit?: string;
 }
@@ -56,6 +58,13 @@ export class OrderIdsDto {
   @ArrayMaxSize(50)
   @IsMongoId({ each: true })
   ids: string[];
+}
+
+export class BulkCancelOrdersDto extends OrderIdsDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập lý do huỷ đơn' })
+  @MaxLength(300)
+  reason: string;
 }
 
 export class ShippingStatusDto {

@@ -15,21 +15,26 @@ import { useAdminAction } from "../hooks/useAdminAction";
 import { useAdminList } from "../hooks/useAdminList";
 import { STAFF_PERMISSIONS } from "../shell/admin-permissions";
 import { getUsers, setUserStatus } from "./api";
+import { ResetPasswordModal } from "./components/reset-password-modal";
 import { StaffFormModal } from "./components/staff-form-modal";
 import { ROLE_TEXT, type AdminUser } from "./types";
 
 const permissionLabel = (value: string) => STAFF_PERMISSIONS.find((item) => item.value === value)?.label ?? value;
 
-/** Nhân viên & phân quyền (UC39, chỉ admin). */
+/** Nhân viên & phân quyền (UC39, chỉ admin): thêm, sửa thông tin + quyền, đặt lại mật khẩu, khoá/mở khoá. */
 export function AdminStaff() {
   const list = useAdminList("staff", { role: "staff", status: "", search: "" }, getUsers);
   const action = useAdminAction();
   const [editing, setEditing] = useState<AdminUser | "new" | null>(null);
   const [locking, setLocking] = useState<AdminUser | null>(null);
+  const [resetting, setResetting] = useState<AdminUser | null>(null);
   const page = list.data;
 
   async function changeStatus(user: AdminUser, status: "active" | "locked", reason?: string) {
-    const done = await action.run(() => setUserStatus(user._id, status, reason), status === "locked" ? "Đã khoá tài khoản." : "Đã mở khoá tài khoản.");
+    const done = await action.run(
+      () => setUserStatus(user._id, status, reason),
+      status === "locked" ? "Đã khoá tài khoản." : "Đã mở khoá tài khoản.",
+    );
     if (done) {
       setLocking(null);
       list.reload();
@@ -61,43 +66,80 @@ export function AdminStaff() {
         value={list.filters.role}
         onChange={(role) => list.setFilter({ role })}
       />
-      <AdminToolbar search={list.filters.search} onSearch={(search) => list.setFilter({ search })} placeholder="Tên, email…" />
+      <AdminToolbar
+        search={list.filters.search}
+        onSearch={(search) => list.setFilter({ search })}
+        placeholder="Tên, email…"
+      />
       <AdminTable
         loading={list.loading}
         rowCount={page?.data.length ?? 0}
         empty="Chưa có tài khoản."
-        columns={[{ label: "Tên" }, { label: "Email" }, { label: "Quyền" }, { label: "Trạng thái" }, { label: "Ngày tạo" }]}
-        footer={<Pagination page={list.page} pageSize={page?.limit ?? 20} total={page?.total ?? 0} unit="tài khoản" onPageChange={list.setPage} />}
+        columns={[
+          { label: "Tên" },
+          { label: "Email" },
+          { label: "Quyền" },
+          { label: "Trạng thái" },
+          { label: "Ngày tạo" },
+        ]}
+        footer={
+          <Pagination
+            page={list.page}
+            pageSize={page?.limit ?? 20}
+            total={page?.total ?? 0}
+            unit="tài khoản"
+            onPageChange={list.setPage}
+          />
+        }
       >
         {page?.data.map((user) => (
           <tr key={user._id}>
             <Td>
               <strong>{user.name}</strong>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {user.role === "staff" && (
                   <>
                     <button type="button" className={adminRowActionClassName} onClick={() => setEditing(user)}>
-                      Phân quyền
+                      Sửa / phân quyền
+                    </button>
+                    <span className="text-[#c3c4c7]">|</span>
+                    <button type="button" className={adminRowActionClassName} onClick={() => setResetting(user)}>
+                      Đặt lại mật khẩu
                     </button>
                     <span className="text-[#c3c4c7]">|</span>
                   </>
                 )}
                 {user.status === "active" ? (
-                  <button type="button" className="text-[12px] text-[#b32d2e] hover:underline" onClick={() => setLocking(user)}>
+                  <button
+                    type="button"
+                    className="text-[12px] text-[#b32d2e] hover:underline"
+                    onClick={() => setLocking(user)}
+                  >
                     Khoá
                   </button>
                 ) : (
-                  <button type="button" className={adminRowActionClassName} disabled={action.busy} onClick={() => void changeStatus(user, "active")}>
+                  <button
+                    type="button"
+                    className={adminRowActionClassName}
+                    disabled={action.busy}
+                    onClick={() => void changeStatus(user, "active")}
+                  >
                     Mở khoá
                   </button>
                 )}
               </div>
             </Td>
             <Td>{user.email ?? "—"}</Td>
-            <Td className="max-w-[380px] text-[12px]">
+            <Td className="max-w-95 text-[12px]">
               {user.role === "admin" ? "Toàn quyền" : user.permissions.map(permissionLabel).join(", ") || "—"}
             </Td>
-            <Td>{user.status === "active" ? <AdminBadge tone="green">Hoạt động</AdminBadge> : <AdminBadge tone="red">Đã khoá</AdminBadge>}</Td>
+            <Td>
+              {user.status === "active" ? (
+                <AdminBadge tone="green">Hoạt động</AdminBadge>
+              ) : (
+                <AdminBadge tone="red">Đã khoá</AdminBadge>
+              )}
+            </Td>
             <Td>{formatDate(user.createdAt)}</Td>
           </tr>
         ))}
@@ -110,6 +152,16 @@ export function AdminStaff() {
             setEditing(null);
             action.setNotice({ tone: "success", text: message });
             list.reload();
+          }}
+        />
+      )}
+      {resetting && (
+        <ResetPasswordModal
+          staff={resetting}
+          onClose={() => setResetting(null)}
+          onDone={(message) => {
+            setResetting(null);
+            action.setNotice({ tone: "success", text: message });
           }}
         />
       )}

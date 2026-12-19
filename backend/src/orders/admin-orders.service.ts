@@ -8,11 +8,12 @@ import {
 } from '../common/query/pagination';
 import { UsersService } from '../users/users.service';
 import { AdminOrdersQueryDto } from './dto/admin-order.dto';
+import { withoutCosts } from './order-costs';
 import { ORDER_STATUS_LABELS } from './order-status';
 import { Order, OrderDocument } from './schemas/order.schema';
 
 const ADMIN_LIST_FIELDS =
-  'code userId items shippingAddress subtotal discount shippingFee totalPrice status paymentMethod paymentStatus createdAt expiresAt paidAt receivedAmount manualReview manualReviewReason shipment.trackingCode shipment.statusName';
+  'code userId items shippingAddress subtotal discount shippingFee totalPrice status paymentMethod paymentStatus createdAt expiresAt paidAt receivedAmount manualReview manualReviewReason shipment.trackingCode shipment.statusName channel deliveryMethod createdBy';
 
 /** Truy vấn đơn hàng cho trang quản trị (UC27): lọc, tìm kiếm, phân trang, chi tiết. */
 @Injectable()
@@ -21,6 +22,14 @@ export class AdminOrdersService {
     @InjectModel(Order.name) private readonly orders: Model<OrderDocument>,
     private readonly users: UsersService,
   ) {}
+
+  /** Số đơn đang chờ nhân viên xử lý (chờ xác nhận + đã xác nhận chưa lên vận đơn) — hiện làm huy hiệu ở menu. */
+  async countActionable() {
+    const count = await this.orders
+      .countDocuments({ status: { $in: ['pending', 'confirmed'] } })
+      .exec();
+    return { count };
+  }
 
   async list(query: AdminOrdersQueryDto) {
     const { page, limit, skip } = parsePagination(
@@ -35,6 +44,10 @@ export class AdminOrdersService {
     if (query.paymentMethod) filter.paymentMethod = query.paymentMethod;
     if (query.userId) filter.userId = new Types.ObjectId(query.userId);
     if (query.manualReview) filter.manualReview = true;
+    // Đơn cũ chưa có trường `channel` → coi là đặt trên web.
+    if (query.channel)
+      filter.channel =
+        query.channel === 'web' ? { $in: ['web', null] } : query.channel;
     const from = parseDate(query.from);
     const to = parseDate(query.to);
     if (from || to) {
@@ -75,7 +88,7 @@ export class AdminOrdersService {
     ]);
     return {
       data: data.map((order) => ({
-        ...order,
+        ...withoutCosts(order),
         statusLabel: ORDER_STATUS_LABELS[order.status],
       })),
       total,
@@ -92,7 +105,7 @@ export class AdminOrdersService {
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
     const [customer] = await this.users.findContacts([order.userId.toString()]);
     return {
-      ...order,
+      ...withoutCosts(order),
       statusLabel: ORDER_STATUS_LABELS[order.status],
       customer: customer ?? null,
     };

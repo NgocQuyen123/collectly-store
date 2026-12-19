@@ -51,11 +51,21 @@ export function AdminDashboard() {
       {!data && loading && <p className="text-[13px] text-[#646970]">Đang tải số liệu…</p>}
       {data && (
         <div className="space-y-5" style={{ opacity: loading ? 0.6 : 1 }}>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
             <KpiTile
               label="Doanh thu"
               value={money.format(data.kpis.revenue.value)}
               change={data.kpis.revenue.change}
+            />
+            <KpiTile
+              label="Lãi gộp"
+              value={money.format(data.kpis.grossProfit.value)}
+              change={data.kpis.grossProfit.change}
+              note={
+                data.kpis.grossProfit.missingCostItems > 0
+                  ? `Biên ${data.kpis.grossProfit.margin}% · ${data.kpis.grossProfit.missingCostItems} sản phẩm chưa có giá vốn`
+                  : `Biên lãi ${data.kpis.grossProfit.margin}%`
+              }
             />
             <KpiTile label="Số đơn" value={String(data.kpis.orders.value)} change={data.kpis.orders.change} />
             <KpiTile

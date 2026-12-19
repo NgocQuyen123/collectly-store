@@ -8,6 +8,7 @@ import { AdminPageHeader } from "../components/admin-page-header";
 import { AdminTable, Td } from "../components/admin-table";
 import { adminPrimaryButtonClassName, adminRowActionClassName } from "../components/form-styles";
 import { useAdminAction } from "../hooks/useAdminAction";
+import { useConfirm } from "../hooks/useConfirm";
 import { deleteBrand, getAdminBrands } from "./api";
 import { BrandFormModal } from "./components/brand-form-modal";
 
@@ -15,11 +16,18 @@ import { BrandFormModal } from "./components/brand-form-modal";
 export function AdminBrands() {
   const query = useApiQuery("admin-brands", getAdminBrands);
   const action = useAdminAction();
+  const { confirm, dialog } = useConfirm();
   const [editing, setEditing] = useState<Brand | "new" | null>(null);
   const brands = query.data ?? [];
 
-  function remove(brand: Brand) {
-    if (!window.confirm(`Xoá thương hiệu “${brand.name}”?`)) return;
+  async function remove(brand: Brand) {
+    const ok = await confirm({
+      title: "Xoá thương hiệu",
+      message: `Xoá thương hiệu “${brand.name}”?`,
+      confirmLabel: "Xoá",
+      danger: true,
+    });
+    if (!ok) return;
     void action.run(() => deleteBrand(brand._id), "Đã xoá thương hiệu.").then((result) => {
       if (result) query.reload();
     });
@@ -27,6 +35,7 @@ export function AdminBrands() {
 
   return (
     <div className="w-full">
+      {dialog}
       <AdminPageHeader
         title="Thương hiệu"
         description="Thương hiệu dùng để lọc sản phẩm ở cửa hàng."
@@ -68,7 +77,7 @@ export function AdminBrands() {
                   Sửa
                 </button>
                 <span className="text-[#c3c4c7]">|</span>
-                <button type="button" className="text-[12px] text-[#b32d2e] hover:underline" disabled={action.busy} onClick={() => remove(brand)}>
+                <button type="button" className="text-[12px] text-[#b32d2e] hover:underline" disabled={action.busy} onClick={() => void remove(brand)}>
                   Xoá
                 </button>
               </div>

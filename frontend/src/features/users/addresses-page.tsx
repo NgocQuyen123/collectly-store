@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorMessage, LoadingMessage } from "@/components/feedback";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { AddressFormModal } from "./components/address-form-modal";
 import { useAddressBook } from "./hooks/useAddressBook";
 import { formatAddress, type AddressInput } from "./types";
@@ -10,6 +11,7 @@ import { formatAddress, type AddressInput } from "./types";
 /** Sổ địa chỉ (UC07). `?add=1` / `?edit=<id>` + `&next=/dat-hang…`: mở form ngay và quay lại trang trước sau khi lưu. */
 export function AddressesPage() {
   const book = useAddressBook();
+  const { confirm, dialog } = useConfirm();
   const params = useSearchParams();
   const router = useRouter();
   const next = params.get("next");
@@ -32,6 +34,7 @@ export function AddressesPage() {
 
   return (
     <div className="stack">
+      {dialog}
       <div className="row-between">
         <h1>Sổ địa chỉ</h1>
         <button type="button" className="button button-primary button-small" onClick={book.startAdd}>
@@ -65,8 +68,14 @@ export function AddressesPage() {
                 <button
                   type="button"
                   className="text-link text-danger"
-                  onClick={() => {
-                    if (window.confirm("Xoá địa chỉ này?")) void book.remove(address._id);
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: "Xoá địa chỉ",
+                      message: "Xoá địa chỉ này?",
+                      confirmLabel: "Xoá",
+                      danger: true,
+                    });
+                    if (ok) void book.remove(address._id);
                   }}
                 >
                   Xoá
@@ -76,10 +85,7 @@ export function AddressesPage() {
           </div>
         </article>
       ))}
-      {editing && (
-        <AddressFormModal initial={editing === "new" ? null : editing} onClose={close} onSubmit={save} />
-      )}
+      {editing && <AddressFormModal initial={editing === "new" ? null : editing} onClose={close} onSubmit={save} />}
     </div>
   );
 }
-

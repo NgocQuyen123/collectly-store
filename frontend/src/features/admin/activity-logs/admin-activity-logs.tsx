@@ -35,7 +35,7 @@ export function AdminActivityLogs() {
       <AdminToolbar
         filters={
           <>
-            <select className={`${adminFieldClassName} w-auto`} aria-label="Phân hệ" value={list.filters.module} onChange={(event) => list.setFilter({ module: event.target.value })}>
+            <select className={`${adminFieldClassName} !w-auto`} aria-label="Phân hệ" value={list.filters.module} onChange={(event) => list.setFilter({ module: event.target.value })}>
               <option value="">Mọi phân hệ</option>
               {MODULE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -43,8 +43,8 @@ export function AdminActivityLogs() {
                 </option>
               ))}
             </select>
-            <input className={`${adminFieldClassName} w-auto`} type="date" aria-label="Từ ngày" value={list.filters.from} onChange={(event) => list.setFilter({ from: event.target.value })} />
-            <input className={`${adminFieldClassName} w-auto`} type="date" aria-label="Đến ngày" value={list.filters.to} onChange={(event) => list.setFilter({ to: event.target.value })} />
+            <input className={`${adminFieldClassName} !w-auto`} type="date" aria-label="Từ ngày" value={list.filters.from} onChange={(event) => list.setFilter({ from: event.target.value })} />
+            <input className={`${adminFieldClassName} !w-auto`} type="date" aria-label="Đến ngày" value={list.filters.to} onChange={(event) => list.setFilter({ to: event.target.value })} />
           </>
         }
       />

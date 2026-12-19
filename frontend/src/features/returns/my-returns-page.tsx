@@ -15,6 +15,7 @@ export function MyReturnsPage() {
   const withdraw = useCancelReturn(reload);
   return (
     <div className="stack">
+      {withdraw.dialog}
       <h1>Đổi / trả hàng</h1>
       <p className="muted small">
         Bạn có thể yêu cầu đổi/trả trong 7 ngày kể từ khi nhận hàng, tại trang chi tiết của{" "}
@@ -35,18 +36,21 @@ export function MyReturnsPage() {
             <strong>
               {RETURN_TYPE_LABELS[request.type]} · Đơn {request.orderCode}
             </strong>
-            <span className={`badge ${RETURN_STATUS_BADGE[request.status]}`}>{RETURN_STATUS_LABELS[request.status]}</span>
+            <span className={`badge ${RETURN_STATUS_BADGE[request.status]}`}>
+              {RETURN_STATUS_LABELS[request.status]}
+            </span>
           </div>
           <div className="small muted">
             {formatDateTime(request.createdAt)} · {request.reason}
           </div>
-          <div className="small">
-            {request.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}
-          </div>
-          {request.refundAmount ? <div className="small">Số tiền hoàn: {money.format(request.refundAmount)}</div> : null}
+          <div className="small">{request.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</div>
+          {request.refundAmount ? (
+            <div className="small">Số tiền hoàn: {money.format(request.refundAmount)}</div>
+          ) : null}
           {request.status === "approved" && (
             <div className="small text-success">
-              Yêu cầu đã được duyệt. Vui lòng đóng gói và gửi hàng về cửa hàng{request.adminNote ? `: ${request.adminNote}` : "."}
+              Yêu cầu đã được duyệt. Vui lòng đóng gói và gửi hàng về cửa hàng
+              {request.adminNote ? `: ${request.adminNote}` : "."}
             </div>
           )}
           {request.rejectReason && <div className="small text-danger">Lý do từ chối: {request.rejectReason}</div>}

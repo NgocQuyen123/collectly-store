@@ -15,8 +15,11 @@ import { UsersService } from '../users/users.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResendLoginCodeDto, VerifyLoginCodeDto } from './dto/two-factor.dto';
+import { FacebookIdentityClient } from './facebook-identity.client';
 import { EmailVerificationService } from './email-verification.service';
 import { GoogleIdentityClient } from './google-identity.client';
+import { StaffTwoFactorService } from './staff-two-factor.service';
 
 const MAX_FAILED_LOGINS = 5;
 const LOGIN_LOCK_MS = 15 * 60_000;
@@ -38,6 +41,8 @@ export class AuthService {
     private readonly verification: EmailVerificationService,
     private readonly google: GoogleIdentityClient,
     private readonly config: ConfigService,
+    private readonly facebook: FacebookIdentityClient,
+    private readonly twoFactor: StaffTwoFactorService,
   ) {}
 
   /** Tạo tài khoản ở trạng thái chưa xác thực và gửi email xác thực (UC01 → UC02). */
@@ -106,7 +111,26 @@ export class AuthService {
       });
     }
     await this.users.resetFailedLogins(user.id);
-    return this.session({ ...user.toObject(), id: user.id });
+    return this.finishLogin({ ...user.toObject(), id: user.id });
+  }
+
+  /** Bước 2 của đăng nhập quản trị: đúng mã email mới cấp phiên. */
+  async verifyLoginCode(dto: VerifyLoginCodeDto) {
+    const userId = await this.twoFactor.verify(dto.challengeId, dto.code);
+    const user = await this.users.findById(userId);
+    if (user.status === 'locked')
+      throw new ForbiddenException('Tài khoản đã bị khóa.');
+    return this.session({ ...user, id: userId });
+  }
+
+  resendLoginCode(dto: ResendLoginCodeDto) {
+    return this.twoFactor.resend(dto.challengeId);
+  }
+
+  /** Tài khoản quản trị khi bật xác thực 2 lớp → trả challenge thay vì phiên đăng nhập. */
+  private async finishLogin(user: SessionSource) {
+    const challenge = await this.twoFactor.challengeIfRequired(user);
+    return challenge ?? this.session(user);
   }
 
   /** Đăng nhập/đăng ký bằng Google (UC03 1a): email Google đã được xác thực. */
@@ -123,11 +147,38 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Không thể xác minh tài khoản Google');
     }
-    let user = await this.users.findByEmail(claims.email);
+    return this.loginWithVerifiedEmail(
+      claims.email,
+      claims.name?.trim() || claims.email.split('@')[0],
+    );
+  }
+
+  /** Đăng nhập/đăng ký bằng Facebook: server tự kiểm tra token với Graph API. */
+  async loginWithFacebook(accessToken: string) {
+    const appId = this.config.get<string>('FACEBOOK_APP_ID');
+    const appSecret = this.config.get<string>('FACEBOOK_APP_SECRET');
+    if (!appId || !appSecret)
+      throw new BadRequestException('Đăng nhập Facebook chưa được cấu hình');
+    const profile = await this.facebook.verify(accessToken, appId, appSecret);
+    if (!profile.email)
+      throw new BadRequestException(
+        'Tài khoản Facebook không cung cấp email. Hãy cấp quyền email hoặc đăng ký bằng email.',
+      );
+    const email = profile.email.trim().toLowerCase();
+    return this.loginWithVerifiedEmail(
+      email,
+      profile.name?.trim() || email.split('@')[0],
+    );
+  }
+
+  /** Email đã được nhà cung cấp (Google/Facebook) xác minh: tìm hoặc tạo tài khoản rồi cấp phiên. */
+  private async loginWithVerifiedEmail(rawEmail: string, name: string) {
+    const email = rawEmail.trim().toLowerCase();
+    let user = await this.users.findByEmail(email);
     if (!user) {
       user = await this.users.create({
-        name: claims.name?.trim() || claims.email.split('@')[0],
-        email: claims.email,
+        name,
+        email,
         passwordHash: await hashPassword(randomBytes(32).toString('hex')),
         emailVerified: true,
       });
@@ -136,7 +187,7 @@ export class AuthService {
     }
     if (user.status === 'locked')
       throw new ForbiddenException('Tài khoản đã bị khóa.');
-    return this.session({ ...user.toObject(), id: user.id });
+    return this.finishLogin({ ...user.toObject(), id: user.id });
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {

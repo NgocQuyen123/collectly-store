@@ -9,6 +9,19 @@ import {
 
 export type OrderDocument = HydratedDocument<Order>;
 
+/** Kênh bán: web = khách tự đặt; còn lại = nhân viên tạo tay. */
+export const ORDER_CHANNELS = [
+  'web',
+  'phone',
+  'zalo',
+  'facebook',
+  'store',
+  'other',
+] as const;
+export type OrderChannel = (typeof ORDER_CHANNELS)[number];
+export const DELIVERY_METHODS = ['shipping', 'pickup'] as const;
+export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
+
 @Schema({ _id: false })
 export class OrderItem {
   @Prop({ type: MongooseSchema.Types.ObjectId, required: true })
@@ -23,6 +36,8 @@ export class OrderItem {
   @Prop() color?: string;
   @Prop() storage?: string;
   @Prop() image?: string;
+  /** Giá vốn 1 sản phẩm lúc bán (chụp từ kho) để tính lãi gộp; chỉ admin/báo cáo thấy, ẩn khỏi API của khách. */
+  @Prop({ min: 0 }) costPrice?: number;
 }
 
 const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
@@ -161,6 +176,13 @@ export class Order {
   @Prop({ trim: true, maxlength: 500 }) note?: string;
 
   @Prop({ trim: true }) source?: string;
+  @Prop({ enum: ORDER_CHANNELS, default: 'web', index: true })
+  channel: OrderChannel;
+  /** `pickup` = khách nhận tại cửa hàng (không phí ship, không tạo vận đơn). */
+  @Prop({ enum: DELIVERY_METHODS, default: 'shipping' })
+  deliveryMethod: DeliveryMethod;
+  /** Nhân viên tạo đơn (đơn tạo tay). */
+  @Prop() createdBy?: string;
   @Prop({ type: MongooseSchema.Types.Mixed }) metadata?: Record<
     string,
     unknown

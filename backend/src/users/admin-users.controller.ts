@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -14,7 +15,9 @@ import { AdminUsersService } from './admin-users.service';
 import {
   CreateStaffDto,
   ListUsersQueryDto,
+  ResetStaffPasswordDto,
   UpdatePermissionsDto,
+  UpdateStaffDto,
   UpdateUserStatusDto,
 } from './dto/admin-users.dto';
 
@@ -58,5 +61,21 @@ export class AdminUsersController {
     @Body() dto: UpdatePermissionsDto,
   ) {
     return this.adminUsers.updatePermissions(id, dto);
+  }
+
+  @Patch(':id/staff')
+  @StaffAccess()
+  updateStaff(@Param('id') id: string, @Body() dto: UpdateStaffDto) {
+    return this.adminUsers.updateStaff(id, dto);
+  }
+
+  @Post(':id/reset-password')
+  @HttpCode(200)
+  @StaffAccess()
+  resetStaffPassword(
+    @Param('id') id: string,
+    @Body() dto: ResetStaffPasswordDto,
+  ) {
+    return this.adminUsers.resetStaffPassword(id, dto);
   }
 }

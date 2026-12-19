@@ -27,6 +27,16 @@ export function formatPriceRange(minPrice: number, maxPrice: number) {
   return minPrice === maxPrice ? money.format(minPrice) : `${money.format(minPrice)} – ${money.format(maxPrice)}`;
 }
 
+/** Giá sau khi đổi theo % (giống backend): làm tròn tới 1.000đ, không âm. */
+export const adjustPriceByPercent = (price: number, percent: number) =>
+  Math.max(0, Math.round((price * (100 + percent)) / 100 / 1000) * 1000);
+
+/** % hợp lệ cho "Đổi giá hàng loạt": số nguyên khác 0, từ -90 đến 500. */
+export function parseBulkPercent(text: string) {
+  const value = Number(text.trim());
+  return text.trim() && Number.isInteger(value) && value !== 0 && value >= -90 && value <= 500 ? value : null;
+}
+
 export function createEmptyVariant(): VariantFormItem {
   return {
     id: createLocalId(),

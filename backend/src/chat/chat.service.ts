@@ -116,6 +116,14 @@ export class ChatService {
     return { data, unread };
   }
 
+  /** Số cuộc trò chuyện còn tin chưa đọc của nhân viên (huy hiệu ở menu). */
+  async countUnreadForStaff() {
+    const count = await this.conversations
+      .countDocuments({ unreadForStaff: { $gt: 0 } })
+      .exec();
+    return { count };
+  }
+
   async conversationDetail(id: string, query: MessagesQueryDto) {
     const conversation = await this.findConversation(id);
     const userId = conversation.userId.toString();

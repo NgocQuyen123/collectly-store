@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { errorText, uploadImage } from "@/lib/api";
+import { useConfirm } from "../../hooks/useConfirm";
 import { createCampaign, previewAudience, updateCampaign } from "../api";
 import type { Campaign, CampaignAudience, CampaignInput } from "../types";
 
@@ -40,6 +41,7 @@ function validate(form: CampaignForm): string | null {
 
 /** Form chiến dịch: ước tính số người nhận, tải ảnh, lưu nháp / hẹn giờ / gửi ngay. */
 export function useCampaignForm(campaign: Campaign | null, onSaved: (message: string) => void) {
+  const { confirm, dialog } = useConfirm();
   const [form, setForm] = useState<CampaignForm>(() => initialForm(campaign));
   const [audienceCount, setAudienceCount] = useState<number | null>(null);
   const [busy, setBusy] = useState("");
@@ -66,10 +68,17 @@ export function useCampaignForm(campaign: Campaign | null, onSaved: (message: st
   const countAudience = () => run("Đang đếm…", async () => setAudienceCount((await previewAudience(form.audience)).count));
   const upload = (file: File) => run("Đang tải ảnh…", async () => patch({ image: await uploadImage(file) }));
 
-  function save(sendNow: boolean) {
+  async function save(sendNow: boolean) {
     const problem = validate(form);
     if (problem) return setError(problem);
-    if (sendNow && !window.confirm("Gửi chiến dịch ngay cho toàn bộ người nhận?")) return;
+    if (sendNow) {
+      const ok = await confirm({
+        title: "Gửi chiến dịch",
+        message: "Gửi chiến dịch ngay cho toàn bộ người nhận?",
+        confirmLabel: "Gửi ngay",
+      });
+      if (!ok) return;
+    }
     const input: CampaignInput = {
       ...form,
       name: form.name.trim(),
@@ -88,5 +97,5 @@ export function useCampaignForm(campaign: Campaign | null, onSaved: (message: st
     });
   }
 
-  return { form, patch, setAudience, audienceCount, countAudience, upload, save, busy, error };
+  return { form, patch, setAudience, audienceCount, countAudience, upload, save, busy, error, dialog };
 }

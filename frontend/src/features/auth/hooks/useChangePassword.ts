@@ -16,7 +16,8 @@ export function useChangePassword() {
     const data = new FormData(formElement);
     const current = String(data.get("currentPassword") ?? "");
     const next = String(data.get("newPassword") ?? "");
-    if (!isStrongPassword(next)) return setMessage({ type: "error", text: "Mật khẩu mới tối thiểu 8 ký tự, gồm cả chữ và số." });
+    if (!isStrongPassword(next))
+      return setMessage({ type: "error", text: "Mật khẩu mới tối thiểu 8 ký tự, gồm cả chữ và số." });
     if (next === current) return setMessage({ type: "error", text: "Mật khẩu mới phải khác mật khẩu hiện tại." });
     if (next !== String(data.get("confirmPassword") ?? ""))
       return setMessage({ type: "error", text: "Mật khẩu xác nhận chưa khớp." });

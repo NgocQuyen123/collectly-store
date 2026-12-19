@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import type { AdminNavEntry, AdminNavGroup } from "./admin-navigation";
+import { NavBadge } from "./admin-badge-count";
+import { groupBadge, type AdminBadgeKey, type AdminNavEntry, type AdminNavGroup } from "./admin-navigation";
 
 type AdminMobileNavProps = {
   entries: AdminNavEntry[];
-  pathname: string;
+  active: string | undefined;
+  badges: Record<AdminBadgeKey, number>;
   isOpen: (group: AdminNavGroup) => boolean;
   onToggle: (group: AdminNavGroup) => void;
 };
 
 /** Thanh điều hướng cuộn ngang cho màn hình nhỏ (dưới md). */
-export function AdminMobileNav({ entries, pathname, isOpen, onToggle }: AdminMobileNavProps) {
+export function AdminMobileNav({ entries, active, badges, isOpen, onToggle }: AdminMobileNavProps) {
   return (
     <nav
       aria-label="Điều hướng quản trị"
@@ -22,7 +24,7 @@ export function AdminMobileNav({ entries, pathname, isOpen, onToggle }: AdminMob
             <Link
               key={entry.href}
               className={`cursor-pointer whitespace-nowrap px-3 py-2 ${
-                pathname === entry.href ? "border-b-2 border-[#2271b1] font-semibold text-[#1d2327]" : "text-[#50575e]"
+                active === entry.href ? "border-b-2 border-[#2271b1] font-semibold text-[#1d2327]" : "text-[#50575e]"
               }`}
               href={entry.href}
             >
@@ -36,22 +38,24 @@ export function AdminMobileNav({ entries, pathname, isOpen, onToggle }: AdminMob
           <Fragment key={entry.key}>
             <button
               aria-expanded={open}
-              className="cursor-pointer whitespace-nowrap px-3 py-2 text-[#50575e]"
+              className="flex cursor-pointer items-center gap-1 whitespace-nowrap px-3 py-2 text-[#50575e]"
               onClick={() => onToggle(entry)}
               type="button"
             >
               {entry.label} {open ? "▴" : "▾"}
+              {!open && <NavBadge count={groupBadge(entry, badges)} />}
             </button>
             {open &&
               entry.items.map((item) => (
                 <Link
                   key={item.href}
-                  className={`cursor-pointer whitespace-nowrap px-3 py-2 ${
-                    pathname === item.href ? "font-semibold text-[#3858e9]" : "text-[#50575e]"
+                  className={`flex cursor-pointer items-center gap-1 whitespace-nowrap px-3 py-2 ${
+                    active === item.href ? "font-semibold text-[#3858e9]" : "text-[#50575e]"
                   }`}
                   href={item.href}
                 >
                   {item.label}
+                  {item.badge && <NavBadge count={badges[item.badge]} />}
                 </Link>
               ))}
           </Fragment>

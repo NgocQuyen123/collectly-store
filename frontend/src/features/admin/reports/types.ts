@@ -2,6 +2,9 @@ export type DashboardRange = "day" | "week" | "month" | "year";
 
 export type Kpi = { value: number; change: number | null };
 
+/** Lãi gộp = tiền hàng (sau giảm giá) − giá vốn; `missingCostItems` = số sản phẩm đã bán chưa có giá vốn (tính vốn 0). */
+export type ProfitKpi = Kpi & { margin: number; missingCostItems: number };
+
 export type FreeShippingStats = {
   orders: number;
   discount: number;
@@ -10,7 +13,14 @@ export type FreeShippingStats = {
 
 export type Dashboard = {
   range: { key: DashboardRange; from: string; to: string; unit: string };
-  kpis: { revenue: Kpi; orders: Kpi; averageOrderValue: Kpi; newCustomers: Kpi; cancelled: Kpi };
+  kpis: {
+    revenue: Kpi;
+    orders: Kpi;
+    averageOrderValue: Kpi;
+    newCustomers: Kpi;
+    cancelled: Kpi;
+    grossProfit: ProfitKpi;
+  };
   byStatus: Record<string, number>;
   series: { label: string; revenue: number; orders: number }[];
   topProducts: { _id: string; name: string; image?: string; quantity: number; revenue: number }[];

@@ -23,10 +23,6 @@ export function VariantAccordion({ variants, productName, onUpdateVariants }: Va
   }
 
   function removeAt(index: number) {
-    if (variants.length <= 1) {
-      alert("Sản phẩm cần có ít nhất 1 biến thể.");
-      return;
-    }
     revokeLocalImages(variants[index].color.images);
     onUpdateVariants(variants.filter((_, i) => i !== index));
   }
@@ -59,7 +55,7 @@ export function VariantAccordion({ variants, productName, onUpdateVariants }: Va
             productName={productName}
             onChange={(next) => replaceAt(index, next)}
             onDuplicate={() => duplicateAt(index)}
-            onRemove={() => removeAt(index)}
+            onRemove={variants.length > 1 ? () => removeAt(index) : undefined}
           />
         ))}
       </div>

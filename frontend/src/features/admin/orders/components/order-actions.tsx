@@ -1,69 +1,140 @@
 "use client";
 
 import { useState } from "react";
-import type { Order } from "@/features/orders/types";
 import { PromptModal } from "../../components/prompt-modal";
-import { adminDangerButtonClassName, adminPrimaryButtonClassName, adminSecondaryButtonClassName } from "../../components/form-styles";
-import { ADMIN_CANCEL_REASONS, ADMIN_STATUS_TARGETS, ORDER_STATUS_TEXT } from "../order-labels";
+import {
+  adminDangerButtonClassName,
+  adminPrimaryButtonClassName,
+  adminSecondaryButtonClassName,
+} from "../../components/form-styles";
+import { adminStatusTargets, ADMIN_CANCEL_REASONS, ORDER_STATUS_TEXT } from "../order-labels";
 import type { useOrderDetail } from "../hooks/useOrderDetail";
+import type { AdminOrderDetail } from "../types";
 import { WaybillModal } from "./waybill-modal";
 
 type Detail = ReturnType<typeof useOrderDetail>;
-type Dialog = "cancel" | "status" | "waybill" | "cancelWaybill" | "shipping" | "delivered" | "returning" | "returned" | null;
+type Dialog =
+  | "cancel"
+  | "status"
+  | "waybill"
+  | "cancelWaybill"
+  | "shipping"
+  | "delivered"
+  | "returning"
+  | "returned"
+  | "handover"
+  | null;
 
-/** Nút thao tác theo trạng thái đơn (UC27 xác nhận/huỷ, UC28 vận đơn, cập nhật thủ công). */
-export function OrderActions({ order, detail }: { order: Order; detail: Detail }) {
+/** Nút thao tác theo trạng thái đơn (UC27 xác nhận/huỷ, UC28 vận đơn, cập nhật thủ công, giao tại quầy). */
+export function OrderActions({ order, detail }: { order: AdminOrderDetail; detail: Detail }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const busy = detail.action.busy;
   const close = () => setDialog(null);
   const done = (ok: boolean) => ok && close();
   const bankUnpaid = order.paymentMethod === "bank" && order.paymentStatus !== "paid";
+  const pickup = order.deliveryMethod === "pickup";
   const s = order.status;
   const [target, setTarget] = useState("");
-  const targets = (ADMIN_STATUS_TARGETS[s] ?? []).filter((t) => !(t === "confirmed" && bankUnpaid));
+  const targets = adminStatusTargets(order);
 
   return (
     <div className="flex flex-wrap gap-2">
       {s === "pending" && (
-        <button type="button" className={adminPrimaryButtonClassName} disabled={busy || bankUnpaid} onClick={() => void detail.confirm()} title={bankUnpaid ? "Đơn chuyển khoản chưa thanh toán" : undefined}>
+        <button
+          type="button"
+          className={adminPrimaryButtonClassName}
+          disabled={busy || bankUnpaid}
+          onClick={() => void detail.confirm()}
+          title={bankUnpaid ? "Đơn chuyển khoản chưa thanh toán" : undefined}
+        >
           Xác nhận đơn
         </button>
       )}
-      {s === "confirmed" && (
-        <button type="button" className={adminPrimaryButtonClassName} disabled={busy} onClick={() => setDialog("waybill")}>
+      {s === "confirmed" && !pickup && (
+        <button
+          type="button"
+          className={adminPrimaryButtonClassName}
+          disabled={busy}
+          onClick={() => setDialog("waybill")}
+        >
           Tạo vận đơn
+        </button>
+      )}
+      {s === "confirmed" && pickup && (
+        <button
+          type="button"
+          className={adminPrimaryButtonClassName}
+          disabled={busy}
+          onClick={() => setDialog("handover")}
+        >
+          Khách đã nhận hàng
         </button>
       )}
       {s === "awaiting_pickup" && (
         <>
-          <button type="button" className={adminSecondaryButtonClassName} disabled={busy} onClick={() => void detail.print()}>
+          <button
+            type="button"
+            className={adminSecondaryButtonClassName}
+            disabled={busy}
+            onClick={() => void detail.print()}
+          >
             In vận đơn
           </button>
-          <button type="button" className={adminSecondaryButtonClassName} disabled={busy} onClick={() => setDialog("cancelWaybill")}>
+          <button
+            type="button"
+            className={adminSecondaryButtonClassName}
+            disabled={busy}
+            onClick={() => setDialog("cancelWaybill")}
+          >
             Huỷ vận đơn
           </button>
-          <button type="button" className={adminSecondaryButtonClassName} disabled={busy} onClick={() => setDialog("shipping")}>
+          <button
+            type="button"
+            className={adminSecondaryButtonClassName}
+            disabled={busy}
+            onClick={() => setDialog("shipping")}
+          >
             Đánh dấu đang giao
           </button>
         </>
       )}
       {s === "shipping" && (
         <>
-          <button type="button" className={adminPrimaryButtonClassName} disabled={busy} onClick={() => setDialog("delivered")}>
+          <button
+            type="button"
+            className={adminPrimaryButtonClassName}
+            disabled={busy}
+            onClick={() => setDialog("delivered")}
+          >
             Đánh dấu đã giao
           </button>
-          <button type="button" className={adminSecondaryButtonClassName} disabled={busy} onClick={() => setDialog("returning")}>
+          <button
+            type="button"
+            className={adminSecondaryButtonClassName}
+            disabled={busy}
+            onClick={() => setDialog("returning")}
+          >
             Giao thất bại / hoàn hàng
           </button>
         </>
       )}
       {s === "returning" && (
-        <button type="button" className={adminPrimaryButtonClassName} disabled={busy} onClick={() => setDialog("returned")}>
+        <button
+          type="button"
+          className={adminPrimaryButtonClassName}
+          disabled={busy}
+          onClick={() => setDialog("returned")}
+        >
           Đã nhận hàng hoàn
         </button>
       )}
       {["awaiting_payment", "pending", "confirmed", "awaiting_pickup"].includes(s) && (
-        <button type="button" className={adminDangerButtonClassName} disabled={busy} onClick={() => setDialog("cancel")}>
+        <button
+          type="button"
+          className={adminDangerButtonClassName}
+          disabled={busy}
+          onClick={() => setDialog("cancel")}
+        >
           Huỷ đơn
         </button>
       )}
@@ -84,7 +155,12 @@ export function OrderActions({ order, detail }: { order: Order; detail: Detail }
               </option>
             ))}
           </select>
-          <button type="button" className={adminSecondaryButtonClassName} disabled={busy || !target} onClick={() => setDialog("status")}>
+          <button
+            type="button"
+            className={adminSecondaryButtonClassName}
+            disabled={busy || !target}
+            onClick={() => setDialog("status")}
+          >
             Áp dụng
           </button>
         </div>
@@ -132,7 +208,15 @@ export function OrderActions({ order, detail }: { order: Order; detail: Detail }
         />
       )}
       {dialog === "cancelWaybill" && (
-        <PromptModal title="Huỷ vận đơn" message="Chỉ huỷ được khi bưu tá chưa lấy hàng." busy={busy} danger confirmLabel="Huỷ vận đơn" onClose={close} onConfirm={(note) => void detail.cancelWaybill(note || undefined).then(done)} />
+        <PromptModal
+          title="Huỷ vận đơn"
+          message="Chỉ huỷ được khi bưu tá chưa lấy hàng."
+          busy={busy}
+          danger
+          confirmLabel="Huỷ vận đơn"
+          onClose={close}
+          onConfirm={(note) => void detail.cancelWaybill(note || undefined).then(done)}
+        />
       )}
       {(dialog === "shipping" || dialog === "delivered" || dialog === "returning") && (
         <PromptModal
@@ -144,8 +228,29 @@ export function OrderActions({ order, detail }: { order: Order; detail: Detail }
           onConfirm={(note) => void detail.setShipping(dialog, note || undefined).then(done)}
         />
       )}
+      {dialog === "handover" && (
+        <PromptModal
+          title="Khách nhận hàng tại cửa hàng"
+          message={
+            order.paymentMethod === "cod" && order.paymentStatus !== "paid"
+              ? 'Đơn chuyển sang "Đã giao" và ghi nhận đã thu đủ tiền của khách.'
+              : 'Đơn chuyển sang "Đã giao".'
+          }
+          busy={busy}
+          confirmLabel="Đã giao cho khách"
+          onClose={close}
+          onConfirm={(note) => void detail.changeStatus("delivered", note || undefined).then(done)}
+        />
+      )}
       {dialog === "returned" && (
-        <PromptModal title="Xác nhận đã nhận hàng hoàn" message="Hàng được cộng lại tồn kho; nếu khách đã thanh toán, hệ thống tạo yêu cầu hoàn tiền." busy={busy} confirmLabel="Xác nhận" onClose={close} onConfirm={(note) => void detail.returnReceived(note || undefined).then(done)} />
+        <PromptModal
+          title="Xác nhận đã nhận hàng hoàn"
+          message="Hàng được cộng lại tồn kho; nếu khách đã thanh toán, hệ thống tạo yêu cầu hoàn tiền."
+          busy={busy}
+          confirmLabel="Xác nhận"
+          onClose={close}
+          onConfirm={(note) => void detail.returnReceived(note || undefined).then(done)}
+        />
       )}
     </div>
   );

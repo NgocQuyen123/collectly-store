@@ -11,7 +11,8 @@ type VariantItemProps = {
   productName: string;
   onChange: (variant: VariantFormItem) => void;
   onDuplicate: () => void;
-  onRemove: () => void;
+  /** Không truyền = không xoá được (sản phẩm cần ít nhất 1 biến thể). */
+  onRemove?: () => void;
 };
 
 /** Một biến thể: header thu gọn + thân gồm giá/kho, màu, thông số, ảnh. */

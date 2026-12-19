@@ -10,6 +10,7 @@ import { AdminPageHeader } from "../components/admin-page-header";
 import { AdminTable, Td } from "../components/admin-table";
 import { adminPrimaryButtonClassName, adminRowActionClassName } from "../components/form-styles";
 import { useAdminAction } from "../hooks/useAdminAction";
+import { useConfirm } from "../hooks/useConfirm";
 import { deleteBanner, getAdminBanners } from "./api";
 import { BannerFormModal } from "./components/banner-form-modal";
 
@@ -19,11 +20,13 @@ const POSITION_TEXT = { hero: "Banner chính", promo: "Ô khuyến mãi" };
 export function AdminBanners() {
   const query = useApiQuery("admin-banners", getAdminBanners);
   const action = useAdminAction();
+  const { confirm, dialog } = useConfirm();
   const [editing, setEditing] = useState<Banner | "new" | null>(null);
   const banners = query.data ?? [];
 
-  function remove(banner: Banner) {
-    if (!window.confirm(`Xoá banner “${banner.title}”?`)) return;
+  async function remove(banner: Banner) {
+    const ok = await confirm({ title: "Xoá banner", message: `Xoá banner “${banner.title}”?`, confirmLabel: "Xoá", danger: true });
+    if (!ok) return;
     void action.run(() => deleteBanner(banner._id), "Đã xoá banner.").then((result) => {
       if (result) query.reload();
     });
@@ -31,6 +34,7 @@ export function AdminBanners() {
 
   return (
     <div className="w-full">
+      {dialog}
       <AdminPageHeader
         title="Banner"
         description="Ảnh trình chiếu và ô khuyến mãi ở trang chủ."
@@ -68,7 +72,7 @@ export function AdminBanners() {
                   Sửa
                 </button>
                 <span className="text-[#c3c4c7]">|</span>
-                <button type="button" className="text-[12px] text-[#b32d2e] hover:underline" disabled={action.busy} onClick={() => remove(banner)}>
+                <button type="button" className="text-[12px] text-[#b32d2e] hover:underline" disabled={action.busy} onClick={() => void remove(banner)}>
                   Xoá
                 </button>
               </div>

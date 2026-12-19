@@ -4,12 +4,15 @@ export function KpiTile({
   value,
   change,
   invert,
+  note,
 }: {
   label: string;
   value: string;
   change: number | null;
   /** Chỉ số "càng thấp càng tốt" (đơn huỷ). */
   invert?: boolean;
+  /** Dòng ghi chú nhỏ dưới cùng (biên lãi, cảnh báo thiếu dữ liệu…). */
+  note?: string;
 }) {
   const good = change === null || change === 0 ? null : invert ? change < 0 : change > 0;
   return (
@@ -23,6 +26,7 @@ export function KpiTile({
           ? "Chưa có kỳ trước"
           : `${change > 0 ? "▲" : change < 0 ? "▼" : "■"} ${Math.abs(change).toFixed(1)}% so với kỳ trước`}
       </div>
+      {note && <div className="mt-1 text-[12px] text-[#646970]">{note}</div>}
     </div>
   );
 }

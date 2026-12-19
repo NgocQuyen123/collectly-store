@@ -7,12 +7,14 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model } from 'mongoose';
-import { hashPassword } from '../common/auth/password';
+import { generatePassword, hashPassword } from '../common/auth/password';
 import { escapeRegex, parsePagination } from '../common/query/pagination';
 import {
   CreateStaffDto,
   ListUsersQueryDto,
+  ResetStaffPasswordDto,
   UpdatePermissionsDto,
+  UpdateStaffDto,
   UpdateUserStatusDto,
 } from './dto/admin-users.dto';
 import { User, UserDocument } from './schemas/user.schema';
@@ -120,6 +122,62 @@ export class AdminUsersService {
       emailVerified: true,
     });
     return this.detail(created.id);
+  }
+
+  /** Sửa tên / email / SĐT nhân viên; email mới phải chưa có ai dùng. */
+  async updateStaff(id: string, dto: UpdateStaffDto) {
+    const user = await this.detail(id);
+    if (user.role !== 'staff')
+      throw new BadRequestException('Chỉ sửa được tài khoản nhân viên.');
+    const set: Record<string, unknown> = {};
+    if (dto.name?.trim()) set.name = dto.name.trim();
+    if (dto.phone !== undefined) set.phone = dto.phone.trim();
+    if (dto.email) {
+      const email = dto.email.trim().toLowerCase();
+      if (
+        email !== user.email &&
+        (await this.users.exists({ email, _id: { $ne: user._id } }))
+      )
+        throw new ConflictException('Email đã được sử dụng');
+      set.email = email;
+      set.emailVerified = true;
+    }
+    if (!Object.keys(set).length)
+      throw new BadRequestException('Không có thay đổi nào.');
+    return this.users
+      .findByIdAndUpdate(
+        id,
+        { $set: set },
+        { new: true, projection: LIST_FIELDS },
+      )
+      .lean();
+  }
+
+  /**
+   * Đặt lại mật khẩu nhân viên (quên mật khẩu, nghỉ việc…): mở khoá đăng nhập sai nhiều lần.
+   * Không nhập mật khẩu → tạo mật khẩu tạm, chỉ trả về một lần để admin gửi cho nhân viên.
+   */
+  async resetStaffPassword(id: string, dto: ResetStaffPasswordDto) {
+    const user = await this.detail(id);
+    if (user.role !== 'staff')
+      throw new BadRequestException(
+        'Chỉ đặt lại mật khẩu cho nhân viên. Quản trị viên tự đổi mật khẩu trong tài khoản.',
+      );
+    const password = dto.password ?? generatePassword();
+    await this.users.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          passwordHash: await hashPassword(password),
+          failedLoginAttempts: 0,
+        },
+        $unset: { loginLockedUntil: 1 },
+      },
+    );
+    return {
+      message: 'Đã đặt lại mật khẩu nhân viên.',
+      temporaryPassword: dto.password ? undefined : password,
+    };
   }
 
   async updatePermissions(id: string, dto: UpdatePermissionsDto) {

@@ -9,6 +9,7 @@ import { AdminPageHeader } from "../components/admin-page-header";
 import { AdminTable, Td } from "../components/admin-table";
 import { adminPrimaryButtonClassName, adminRowActionClassName } from "../components/form-styles";
 import { useAdminAction } from "../hooks/useAdminAction";
+import { useConfirm } from "../hooks/useConfirm";
 import { deleteShippingRule, getShippingRules, setShippingRuleActive } from "./api";
 import { RuleFormModal } from "./components/rule-form-modal";
 import { describeAreas, ruleState } from "./rule-form-model";
@@ -18,6 +19,7 @@ import type { ShippingRule } from "./types";
 export function AdminShippingRules() {
   const query = useApiQuery("shipping-rules", getShippingRules);
   const action = useAdminAction();
+  const { confirm, dialog } = useConfirm();
   const [editing, setEditing] = useState<ShippingRule | "new" | null>(null);
   const rules = query.data ?? [];
 
@@ -28,6 +30,7 @@ export function AdminShippingRules() {
 
   return (
     <div className="w-full">
+      {dialog}
       <AdminPageHeader
         title="Miễn phí vận chuyển"
         description="Đơn hàng giao tới khu vực đủ điều kiện được giảm phí ship. Nhiều chương trình cùng khớp thì áp dụng mức giảm cao nhất."
@@ -76,8 +79,14 @@ export function AdminShippingRules() {
                     type="button"
                     className="text-[12px] text-[#b32d2e] hover:underline"
                     disabled={action.busy}
-                    onClick={() => {
-                      if (window.confirm(`Xoá chương trình “${rule.name}”?`)) runAndReload(() => deleteShippingRule(rule._id), "Đã xoá chương trình.");
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: "Xoá chương trình",
+                        message: `Xoá chương trình “${rule.name}”?`,
+                        confirmLabel: "Xoá",
+                        danger: true,
+                      });
+                      if (ok) runAndReload(() => deleteShippingRule(rule._id), "Đã xoá chương trình.");
                     }}
                   >
                     Xoá

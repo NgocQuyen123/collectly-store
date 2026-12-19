@@ -1,16 +1,18 @@
 "use client";
 
 import { AdminAlert } from "../components/admin-alert";
-import { DeleteConfirmModal } from "./components/delete-confirm-modal";
 import { ProductForm } from "./components/product-form";
-import { ProductListTable } from "./components/product-list-table";
+import { ProductListScreen } from "./components/product-list-screen";
 import { useAdminProducts } from "./hooks/useAdminProducts";
 
 interface AdminProductsProps {
   initialMode?: "list" | "create";
 }
 
-/** Màn quản trị sản phẩm: chuyển giữa danh sách và form, state nằm trong `useAdminProducts`. */
+/**
+ * Màn quản trị sản phẩm: danh sách và form. Danh sách chỉ ẩn đi (không huỷ) khi mở form sửa
+ * để giữ bộ lọc, trang, các dòng đã chọn; trang /new không tải danh sách.
+ */
 export function AdminProducts({ initialMode = "list" }: AdminProductsProps) {
   const state = useAdminProducts(initialMode);
 
@@ -23,28 +25,20 @@ export function AdminProducts({ initialMode = "list" }: AdminProductsProps) {
         </AdminAlert>
       )}
 
-      <DeleteConfirmModal
-        isOpen={Boolean(state.deletingProduct)}
-        productName={state.deletingProduct?.name || ""}
-        loading={state.isDeleting}
-        onConfirm={state.confirmDelete}
-        onCancel={state.cancelDelete}
-      />
+      {initialMode === "list" && (
+        <div hidden={state.viewMode !== "list"}>
+          <ProductListScreen
+            version={state.version}
+            categories={state.categories}
+            brands={state.brands}
+            opening={state.opening}
+            onCreate={state.startCreate}
+            onEdit={(id) => void state.startEdit(id)}
+          />
+        </div>
+      )}
 
-      {state.viewMode === "list" ? (
-        <ProductListTable
-          products={state.products}
-          categories={state.categories}
-          loading={state.loading}
-          searchKeyword={state.searchKeyword}
-          selectedCategoryId={state.categoryFilter}
-          onSearchChange={state.setSearchKeyword}
-          onCategoryFilterChange={state.setCategoryFilter}
-          onAddNew={state.startCreate}
-          onEdit={state.startEdit}
-          onDelete={state.requestDelete}
-        />
-      ) : (
+      {state.viewMode !== "list" && (
         <ProductForm
           initialData={state.initialFormData}
           editingId={state.editingProduct?._id}

@@ -29,7 +29,12 @@ export function AdminTable({ columns, loading, empty = "Không có dữ liệu."
               ))}
             </tr>
           </thead>
-          <tbody className="[&>tr:nth-child(odd)]:bg-[#f6f7f7] [&>tr]:border-b [&>tr]:border-[#f0f0f1]">
+          <tbody
+            aria-busy={loading && rowCount > 0}
+            className={`[&>tr:nth-child(odd)]:bg-[#f6f7f7] [&>tr]:border-b [&>tr]:border-[#f0f0f1] transition-opacity ${
+              loading && rowCount > 0 ? "opacity-50" : ""
+            }`}
+          >
             {loading && rowCount === 0 ? (
               <TableStateRow colSpan={columns.length}>Đang tải…</TableStateRow>
             ) : rowCount === 0 ? (

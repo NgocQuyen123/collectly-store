@@ -23,10 +23,12 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ProductsModule } from './products/products.module';
+import { PurchasingModule } from './purchasing/purchasing.module';
 import { RefundsModule } from './refunds/refunds.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReturnsModule } from './returns/returns.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { SettingsModule } from './settings/settings.module';
 import { ShippingModule } from './shipping/shipping.module';
 import { StoreProfileModule } from './store-profile/store-profile.module';
 import { StoreShelvesModule } from './store-shelves/store-shelves.module';
@@ -71,6 +73,8 @@ import { WishlistModule } from './wishlist/wishlist.module';
     StoreProfileModule,
     CampaignsModule,
     ReportsModule,
+    SettingsModule,
+    PurchasingModule,
     MediaModule,
     AuditModule,
   ],

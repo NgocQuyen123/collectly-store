@@ -9,6 +9,7 @@ import { AdminPageHeader } from "../components/admin-page-header";
 import { AdminTable, Td } from "../components/admin-table";
 import { adminPrimaryButtonClassName, adminRowActionClassName } from "../components/form-styles";
 import { useAdminAction } from "../hooks/useAdminAction";
+import { useConfirm } from "../hooks/useConfirm";
 import { cancelCampaign, getCampaigns, sendCampaign } from "./api";
 import { CampaignFormModal } from "./components/campaign-form-modal";
 import { AUDIENCE_TEXT, CAMPAIGN_STATUS_TEXT, CAMPAIGN_STATUS_TONE, type Campaign } from "./types";
@@ -19,6 +20,7 @@ const EDITABLE = ["draft", "scheduled", "failed"];
 export function AdminCampaigns() {
   const query = useApiQuery("campaigns", getCampaigns);
   const action = useAdminAction();
+  const { confirm, dialog } = useConfirm();
   const [editing, setEditing] = useState<Campaign | "new" | null>(null);
   const campaigns = query.data ?? [];
 
@@ -29,6 +31,7 @@ export function AdminCampaigns() {
 
   return (
     <div className="w-full">
+      {dialog}
       <AdminPageHeader
         title="Gửi thông báo"
         description="Gửi thông báo khuyến mãi qua web và email cho nhóm khách hàng chọn lọc."
@@ -68,8 +71,13 @@ export function AdminCampaigns() {
                       type="button"
                       className={adminRowActionClassName}
                       disabled={action.busy}
-                      onClick={() => {
-                        if (window.confirm(`Gửi “${campaign.name}” ngay?`)) runAndReload(() => sendCampaign(campaign._id), "Đã gửi chiến dịch.");
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "Gửi chiến dịch",
+                          message: `Gửi “${campaign.name}” ngay cho toàn bộ người nhận?`,
+                          confirmLabel: "Gửi ngay",
+                        });
+                        if (ok) runAndReload(() => sendCampaign(campaign._id), "Đã gửi chiến dịch.");
                       }}
                     >
                       Gửi ngay

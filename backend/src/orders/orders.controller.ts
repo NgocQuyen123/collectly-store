@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -17,7 +18,9 @@ import {
   CancelOrderDto,
   CustomerOrdersQueryDto,
 } from './dto/customer-order.dto';
+import { CustomerEditOrderDto } from './dto/order-edit.dto';
 import { QuoteOrderDto } from './dto/order-input.dto';
+import { OrderEditingService } from './order-editing.service';
 import { OrderTrackingService } from './order-tracking.service';
 import { OrdersService } from './orders.service';
 import type { ViettelPostWebhookPayload } from './viettelpost-webhook-payload';
@@ -28,6 +31,7 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly customerOrders: CustomerOrdersService,
+    private readonly editing: OrderEditingService,
   ) {}
 
   @Post('quote')
@@ -53,6 +57,25 @@ export class OrdersController {
   @HttpCode(HttpStatus.OK)
   reorder(@Param('id') id: string, @CurrentUser() user: TokenPayload) {
     return this.customerOrders.reorder(user.sub, id);
+  }
+
+  @Post('me/:id/edit/preview')
+  @HttpCode(HttpStatus.OK)
+  previewEdit(
+    @Param('id') id: string,
+    @Body() dto: CustomerEditOrderDto,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    return this.editing.previewByCustomer(id, user.sub, dto);
+  }
+
+  @Patch('me/:id')
+  edit(
+    @Param('id') id: string,
+    @Body() dto: CustomerEditOrderDto,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    return this.editing.editByCustomer(id, user.sub, dto);
   }
 
   @Post('me/:id/cancel')

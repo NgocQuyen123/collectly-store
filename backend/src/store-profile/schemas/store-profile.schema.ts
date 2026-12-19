@@ -13,6 +13,8 @@ export class StoreProfile {
   @Prop({ trim: true }) phone?: string;
   @Prop({ trim: true }) email?: string;
   @Prop({ trim: true }) bankAccount?: string;
+  /** Thuế suất GTGT (%) in trên hóa đơn: 0, 5, 8, 10; null = không ghi VAT (hộ kinh doanh không kê khai). */
+  @Prop({ type: Number, default: null }) vatRate?: number | null;
 }
 
 export const StoreProfileSchema = SchemaFactory.createForClass(StoreProfile);

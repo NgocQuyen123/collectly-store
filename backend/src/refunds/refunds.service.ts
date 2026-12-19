@@ -29,6 +29,7 @@ export type RefundRequestInput = {
   source: RefundSource;
   bankAccount?: RefundBankAccountDto;
   transactionId?: string;
+  createdBy?: string;
 };
 
 const money = (value: number) => `${value.toLocaleString('vi-VN')}đ`;
@@ -67,6 +68,22 @@ export class RefundsService {
       }
       throw error;
     }
+  }
+
+  /** Tổng tiền đã/đang hoàn của một đơn (cả yêu cầu chưa chuyển) — để không hoàn vượt số đã thu. */
+  async totalForOrder(orderId: string | Types.ObjectId) {
+    const [row] = await this.refunds.aggregate<{ total: number }>([
+      { $match: { orderId: new Types.ObjectId(orderId) } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+    return row?.total ?? 0;
+  }
+
+  listForOrder(orderId: string | Types.ObjectId) {
+    return this.refunds
+      .find({ orderId: new Types.ObjectId(orderId) })
+      .sort({ createdAt: -1 })
+      .lean();
   }
 
   async list(query: RefundQueryDto) {

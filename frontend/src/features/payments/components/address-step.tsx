@@ -3,7 +3,7 @@ import { formatAddress, type UserAddress } from "@/features/users/types";
 
 type Props = { addresses: UserAddress[]; selected?: UserAddress; onSelect: (id: string) => void; returnTo: string };
 
-/** Bước 1: chọn, sửa hoặc thêm địa chỉ giao hàng (sửa/thêm mở sổ địa chỉ rồi quay lại thanh toán). */
+/** Bước 1: chọn địa chỉ trong danh sách thả xuống, sửa hoặc thêm (mở sổ địa chỉ rồi quay lại thanh toán). */
 export function AddressStep({ addresses, selected, onSelect, returnTo }: Props) {
   const addHref = `/tai-khoan/dia-chi?add=1&next=${encodeURIComponent(returnTo)}`;
   return (
@@ -19,30 +19,33 @@ export function AddressStep({ addresses, selected, onSelect, returnTo }: Props) 
           Thêm địa chỉ giao hàng
         </Link>
       ) : (
-        <div className="choice-list" role="radiogroup" aria-label="Địa chỉ giao hàng">
-          {addresses.map((address) => (
-            <label key={address._id} className={`choice-card${selected?._id === address._id ? " selected" : ""}`}>
-              <input
-                type="radio"
-                name="address"
-                hidden
-                checked={selected?._id === address._id}
-                onChange={() => onSelect(address._id)}
-              />
-              <span className="choice-title">
-                {address.receiver} · {address.phone} {address.isDefault && <span className="badge badge-blue">Mặc định</span>}
-              </span>
-              <span className="choice-sub">{formatAddress(address)}</span>
-              {selected?._id === address._id && (
-                <Link
-                  className="text-link small"
-                  href={`/tai-khoan/dia-chi?edit=${address._id}&next=${encodeURIComponent(returnTo)}`}
-                >
-                  Sửa địa chỉ này
-                </Link>
-              )}
-            </label>
-          ))}
+        <div className="stack">
+          <select
+            className="select"
+            aria-label="Địa chỉ giao hàng"
+            value={selected?._id ?? ""}
+            onChange={(event) => onSelect(event.target.value)}
+          >
+            {addresses.map((address) => (
+              <option key={address._id} value={address._id}>
+                {address.receiver} · {address.phone} — {formatAddress(address)}
+                {address.isDefault ? " (Mặc định)" : ""}
+              </option>
+            ))}
+          </select>
+          {selected && (
+            <div className="row-between">
+              <p className="muted small">
+                {selected.receiver} · {selected.phone} · {formatAddress(selected)}
+              </p>
+              <Link
+                className="text-link small"
+                href={`/tai-khoan/dia-chi?edit=${selected._id}&next=${encodeURIComponent(returnTo)}`}
+              >
+                Sửa địa chỉ này
+              </Link>
+            </div>
+          )}
         </div>
       )}
     </section>

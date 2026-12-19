@@ -2,10 +2,20 @@ import type { Order } from "@/features/orders/types";
 import { api } from "@/lib/api";
 import { toQuery } from "../hooks/useAdminList";
 import type {
+  AdminEditOrderInput,
   AdminOrderDetail,
   AdminOrdersFilters,
   AdminOrdersPage,
+  BulkOrderResult,
   BulkWaybillResult,
+  CreateManualOrderInput,
+  ManualCustomer,
+  ManualOrderInput,
+  ManualOrderQuote,
+  ManualProduct,
+  OrderEditSummary,
+  OrderRefundInput,
+  OrderRefundSummary,
   WaybillDraft,
   WaybillInput,
 } from "./types";
@@ -46,8 +56,49 @@ export const createWaybill = (id: string, input: WaybillInput) =>
 export const cancelWaybill = (id: string, note?: string) =>
   api<Order>(`/admin/orders/${id}/waybill${note ? `?note=${encodeURIComponent(note)}` : ""}`, { method: "DELETE" });
 
+export const confirmOrders = (ids: string[]) =>
+  api<BulkOrderResult>("/admin/orders/bulk/confirm", { method: "POST", body: JSON.stringify({ ids }) });
+
+export const cancelOrders = (ids: string[], reason: string) =>
+  api<BulkOrderResult>("/admin/orders/bulk/cancel", { method: "POST", body: JSON.stringify({ ids, reason }) });
+
 export const createWaybills = (ids: string[]) =>
   api<BulkWaybillResult>("/admin/orders/waybills/bulk", { method: "POST", body: JSON.stringify({ ids }) });
 
 export const printWaybills = (ids: string[]) =>
   api<{ url: string }>("/admin/orders/waybills/print", { method: "POST", body: JSON.stringify({ ids }) });
+
+/* ---- Tạo đơn thủ công ---- */
+
+export const searchOrderCustomers = (search: string) =>
+  api<ManualCustomer[]>(`/admin/orders/manual/customers?${toQuery({ search })}`);
+
+/** Phiên bản đang bán theo tên / SKU (nhân viên chỉ có quyền đơn hàng vẫn tìm được). */
+export const searchOrderProducts = (search: string) =>
+  api<ManualProduct[]>(`/admin/orders/manual/products?${toQuery({ search })}`);
+
+export const quoteManualOrder = (input: ManualOrderInput) =>
+  api<ManualOrderQuote>("/admin/orders/manual/quote", { method: "POST", body: JSON.stringify(input) });
+
+export const createManualOrder = (input: CreateManualOrderInput) =>
+  api<Order>("/admin/orders/manual", { method: "POST", body: JSON.stringify(input) });
+
+/* ---- Sửa đơn ---- */
+
+export const previewOrderEdit = (id: string, input: AdminEditOrderInput) =>
+  api<OrderEditSummary>(`/admin/orders/${id}/edit/preview`, { method: "POST", body: JSON.stringify(input) });
+
+export const editOrder = (id: string, input: AdminEditOrderInput) =>
+  api<OrderEditSummary & { order: Order }>(`/admin/orders/${id}/edit`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+
+export const adminOrderEditPath = (id: string) => `/admin/orders/edit?id=${id}`;
+
+/* ---- Hoàn tiền theo đơn (quyền "payments") ---- */
+
+export const getOrderRefunds = (id: string) => api<OrderRefundSummary>(`/admin/orders/${id}/refunds`);
+
+export const createOrderRefund = (id: string, input: OrderRefundInput) =>
+  api<unknown>(`/admin/orders/${id}/refunds`, { method: "POST", body: JSON.stringify(input) });

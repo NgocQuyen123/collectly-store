@@ -66,4 +66,25 @@ export class CatalogDeletionService {
     await this.products.delete(id);
     return { deleted: true, hidden: false };
   }
+
+  /** Xoá hàng loạt: sản phẩm đã có đơn được ẩn thay vì xoá; lỗi của một sản phẩm không chặn sản phẩm khác. */
+  async deleteProducts(ids: string[]) {
+    let deleted = 0;
+    let hidden = 0;
+    const failed: { id: string; message: string }[] = [];
+    for (const id of ids) {
+      try {
+        const result = await this.deleteProduct(id);
+        if (result.deleted) deleted += 1;
+        else hidden += 1;
+      } catch (error) {
+        failed.push({
+          id,
+          message:
+            error instanceof Error ? error.message : 'Lỗi không xác định',
+        });
+      }
+    }
+    return { deleted, hidden, failed };
+  }
 }

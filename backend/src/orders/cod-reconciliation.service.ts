@@ -6,8 +6,16 @@ import { UsersService } from '../users/users.service';
 import { CodQueryDto, type CodState, RecordCodDto } from './dto/cod.dto';
 import { Order, OrderDocument } from './schemas/order.schema';
 
-/** Chỉ đơn COD đã giao mới có tiền thu hộ để đối soát. */
-const COD_DELIVERED = { paymentMethod: 'cod', status: 'delivered' } as const;
+/**
+ * Chỉ đơn COD đã giao qua ViettelPost mới có tiền thu hộ để đối soát
+ * (bỏ đơn nhận tại cửa hàng và đơn tạo tay khách đã trả trước — `codAmount` = 0).
+ */
+const COD_DELIVERED = {
+  paymentMethod: 'cod',
+  status: 'delivered',
+  deliveryMethod: { $ne: 'pickup' },
+  codAmount: { $ne: 0 },
+} as const;
 
 const AMOUNT_DIFF = { $ne: ['$codRemittance.amount', '$totalPrice'] };
 
@@ -111,10 +119,12 @@ export class CodReconciliationService {
   private async failureReason(byKey: Record<string, unknown>) {
     const order = await this.orders
       .findOne(byKey)
-      .select('paymentMethod status codRemittance')
+      .select('paymentMethod status codRemittance deliveryMethod codAmount')
       .lean();
     if (!order) return 'Không tìm thấy đơn hàng';
     if (order.paymentMethod !== 'cod') return 'Không phải đơn COD';
+    if (order.deliveryMethod === 'pickup' || order.codAmount === 0)
+      return 'Đơn không thu hộ qua ViettelPost';
     if (order.status !== 'delivered') return 'Đơn chưa ở trạng thái đã giao';
     return 'Đơn đã được đối soát trước đó';
   }

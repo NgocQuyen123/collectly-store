@@ -20,7 +20,11 @@ export function InventoryLogs({ reloadKey }: { reloadKey: number }) {
         onSearch={(sku) => logs.setFilter({ sku })}
         placeholder="Lọc theo SKU chính xác"
         filters={
-          <select className={`${adminFieldClassName} w-auto`} value={logs.filters.type} onChange={(event) => logs.setFilter({ type: event.target.value })}>
+          <select
+            className={`${adminFieldClassName} !w-auto`}
+            value={logs.filters.type}
+            onChange={(event) => logs.setFilter({ type: event.target.value })}
+          >
             <option value="">Mọi loại</option>
             {(Object.keys(LOG_TYPE_TEXT) as InventoryLogType[]).map((type) => (
               <option key={type} value={type}>
@@ -34,8 +38,24 @@ export function InventoryLogs({ reloadKey }: { reloadKey: number }) {
         loading={logs.loading}
         rowCount={page?.data.length ?? 0}
         empty="Chưa có lịch sử."
-        columns={[{ label: "Thời gian" }, { label: "Sản phẩm / SKU" }, { label: "Loại" }, { label: "Thay đổi", className: "text-right" }, { label: "Tồn sau", className: "text-right" }, { label: "Ghi chú" }, { label: "Người thực hiện" }]}
-        footer={<Pagination page={logs.page} pageSize={page?.limit ?? 30} total={page?.total ?? 0} unit="bản ghi" onPageChange={logs.setPage} />}
+        columns={[
+          { label: "Thời gian" },
+          { label: "Sản phẩm / SKU" },
+          { label: "Loại" },
+          { label: "Thay đổi", className: "text-right" },
+          { label: "Tồn sau", className: "text-right" },
+          { label: "Ghi chú" },
+          { label: "Người thực hiện" },
+        ]}
+        footer={
+          <Pagination
+            page={logs.page}
+            pageSize={page?.limit ?? 30}
+            total={page?.total ?? 0}
+            unit="bản ghi"
+            onPageChange={logs.setPage}
+          />
+        }
       >
         {page?.data.map((log) => (
           <tr key={log._id}>
@@ -49,7 +69,10 @@ export function InventoryLogs({ reloadKey }: { reloadKey: number }) {
               {log.change > 0 ? `+${log.change}` : log.change}
             </Td>
             <Td className="text-right">{log.stockAfter ?? "—"}</Td>
-            <Td>{log.note ?? (log.orderCode ? `Đơn ${log.orderCode}` : "")}</Td>
+            <Td>
+              {log.note ?? (log.orderCode ? `Đơn ${log.orderCode}` : "")}
+              {log.reference && <div className="font-mono text-[12px] text-[#646970]">{log.reference}</div>}
+            </Td>
             <Td>{log.actorName ?? "Hệ thống"}</Td>
           </tr>
         ))}

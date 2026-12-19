@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Min,
   NotEquals,
 } from 'class-validator';
 
@@ -21,6 +22,15 @@ export class AdjustStockDto {
   @IsNotEmpty({ message: 'Vui lòng nhập ghi chú/lý do' })
   @MaxLength(300)
   note: string;
+}
+
+/** Đặt giá vốn tay cho một SKU. */
+export class SetCostDto {
+  @IsMongoId() productId: string;
+  @IsString() @IsNotEmpty() @MaxLength(100) sku: string;
+  @IsInt({ message: 'Giá vốn phải là số nguyên (VND)' })
+  @Min(0, { message: 'Giá vốn không được âm' })
+  costPrice: number;
 }
 
 export class InventoryQueryDto {

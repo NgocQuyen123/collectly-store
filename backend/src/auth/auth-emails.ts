@@ -18,6 +18,23 @@ export function passwordResetEmail(
   };
 }
 
+/** Mã đăng nhập bước 2 cho tài khoản quản trị (bật trong Cài đặt chung). */
+export function loginCodeEmail(
+  to: string,
+  name: string,
+  code: string,
+): MailMessage {
+  return {
+    to,
+    subject: 'Mã đăng nhập trang quản trị',
+    text: `Xin chào ${name}, mã đăng nhập trang quản trị của bạn là ${code}. Mã có hiệu lực trong 10 phút. Nếu không phải bạn đang đăng nhập, hãy đổi mật khẩu ngay.`,
+    html: emailLayout(
+      'Mã đăng nhập',
+      `<p>Xin chào ${escapeHtml(name)},</p><p>Mã đăng nhập trang quản trị của bạn:</p><p style="font-size:30px;font-weight:700;letter-spacing:8px">${code}</p><p>Mã có hiệu lực trong 10 phút. Nếu không phải bạn đang đăng nhập, hãy đổi mật khẩu ngay.</p>`,
+    ),
+  };
+}
+
 /** Email chứa đường dẫn xác thực tài khoản (UC02). */
 export function verificationEmail(
   to: string,

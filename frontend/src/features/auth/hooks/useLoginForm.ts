@@ -4,10 +4,18 @@ import { useState, type FormEvent } from "react";
 import { ApiError, errorText } from "@/lib/api";
 import { isStaffUser } from "@/lib/auth-storage";
 import { login, resendVerification } from "../api";
+import { isLoginChallenge, type LoginChallenge } from "../types";
 import { useSaveSession } from "./useSaveSession";
 
-/** Đăng nhập (UC02). `adminLogin`: chỉ cho tài khoản admin/nhân viên. Email chưa xác thực → cho gửi lại email. */
-export function useLoginForm(adminLogin = false) {
+/** Trang không có bước nhập mã (vd đăng ký bằng Google) mà tài khoản lại cần xác thực 2 lớp. */
+export const CHALLENGE_ELSEWHERE =
+  "Tài khoản quản trị cần nhập mã xác thực gửi qua email. Vui lòng đăng nhập tại trang Đăng nhập.";
+
+/**
+ * Đăng nhập (UC02). `adminLogin`: chỉ cho tài khoản admin/nhân viên. Email chưa xác thực → cho gửi lại email.
+ * Tài khoản quản trị khi bật xác thực 2 lớp → `onChallenge` (chuyển sang bước nhập mã).
+ */
+export function useLoginForm(adminLogin = false, onChallenge?: (challenge: LoginChallenge) => void) {
   const onSession = useSaveSession();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -23,12 +31,17 @@ export function useLoginForm(adminLogin = false) {
     setUnverified(false);
     setBusy(true);
     try {
-      const session = await login(identifier, password);
-      if (adminLogin && !isStaffUser(session.user)) {
+      const result = await login(identifier, password);
+      if (isLoginChallenge(result)) {
+        if (onChallenge) onChallenge(result);
+        else setError(CHALLENGE_ELSEWHERE);
+        return;
+      }
+      if (adminLogin && !isStaffUser(result.user)) {
         setError("Tài khoản này không có quyền truy cập trang quản trị.");
         return;
       }
-      onSession(session);
+      onSession(result);
     } catch (cause) {
       setUnverified(cause instanceof ApiError && cause.code === "EMAIL_NOT_VERIFIED");
       setError(errorText(cause));

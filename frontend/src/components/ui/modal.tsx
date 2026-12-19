@@ -14,6 +14,15 @@ type ModalProps = {
 export function Modal({ title, onClose, children, footer, wide }: ModalProps) {
   const titleId = useId();
   useEffect(() => {
+    // Khoá cuộn trang nền khi hộp thoại đang mở.
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -28,7 +37,12 @@ export function Modal({ title, onClose, children, footer, wide }: ModalProps) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className={`modal${wide ? " modal-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <section
+        className={`modal${wide ? " modal-wide" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="icon-button" aria-label="Đóng" onClick={onClose}>

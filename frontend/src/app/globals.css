@@ -3415,6 +3415,19 @@ img {
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.18);
 }
 
+.button-social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.button-social:hover {
+  background: #f5f5f7;
+}
+
 .auth-divider {
   display: flex;
   align-items: center;

@@ -1623,6 +1623,8 @@ Frontend chưa cấu hình script test tự động. Để chạy bản build: t
 - Báo cáo doanh thu theo mẫu in A4 (mẫu BC-DT-01): `GET /api/admin/reports/revenue` (`reports/revenue-report.service.ts`, `OrderAnalyticsService.revenueBreakdown`) + mẫu HTML `admin/reports/revenue-report-html.ts` dùng chung cho xem trước (iframe) và in / lưu PDF. Gồm: đầu trang cửa hàng, chỉ tiêu tổng hợp + so kỳ trước, theo phương thức thanh toán, theo ngày (có dòng tổng), top 10 sản phẩm, khối chữ ký. Các loại báo cáo khác vẫn xem trước dạng bảng.
 - Xuất Excel là file `.xlsx` thật (`common/export/xlsx.ts`, tự đóng gói zip, không thêm thư viện); báo cáo doanh thu xuất đúng bố cục bản PDF (`reports/revenue-report-sheet.ts`), loại khác xuất bảng có độ rộng cột + tiêu đề đậm. `GET /admin/reports/export?format=csv` vẫn xuất CSV.
 
+- Đăng nhập Facebook: `POST /api/auth/facebook` (`auth/facebook-identity.client.ts` kiểm tra token qua Graph API `debug_token` + `/me`, cần `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`; frontend `NEXT_PUBLIC_FACEBOOK_APP_ID`). Google dùng chung `loginWithVerifiedEmail`; cả hai nút luôn hiện, chưa cấu hình thì báo "chưa cấu hình".
+
 **Kiểm tra**: backend `npm run lint`, `npm test` (24 suite, 133 test), `npm run build` đạt. Frontend `npm run lint` đạt; `npx tsc --noEmit` còn 1 lỗi có sẵn ở `admin-store-shelves.tsx:25` (không thuộc đợt này).
 
 **Còn tồn tại**: chưa kiểm thử thật với SMTP/SePay/ngrok; email xác thực chỉ gửi được khi `SMTP_*` trong `backend/.env` đúng; chưa có spec riêng cho `autoConfirm`, `changeStatus`, `InvoiceAutoService`; "PDF" là in từ trình duyệt, "Excel" là CSV.
@@ -1655,3 +1657,101 @@ Frontend chưa cấu hình script test tự động. Để chạy bản build: t
 | Trùng khóa `E11000`                | Kiểm tra email hoặc slug đã tồn tại                                                                                                                     |
 | Không thấy sản phẩm                | Kiểm tra dữ liệu, `isActive`, `categoryId` đang lọc                                                                                                     |
 | Sửa `.env` chưa có tác dụng        | Khởi động lại server; build lại frontend khi đổi biến `NEXT_PUBLIC_*` nếu chạy từ bản build                                                             |
+
+## Cập nhật 19/12/2026: sắp xếp lại menu admin
+
+**Đã làm**
+- Sidebar admin ghim cố định (sticky), tự cuộn riêng nếu menu dài; rộng 208px.
+- Menu sắp lại theo mức dùng: Tổng quan → Đơn hàng → Sản phẩm → Khách hàng & hỗ trợ (Khách hàng, Chat, Đánh giá) → Marketing (gồm Miễn phí vận chuyển) → Tài chính → Báo cáo → Thư viện ảnh → Cài đặt (SePay, ViettelPost, thông tin người bán, nhân viên & phân quyền, nhật ký; chỉ admin).
+- Bỏ mục menu "Thêm sản phẩm" (đã có nút "Thêm sản phẩm mới" ở đầu danh sách).
+- Mục menu sáng đúng ở cả trang con (chi tiết đơn, sửa sản phẩm) nhờ `activeHref` (khớp href dài nhất).
+- Huy hiệu số: "Tất cả đơn hàng" = đơn `pending` + `confirmed`; "Chat hỗ trợ" = số cuộc chat có tin chưa đọc. Nhóm đang thu gọn hiện tổng huy hiệu. Tải lại khi đổi trang và khi có sự kiện realtime; chỉ gọi API nếu nhân viên có quyền tương ứng.
+
+**File thay đổi**
+- Backend: `orders/admin-orders.service.ts` (`countActionable`), `orders/admin-orders.controller.ts` (`GET admin/orders/actionable-count`), `chat/chat.service.ts` (`countUnreadForStaff`), `chat/chat.controller.ts` (`GET admin/chat/conversations/unread-count`).
+- Frontend: `features/admin/shell/` — `admin-navigation.ts`, `admin-sidebar.tsx`, `admin-mobile-nav.tsx`, `admin-menu-icon.tsx` (icon `settings`), `admin-badge-count.tsx` (mới), `api.ts` (mới), `hooks/useNavBadges.ts` (mới); `features/admin/admin-shell.tsx`.
+
+**Kiểm tra**: backend lint/build đạt, 152 test đạt; frontend lint đạt, `tsc` chỉ còn lỗi cũ ở `admin-store-shelves.tsx(25,35)`. Chưa xem thử trên trình duyệt; hai endpoint đếm chưa có spec riêng (chỉ là `countDocuments`).
+
+**Còn tồn đọng**: chưa có chế độ thu gọn sidebar thành cột icon; huy hiệu đơn chưa cập nhật tức thì khi nhân viên xử lý đơn ngay trên cùng trang (cập nhật khi đổi trang hoặc có sự kiện realtime).
+
+## Cập nhật 19/12/2026: rà soát UX (bước 1)
+
+**Đã làm** (rà soát qua code, chưa xem trên trình duyệt)
+- Thay toàn bộ `window.confirm`/`alert` đang dùng bằng hộp thoại thống nhất: `features/admin/hooks/useConfirm.tsx` (admin, dùng `AdminModal`) và `components/ui/use-confirm.tsx` (khách, dùng `Modal`). Dùng: `if (!(await confirm({...}))) return;` rồi render `{dialog}`. Áp dụng cho xoá banner/thương hiệu/danh mục/kệ/chương trình ship/ảnh, gửi chiến dịch, xoá ghi nhận COD, huỷ yêu cầu đổi trả, xoá địa chỉ.
+- Xoá biến thể cuối cùng: nút "Xóa" bị vô hiệu hoá kèm gợi ý thay vì `alert`.
+- Hộp thoại (khách + admin) khoá cuộn trang nền khi mở.
+- Form địa chỉ: thêm `autoComplete` (name/tel/street-address) và Enter trong ô nhập = Lưu.
+- Sửa lỗi TS cũ ở `admin-store-shelves.tsx` (`shelf._id` có thể undefined).
+
+**Kiểm tra**: frontend `npm run lint` đạt, `npx tsc --noEmit` sạch.
+
+**Còn tồn đọng**: `features/admin/store-shelves/hooks/useAdminStoreShelves.ts` không còn nơi nào dùng (code chết, còn một `window.confirm`); chưa kiểm tra giao diện thật trên mobile/trình duyệt.
+
+## Cập nhật 19/12/2026: rà soát UX admin (bước 2)
+
+**Đã làm**: thông báo thành công của `useAdminAction` tự tắt sau 6 giây (lỗi giữ nguyên); `AdminTable` mờ đi + `aria-busy` khi đang tải lại dữ liệu cũ; `AdminToolbar` thêm nút "Xoá tìm kiếm".
+**Kiểm tra**: frontend lint + `tsc --noEmit` sạch.
+**Còn tồn đọng**: bộ lọc/trang của danh sách admin chưa lưu trên URL (tải lại hoặc Back là mất); thông báo hiện ở đầu trang, không nổi (toast) nên có thể khuất khi cuộn; tiêu đề bảng chưa sticky.
+
+## Cập nhật 19/12/2026: thao tác hàng loạt cho đơn hàng + sửa bộ lọc admin
+
+**Đã làm**
+- Backend: `POST /admin/orders/bulk/confirm` và `POST /admin/orders/bulk/cancel` (kèm `reason`), tối đa 50 đơn, đơn lỗi không chặn đơn khác, trả kết quả từng đơn. Service mới `orders/order-bulk.service.ts` (+ spec), gọi lại `confirm`/`cancel` của `OrderFulfillmentService` nên giữ nguyên luật chuyển trạng thái.
+- Frontend: thanh thao tác hàng loạt ở `/admin/orders` thêm "Xác nhận đơn" (có hộp xác nhận) và "Huỷ đơn" (chọn/nhập lý do), bên cạnh "Tạo vận đơn hàng loạt", "In vận đơn". Thông báo dạng "Đã xác nhận 3/5 đơn. Lỗi: …".
+- Không làm "xoá hàng loạt" cho đơn: đơn gắn với hóa đơn, giao dịch, hoàn tiền nên chỉ huỷ, không xoá.
+- Sửa lỗi bố cục: ô lọc (select/date) ở đơn hàng, giao dịch, nhật ký hoạt động, nhật ký kho bị kéo full-width xếp dọc vì `w-auto` thua `w-full`; đổi thành `!w-auto`.
+
+**Kiểm tra**: backend lint/build đạt, 154 test đạt; frontend lint + `tsc --noEmit` sạch. Chưa thử với dữ liệu thật.
+**Còn tồn đọng**: thao tác hàng loạt cho các màn khác (sản phẩm, đánh giá, khách hàng, mã giảm giá…) chưa làm; lựa chọn đơn chưa giữ khi chuyển trang.
+
+## Cập nhật 19/12/2026: đổi trạng thái ngay trên danh sách đơn
+
+**Đã làm**: cột "Trạng thái" ở `/admin/orders` là ô chọn (`orders/components/order-status-select.tsx`) liệt kê các trạng thái kế tiếp hợp lệ (`ADMIN_STATUS_TARGETS`; ẩn "Đã xác nhận" với đơn chuyển khoản chưa thanh toán). Chọn "Huỷ" → hỏi lý do (bắt buộc); chọn "Chờ lấy hàng" từ "Đã xác nhận" → mở form tạo vận đơn; còn lại → hộp xác nhận rồi gọi `PATCH /admin/orders/:id/status` (backend vẫn kiểm luật chuyển và chạy các bước đi kèm). Trạng thái cuối (đã giao/đã huỷ/đã hoàn/chờ thanh toán) chỉ hiện nhãn. `AdminBadge` xuất thêm `badgeToneClassName`.
+**Kiểm tra**: frontend lint + `tsc --noEmit` sạch; chưa thử trên trình duyệt.
+
+## Cập nhật 19/12/2026: đi tắt tới "Đã giao"
+
+**Đã làm**: admin đổi trạng thái đơn được nhảy thẳng tới "Đã giao" từ Chờ xác nhận / Đã xác nhận / Chờ lấy hàng / Đang giao. Backend: `forwardSteps()` (`order-status.ts`, có spec) + `OrderFulfillmentService.advance()` đi lần lượt qua từng bước (xác nhận → chờ lấy hàng → đang giao → đã giao), mỗi bước chạy đúng tác dụng phụ như khi bấm riêng (thông báo, COD tự ghi đã thu tiền + đã thanh toán khi giao). `canTransition` giữ nguyên (đường đi tắt chỉ qua `PATCH /admin/orders/:id/status`). Frontend: `ADMIN_STATUS_TARGETS` mở rộng, `adminStatusTargets()` chặn đi tắt với đơn chuyển khoản chưa thanh toán; hộp xác nhận liệt kê các bước sẽ đi qua.
+**Lưu ý**: đi tắt không tạo vận đơn ViettelPost; lỗi giữa chừng thì dừng, các bước đã xong được giữ.
+**Kiểm tra**: backend lint/build đạt, 155 test đạt; frontend lint + `tsc` sạch.
+
+## Cập nhật 19/12/2026: bổ sung chức năng bán hàng còn thiếu
+
+**Phạm vi** (theo danh sách rà soát): làm mục 1, 2, 4, 6, 7, 9, 10, 11, 12, 14. Không làm theo yêu cầu: 3 (ghi chú nội bộ trên đơn/khách), 5 (bảo hành, IMEI/Serial), 8 (sửa trang chính sách), 13 (giá khuyến mãi có hẹn giờ — **giữ nguyên mã giảm giá hiện có**, không xoá). Các mục "nâng cao, làm sau" chưa làm.
+
+**Đã làm**
+- **(1) Tạo đơn thủ công** `/admin/orders/new`: tìm khách có sẵn hoặc khách lẻ, tìm phiên bản theo tên/SKU, kênh bán (điện thoại, Zalo, Facebook, tại cửa hàng…), giao tận nơi hoặc **nhận tại cửa hàng** (không phí ship, không vận đơn; "Khách đã nhận hàng" = giao xong, COD tự ghi đã thu). Báo giá trực tiếp khi nhập. Danh sách đơn có lọc theo kênh, nhãn kênh + "Nhận tại cửa hàng".
+- **(2) Sửa đơn khi chưa "Đang giao"** (Chờ thanh toán / Chờ xác nhận / Đã xác nhận / Chờ lấy hàng):
+  - Khách: "Sửa thông tin nhận hàng" ở chi tiết đơn (người nhận, SĐT, địa chỉ, ghi chú), xem trước phí ship + tổng mới; đơn đã thanh toán mà địa chỉ mới có phí cao hơn thì báo liên hệ cửa hàng.
+  - Nhân viên: `/admin/orders/edit?id=` — thêm/bớt/đổi số lượng sản phẩm, giảm giá, phí ship, đổi giao tận nơi ↔ nhận tại cửa hàng, lý do sửa.
+  - Trừ/hoàn kho phần chênh lệch; đơn "Chờ lấy hàng" đã có vận đơn → **tự huỷ vận đơn ViettelPost** để tạo lại; đơn đã trả tiền mà tổng giảm → tạo khoản hoàn `adjustment`; ghi lịch sử đơn, báo khách/nhân viên. Từ "Đang giao" trở đi không sửa được.
+- **(4) Nhập hàng, nhà cung cấp, giá vốn, lãi gộp**: menu mới **Kho hàng** (Tồn kho, Nhập hàng, Nhà cung cấp). Phiếu nhập cộng kho + cập nhật giá vốn bình quân gia quyền; sửa giá vốn tay ở Tồn kho (cột giá vốn + % lãi). Đơn lưu giá vốn từng dòng lúc bán; dashboard có ô **Lãi gộp** (biên lãi, số dòng hàng chưa có giá vốn). Giá vốn bị bỏ khỏi dữ liệu đơn trả cho khách và cho nhân viên chỉ có quyền đơn hàng.
+- **(6) Sản phẩm số lượng lớn** `/admin/products`: phân trang phía server, tab Tất cả / Đang bán / Đang ẩn / Hết hàng / Sắp hết (kèm số lượng), lọc danh mục (chọn danh mục cha = gồm danh mục con), thương hiệu, nổi bật, sắp xếp (mới nhất, giá, tồn kho ít nhất, bán chạy…), tìm theo tên **hoặc SKU**; chọn nhiều → Mở bán / Ẩn / Gắn–bỏ nổi bật / Đổi danh mục / Đổi giá % / Xoá (sản phẩm đã có đơn chuyển sang ẩn); Nhân bản (bản sao ẩn, tồn kho 0, SKU `-COPY`, mở form sửa ngay); **Xuất / Nhập Excel** (.xlsx, cập nhật Giá bán, Giá gốc, Tồn kho, Giá vốn theo SKU; tồn kho/giá vốn cần quyền Tồn kho; báo lỗi theo dòng).
+- **(7) Hoàn tiền thủ công / một phần** ở chi tiết đơn (quyền Thanh toán): xem đã thu / đã hoàn / còn hoàn được, tạo khoản hoàn (≥ 1.000đ, lý do, tài khoản nhận). Danh sách hoàn tiền thêm nguồn "Hoàn tiền thủ công", "Điều chỉnh đơn hàng" và người tạo.
+- **(9) Cài đặt chung** `/admin/settings` (chỉ admin): ngưỡng sắp hết hàng, bật/tắt cảnh báo, số phút giữ đơn chờ chuyển khoản, bắt buộc xác thực 2 lớp. Không cho bật 2 lớp khi backend chưa có `SMTP_*`.
+- **(10) Cảnh báo sắp hết hàng**: khi tồn kho một phiên bản vừa xuống tới ngưỡng (hoặc hết), nhân viên nhận thông báo, bấm mở Tồn kho đã lọc sẵn SKU.
+- **(11) Nhân viên**: sửa tên / email đăng nhập / SĐT + quyền trong một hộp thoại; **đặt lại mật khẩu** (tự tạo mật khẩu tạm hiện một lần + nút sao chép, hoặc tự nhập; mở luôn khoá đăng nhập sai). **Xác thực 2 lớp qua email** cho admin/nhân viên: sau mật khẩu (hoặc Google/Facebook) nhập mã 6 số, hiệu lực 10 phút, gửi lại sau 60 giây, sai 5 lần phải đăng nhập lại; có ở cả `/admin/login` và `/dang-nhap`.
+- **(12) Xuất Excel**: khách hàng (theo tab + từ khoá đang lọc: liên hệ, địa chỉ mặc định, số đơn, tổng chi tiêu) và sản phẩm (mỗi dòng một phiên bản).
+- **(14) Thuế GTGT trên hóa đơn**: Thông tin người bán chọn thuế suất (không ghi / 0 / 5 / 8 / 10%); hóa đơn in "Tiền trước thuế", "Thuế GTGT (x%)" (giá đã gồm thuế).
+
+**API mới**: `GET/PUT /admin/settings`; `PUT /admin/inventory/cost`; `GET/POST /admin/suppliers`, `PUT /admin/suppliers/:id`, `PATCH /admin/suppliers/:id/status`; `GET/POST /admin/stock-receipts`, `GET /admin/stock-receipts/:id`; `GET /admin/orders/manual/customers`, `GET /admin/orders/manual/products`, `POST /admin/orders/manual/quote`, `POST /admin/orders/manual`; `POST /admin/orders/:id/edit/preview`, `PATCH /admin/orders/:id/edit`; `POST /orders/me/:id/edit/preview`, `PATCH /orders/me/:id`; `GET/POST /admin/orders/:id/refunds`; `GET /admin/products/page`, `POST /admin/products/bulk`, `POST /admin/products/:id/duplicate`; `POST /admin/catalog/products/bulk-delete`, `GET /admin/catalog/products/export`, `POST /admin/catalog/products/import`; `PATCH /admin/users/:id/staff`, `POST /admin/users/:id/reset-password`; `GET /admin/customer-export`; `POST /auth/login/verify-code`, `POST /auth/login/resend-code` (`POST /auth/login`, `/auth/google`, `/auth/facebook` có thể trả `{ twoFactorRequired, challengeId, email, expiresInSeconds }` thay cho phiên).
+
+**Dữ liệu mới**: collection `store_settings`, `inventory_costs`, `suppliers`, `stock_receipts`, `login_challenges`; `orders` thêm `items[].costPrice`, `channel`, `deliveryMethod`, `createdBy`; `refunds.source` thêm `manual`, `adjustment` + `createdBy`; `store_profiles.vatRate`; `inventory_logs.reference`.
+
+**File chính**
+- Backend: module mới `settings/`, `purchasing/`; `auth/` (`staff-two-factor.service.ts`, `two-factor.ts`, `schemas/login-challenge.schema.ts`, `dto/two-factor.dto.ts`); `inventory/` (`inventory-cost.service.ts`, `cost.ts`, cảnh báo sắp hết trong `inventory.service.ts`); `orders/` (`order-manual.service.ts`, `manual-order.ts`, `order-edit-planner.service.ts`, `order-edit.ts`, `order-editing.service.ts`, `order-refunds.service.ts`, `order-money.ts`, `order-costs.ts`, `admin-order-refunds.controller.ts`, nhận tại cửa hàng trong `order-fulfillment.service.ts`); `products/` (`product-admin.service.ts`, `product-bulk.ts`, `dto/admin-product.dto.ts`); `catalog/` (`catalog-transfer.service.ts`, `product-sheet.ts`, xoá hàng loạt); `users/admin-users.*`; `reports/customer-export.*`, lãi gộp trong `reports.service.ts`; `store-profile/`, `invoices/invoice-content.ts` (VAT); `common/export/xlsx-reader.ts`. Service nghiệp vụ mới có `*.spec.ts`, trừ `SuppliersService` (CRUD) và `InventoryCostService` (phép tính giá vốn đã tách ra `inventory/cost.ts` có spec).
+- Frontend: `features/admin/settings/`, `features/admin/purchasing/` (+ trang `/admin/suppliers`, `/admin/stock-receipts`, `/new`, `/detail`); `features/admin/orders/` (tạo đơn `admin-manual-order.tsx`, sửa đơn `admin-order-edit.tsx`, `order-form-model.ts`, `order-edit-model.ts`, `manual-order-model.ts`, hoàn tiền `order-refunds-box.tsx`/`order-refund-modal.tsx`, nhận tại cửa hàng) + trang `/admin/orders/new`, `/admin/orders/edit`; `features/admin/products/` (`product-list-screen.tsx`, `product-bulk-bar.tsx`, `product-import.tsx`, `hooks/useProductList.ts`; bỏ `delete-confirm-modal.tsx`); `features/admin/inventory/` (giá vốn); `features/admin/users/` (`hooks/useStaffForm.ts`, `reset-password-modal.tsx`, xuất Excel khách); `features/admin/components/variant-search-box.tsx` + `hooks/useVariantSearch.ts`; menu `shell/admin-navigation.ts` (nhóm Kho hàng, Cài đặt chung); `features/auth/` (`useTwoFactorStep`, `two-factor-form.tsx`, `admin-two-factor-form.tsx`); `features/orders/` (`edit-delivery-model.ts`, `hooks/useEditDelivery.ts`, `components/edit-delivery-modal.tsx`); `components/invoice-sheet.tsx` (VAT); `lib/use-debounced-value.ts` (chuyển từ admin hooks).
+- Tài liệu: `docs/ARCHITECTURE.md` (module `settings`, `purchasing`, collection mới, sơ đồ phụ thuộc, use case đơn hàng, nợ kỹ thuật JWT).
+
+**Kiểm tra thực tế**: backend `npm run lint` đạt, `npm test` **51 suite / 236 test đạt**, `npm run build` đạt. Frontend `npm run lint` đạt, `npx tsc --noEmit` sạch. Các file frontend mới/sửa trong đợt này đã chạy Prettier (cấu hình `frontend/.prettierrc`). **Chưa** chạy thử trên trình duyệt, chưa thử với MongoDB/SMTP/ViettelPost thật.
+
+**Còn tồn tại / lưu ý**
+- **Hóa đơn điện tử**: chưa tích hợp nhà cung cấp HĐĐT (VNPT, Viettel, MISA…); hóa đơn vẫn là hóa đơn bán hàng nội bộ, chỉ thêm dòng thuế GTGT.
+- **SMTP** vẫn cấu hình trong `backend/.env` (không đưa lên Cài đặt chung để không lưu mật khẩu email trong DB). Nếu đang bật xác thực 2 lớp mà SMTP hỏng thì không ai đăng nhập được: sửa `SMTP_*` rồi khởi động lại backend, hoặc tắt bằng `db.store_settings.updateOne({ key: "default" }, { $set: { staffTwoFactor: false } })` (có hiệu lực sau tối đa 30 giây). Tài khoản quản trị không có email thì bỏ qua bước mã (backend ghi cảnh báo).
+- Đặt lại mật khẩu / đổi email nhân viên **không đăng xuất phiên đang mở** (JWT); muốn chặn ngay thì khoá tài khoản (đã ghi vào nợ kỹ thuật).
+- Sửa đơn đã có hóa đơn phát hành: hóa đơn cũ **không tự phát hành lại** — huỷ và phát hành lại ở Đơn hàng → Hóa đơn (trang chi tiết đơn có nhắc).
+- Nhập Excel chỉ cập nhật SKU đã có (giá, giá gốc, tồn kho, giá vốn), không tạo sản phẩm mới; tối đa 2.000 dòng, 5MB.
+- Lãi gộp chỉ đúng với dòng hàng có giá vốn (đơn cũ trước đợt này không có giá vốn → dashboard báo số dòng thiếu).
+- Danh sách sản phẩm tải danh mục/thương hiệu một lần khi mở trang (thêm danh mục ở tab khác cần tải lại trang).
+- Chưa có spec cho các hook/màn hình frontend (dự án chưa có bộ test frontend).

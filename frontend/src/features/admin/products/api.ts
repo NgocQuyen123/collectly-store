@@ -1,6 +1,13 @@
 import type { Product, ProductSpec } from "@/features/products/types";
-import { api, uploadFile } from "@/lib/api";
+import { api, downloadFile, uploadFile } from "@/lib/api";
 import { toQuery } from "../hooks/useAdminList";
+import type {
+  AdminProductFilters,
+  AdminProductPage,
+  BulkDeleteResult,
+  BulkProductInput,
+  ProductImportResult,
+} from "./types";
 
 export { getAdminCategories } from "../categories/api";
 export { getAdminBrands } from "../brands/api";
@@ -47,6 +54,46 @@ export const updateAdminProduct = (id: string, product: Partial<CreateProductPay
 /** Sản phẩm đã có đơn hàng không bị xoá mà chuyển sang ẩn (`hidden: true`). */
 export const deleteAdminProduct = (id: string) =>
   api<{ deleted: boolean; hidden: boolean; message?: string }>(`/products/${id}`, { method: "DELETE" });
+
+export const PRODUCTS_PAGE_SIZE = 20;
+
+/** Tab "Đang bán/Đang ẩn" lọc theo trạng thái, tab "Hết hàng/Sắp hết" lọc theo tồn kho. */
+function productQuery(filters: AdminProductFilters) {
+  const { tab, ...rest } = filters;
+  return {
+    ...rest,
+    status: tab === "active" || tab === "hidden" ? tab : undefined,
+    stock: tab === "out" || tab === "low" ? tab : undefined,
+  };
+}
+
+/** Danh sách có phân trang + lọc + số lượng từng tab. */
+export const getAdminProductPage = (filters: AdminProductFilters, page: number) =>
+  api<AdminProductPage>(
+    `/admin/products/page?${toQuery({ ...productQuery(filters), page, limit: PRODUCTS_PAGE_SIZE })}`,
+  );
+
+/** Ẩn/hiện, nổi bật, đổi danh mục, đổi giá % cho nhiều sản phẩm. */
+export const bulkUpdateProducts = (input: BulkProductInput) =>
+  api<{ updated: number }>("/admin/products/bulk", { method: "POST", body: JSON.stringify(input) });
+
+/** Xoá nhiều: sản phẩm đã có đơn chuyển sang ẩn thay vì xoá. */
+export const bulkDeleteProducts = (ids: string[]) =>
+  api<BulkDeleteResult>("/admin/catalog/products/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) });
+
+/** Bản sao đang ẩn, tồn kho 0, SKU/slug mới. */
+export const duplicateProduct = (id: string) =>
+  api<{ _id: string; name: string }>(`/admin/products/${id}/duplicate`, { method: "POST" });
+
+/** File Excel mỗi dòng một phiên bản theo bộ lọc hiện tại (sửa giá/tồn rồi nhập lại). */
+export const exportProducts = (filters: AdminProductFilters) =>
+  downloadFile(
+    `/admin/catalog/products/export?${toQuery(productQuery(filters))}`,
+    `san-pham-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  );
+
+export const importProducts = (file: File) =>
+  uploadFile<ProductImportResult>("/admin/catalog/products/import", file, "Không nhập được file.");
 
 export const uploadAdminProductImage = (file: File) =>
   uploadFile<{ url: string; publicId: string }>(

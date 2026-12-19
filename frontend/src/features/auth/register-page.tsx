@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ErrorMessage } from "@/components/feedback";
 import { AuthCard } from "./components/auth-card";
 import { GoogleButton } from "./components/google-button";
+import { FacebookButton } from "./components/facebook-button";
+import { useFacebookLogin } from "./hooks/useFacebookLogin";
 import { useGoogleLogin } from "./hooks/useGoogleLogin";
 import { useRegisterForm } from "./hooks/useRegisterForm";
 
@@ -11,14 +13,15 @@ import { useRegisterForm } from "./hooks/useRegisterForm";
 export function RegisterPage() {
   const form = useRegisterForm();
   const google = useGoogleLogin();
+  const facebook = useFacebookLogin();
 
   if (form.result)
     return (
       <AuthCard title={form.result.verificationEmailSent ? "Kiểm tra email của bạn." : "Tài khoản đã được tạo."}>
         {form.result.verificationEmailSent ? (
           <p>
-            Chúng tôi đã gửi liên kết xác thực tới <strong>{form.result.email}</strong>. Bấm vào liên kết trong 24 giờ để
-            kích hoạt tài khoản. Nếu chưa thấy thư, hãy kiểm tra thư mục thư rác.
+            Chúng tôi đã gửi liên kết xác thực tới <strong>{form.result.email}</strong>. Bấm vào liên kết trong 24 giờ
+            để kích hoạt tài khoản. Nếu chưa thấy thư, hãy kiểm tra thư mục thư rác.
           </p>
         ) : (
           <ErrorMessage>{form.result.message}</ErrorMessage>
@@ -75,6 +78,12 @@ export function RegisterPage() {
         </button>
         <GoogleButton text="signup_with" onCredential={(credential) => void google.handleCredential(credential)} />
         {google.error && <ErrorMessage>{google.error}</ErrorMessage>}
+        <FacebookButton
+          busy={facebook.busy}
+          onToken={(token) => void facebook.handleToken(token)}
+          onError={facebook.setError}
+        />
+        {facebook.error && <ErrorMessage>{facebook.error}</ErrorMessage>}
       </form>
     </AuthCard>
   );

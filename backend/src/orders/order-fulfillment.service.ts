@@ -14,7 +14,13 @@ import {
 } from './dto/admin-order.dto';
 import { OrderCancellationService } from './order-cancellation.service';
 import { OrderNotifierService } from './order-notifier.service';
-import { canTransition, ORDER_STATUS_LABELS, sourcesOf } from './order-status';
+import {
+  canTransition,
+  forwardSteps,
+  ORDER_STATUS_LABELS,
+  sourcesOf,
+  type OrderStatus,
+} from './order-status';
 import { OrderTransitionsService } from './order-transitions.service';
 import type { OrderDocument } from './schemas/order.schema';
 
@@ -54,6 +60,22 @@ export class OrderFulfillmentService {
   /** Admin tự đổi trạng thái theo vòng đời đơn; mỗi trạng thái đích dùng đúng use case có sẵn. */
   async changeStatus(id: string, dto: ChangeStatusDto, actorId: string) {
     const order = await this.transitions.findOrThrow(id);
+    if (order.deliveryMethod === 'pickup') {
+      if (['awaiting_pickup', 'shipping', 'returning'].includes(dto.status))
+        throw new ConflictException(
+          'Đơn nhận tại cửa hàng không giao qua đơn vị vận chuyển.',
+        );
+      if (
+        dto.status === 'delivered' &&
+        (order.status === 'pending' || order.status === 'confirmed')
+      ) {
+        if (order.status === 'pending') await this.confirm(id, actorId);
+        return this.handOver(id, dto.note, actorId);
+      }
+    }
+    // Đi tắt tới "Đã giao": lần lượt qua từng bước trung gian (mỗi bước đủ tác dụng phụ như khi bấm riêng).
+    const steps = forwardSteps(order.status, dto.status);
+    if (steps) return this.advance(id, steps, dto.note, actorId);
     if (!canTransition(order.status, dto.status)) {
       throw new ConflictException(
         `Không thể chuyển đơn từ "${ORDER_STATUS_LABELS[order.status]}" sang "${ORDER_STATUS_LABELS[dto.status]}".`,
@@ -91,6 +113,35 @@ export class OrderFulfillmentService {
     }
   }
 
+  /** Đi lần lượt qua các bước; lỗi giữa chừng thì dừng, các bước đã xong được giữ nguyên. */
+  private async advance(
+    id: string,
+    steps: OrderStatus[],
+    note: string | undefined,
+    actorId: string,
+  ) {
+    let result: unknown;
+    for (const [index, step] of steps.entries()) {
+      const stepNote = index === steps.length - 1 ? note : undefined;
+      if (step === 'confirmed') {
+        result = await this.confirm(id, actorId);
+      } else if (step === 'awaiting_pickup') {
+        const moved = await this.transitions.moveOrThrow(id, step, {
+          by: await this.actorName(actorId),
+          note: stepNote,
+        });
+        result = moved.toObject();
+      } else {
+        result = await this.updateShippingStatus(
+          id,
+          { status: step as 'shipping' | 'delivered', note: stepNote },
+          actorId,
+        );
+      }
+    }
+    return result;
+  }
+
   /** Admin huỷ đơn (UC27 4a): bắt buộc lý do; đơn đã có vận đơn thì huỷ vận đơn trước. */
   async cancel(id: string, dto: AdminCancelOrderDto, actorId: string) {
     const order = await this.transitions.findOrThrow(id);
@@ -122,7 +173,19 @@ export class OrderFulfillmentService {
       set['shipment.codCollected'] = true;
     }
     const order = await this.transitions.findOrThrow(id);
-    if (dto.status === 'delivered' && order.paymentMethod === 'cod') {
+    if (order.deliveryMethod === 'pickup') {
+      if (dto.status !== 'delivered')
+        throw new ConflictException(
+          'Đơn nhận tại cửa hàng không giao qua đơn vị vận chuyển.',
+        );
+      if (order.status === 'confirmed')
+        return this.handOver(id, dto.note, actorId);
+    }
+    if (
+      dto.status === 'delivered' &&
+      order.paymentMethod === 'cod' &&
+      order.paymentStatus !== 'paid'
+    ) {
       set.paymentStatus = 'paid';
       set.paidAt = now;
       set.receivedAmount = order.totalPrice;
@@ -133,6 +196,31 @@ export class OrderFulfillmentService {
       set,
     });
     await this.notifyShippingStage(updated, dto.status);
+    return updated.toObject();
+  }
+
+  /** Đơn nhận tại cửa hàng: khách lấy hàng tại quầy → "Đã giao" ngay từ "Đã xác nhận" (không có vận đơn). */
+  private async handOver(
+    id: string,
+    note: string | undefined,
+    actorId: string,
+  ) {
+    const order = await this.transitions.findOrThrow(id);
+    const now = new Date();
+    const set: Record<string, unknown> = { deliveredAt: now };
+    if (order.paymentMethod === 'cod' && order.paymentStatus !== 'paid') {
+      set.paymentStatus = 'paid';
+      set.paidAt = now;
+      set.receivedAmount = order.totalPrice;
+    }
+    const updated = await this.transitions.moveOrThrow(order._id, 'delivered', {
+      by: await this.actorName(actorId),
+      note: note?.trim() || 'Khách đã nhận hàng tại cửa hàng',
+      set,
+      from: ['confirmed'],
+      where: { deliveryMethod: 'pickup' },
+    });
+    await this.notifyShippingStage(updated, 'delivered');
     return updated.toObject();
   }
 

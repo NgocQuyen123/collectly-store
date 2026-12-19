@@ -3,7 +3,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { BrandsModule } from '../brands/brands.module';
 import { CategoriesModule } from '../categories/categories.module';
 import { CloudinaryModule } from '../common/cloudinary/cloudinary.module';
+import { SettingsModule } from '../settings/settings.module';
 import { UsersModule } from '../users/users.module';
+import { ProductAdminService } from './product-admin.service';
 import { ProductCatalogService } from './product-catalog.service';
 import { ProductStockService } from './product-stock.service';
 import {
@@ -20,9 +22,20 @@ import { Product, ProductSchema } from './schemas/product.schema';
     BrandsModule,
     CloudinaryModule,
     UsersModule,
+    SettingsModule,
   ],
   controllers: [ProductsController, AdminProductsController],
-  providers: [ProductsService, ProductCatalogService, ProductStockService],
-  exports: [ProductsService, ProductCatalogService, ProductStockService],
+  providers: [
+    ProductsService,
+    ProductCatalogService,
+    ProductStockService,
+    ProductAdminService,
+  ],
+  exports: [
+    ProductsService,
+    ProductCatalogService,
+    ProductStockService,
+    ProductAdminService,
+  ],
 })
 export class ProductsModule {}

@@ -22,6 +22,8 @@ export type InvoiceContent = {
   couponCode?: string;
   shippingFee: number;
   totalPrice: number;
+  /** Có khi người bán chọn thuế suất GTGT lúc phát hành: tách tiền trước thuế và tiền thuế từ tổng (giá đã gồm thuế). */
+  vat?: { rate: number; beforeTax: number; amount: number };
 };
 
 /** Hóa đơn đã phát hành (có số) hoặc bản nháp (chỉ có `content`). */
@@ -142,6 +144,18 @@ export function InvoiceSheet({ invoice, actions }: { invoice: InvoiceView; actio
               <th colSpan={5}>Phí vận chuyển</th>
               <td>{money.format(content.shippingFee)}</td>
             </tr>
+            {content.vat && (
+              <>
+                <tr>
+                  <th colSpan={5}>Tiền trước thuế GTGT</th>
+                  <td>{money.format(content.vat.beforeTax)}</td>
+                </tr>
+                <tr>
+                  <th colSpan={5}>Thuế GTGT ({content.vat.rate}%)</th>
+                  <td>{money.format(content.vat.amount)}</td>
+                </tr>
+              </>
+            )}
             <tr className="invoice-total">
               <th colSpan={5}>Tổng cộng tiền thanh toán</th>
               <td>{money.format(content.totalPrice)}</td>
@@ -162,8 +176,8 @@ export function InvoiceSheet({ invoice, actions }: { invoice: InvoiceView; actio
         </div>
 
         <p className="invoice-note">
-          Giá đã bao gồm thuế. Chứng từ này xác nhận giao dịch mua hàng, không phải hóa đơn điện tử đã đăng ký với cơ
-          quan thuế.
+          {content.vat ? `Giá đã bao gồm thuế GTGT ${content.vat.rate}%.` : "Giá đã bao gồm thuế."} Chứng từ này xác
+          nhận giao dịch mua hàng, không phải hóa đơn điện tử đã đăng ký với cơ quan thuế.
         </p>
       </article>
     </div>
