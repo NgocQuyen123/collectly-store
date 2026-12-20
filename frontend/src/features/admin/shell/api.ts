@@ -1,7 +1,5 @@
 import { api } from "@/lib/api";
+import type { AdminBadgeKey } from "./admin-navigation";
 
-/** Số đơn đang chờ xử lý (huy hiệu menu "Đơn hàng"). */
-export const getActionableOrderCount = () => api<{ count: number }>("/admin/orders/actionable-count");
-
-/** Số cuộc chat còn tin chưa đọc (huy hiệu menu "Chat hỗ trợ"). */
-export const getUnreadChatCount = () => api<{ count: number }>("/admin/chat/conversations/unread-count");
+/** Số việc cần xử lý ở từng mục menu (server chỉ đếm mục mà tài khoản có quyền, mục khác = 0). */
+export const getNavBadges = () => api<Record<AdminBadgeKey, number>>("/admin/nav-badges");

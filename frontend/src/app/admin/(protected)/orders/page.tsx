@@ -1,9 +1,10 @@
+import { AdminPageLoading } from "@/features/admin/components/admin-page-loading";
 import { Suspense } from "react";
 import { AdminOrders } from "@/features/admin/orders/admin-orders";
 
 export default function AdminOrdersPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<AdminPageLoading />}>
       <AdminOrders />
     </Suspense>
   );

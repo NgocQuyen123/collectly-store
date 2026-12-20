@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { errorText } from "@/lib/api";
+import { BANK_NAMES } from "@/lib/bank-names";
 import { money } from "@/lib/format";
 import { AdminAlert } from "../../components/admin-alert";
 import { AdminField } from "../../components/admin-field";
@@ -120,9 +121,15 @@ export function OrderRefundModal({
           <input
             className={adminFieldClassName}
             maxLength={120}
+            list="order-refund-bank-names"
             value={bank.bankName}
             onChange={(event) => setBank((current) => ({ ...current, bankName: event.target.value }))}
           />
+          <datalist id="order-refund-bank-names">
+            {BANK_NAMES.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
         </AdminField>
         <AdminField label="Số tài khoản">
           <input

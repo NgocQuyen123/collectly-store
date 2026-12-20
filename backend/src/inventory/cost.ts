@@ -15,11 +15,15 @@ export function weightedAverageCost(
   );
 }
 
-/** Biến thể vừa xuống tới ngưỡng "sắp hết" (trước đó còn trên ngưỡng) → cần báo. */
+/**
+ * Cần báo khi biến thể vừa xuống tới ngưỡng "sắp hết" (trước đó còn trên ngưỡng), hoặc vừa về 0 ("hết hàng")
+ * dù trước đó đã nằm dưới ngưỡng — nếu không, hàng đã sắp hết rồi bán nốt sẽ không bao giờ có cảnh báo hết hàng.
+ */
 export function crossedLowStock(
   before: number,
   after: number,
   threshold: number,
 ) {
+  if (after <= 0) return before > 0;
   return after <= threshold && before > threshold;
 }

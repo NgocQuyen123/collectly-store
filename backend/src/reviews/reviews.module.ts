@@ -19,5 +19,6 @@ import { Review, ReviewSchema } from './schemas/review.schema';
   ],
   controllers: [ReviewsController, AdminReviewsController],
   providers: [ReviewsService],
+  exports: [ReviewsService],
 })
 export class ReviewsModule {}

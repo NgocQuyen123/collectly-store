@@ -21,5 +21,6 @@ import {
   ],
   controllers: [ChatController, AdminChatController],
   providers: [ChatService],
+  exports: [ChatService],
 })
 export class ChatModule {}

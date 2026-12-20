@@ -5,20 +5,22 @@ import { EmptyState } from "@/components/empty-state";
 import { ErrorMessage, LoadingMessage } from "@/components/feedback";
 import { formatDateTime, money } from "@/lib/format";
 import { useApiQuery } from "@/lib/use-api-query";
+import { useRealtime } from "@/lib/realtime";
 import { getMyReturns } from "./api";
 import { useCancelReturn } from "./hooks/useCancelReturn";
 import { RETURN_STATUS_BADGE, RETURN_STATUS_LABELS, RETURN_TYPE_LABELS } from "./types";
 
-/** Danh sách yêu cầu đổi/trả của tôi (UC19). */
+/** Danh sách yêu cầu trả hàng của tôi (UC19). */
 export function MyReturnsPage() {
   const { data, error, reload } = useApiQuery("my-returns", getMyReturns);
+  useRealtime("notification", reload);
   const withdraw = useCancelReturn(reload);
   return (
     <div className="stack">
       {withdraw.dialog}
-      <h1>Đổi / trả hàng</h1>
+      <h1>Trả hàng</h1>
       <p className="muted small">
-        Bạn có thể yêu cầu đổi/trả trong 7 ngày kể từ khi nhận hàng, tại trang chi tiết của{" "}
+        Bạn có thể yêu cầu trả hàng trong 7 ngày kể từ khi nhận hàng, tại trang chi tiết của{" "}
         <Link className="text-link" href="/tai-khoan/don-hang?status=delivered">
           đơn đã giao
         </Link>
@@ -28,7 +30,7 @@ export function MyReturnsPage() {
       {withdraw.error && <ErrorMessage>{withdraw.error}</ErrorMessage>}
       {!data && !error && <LoadingMessage />}
       {data?.length === 0 && (
-        <EmptyState icon="↩" title="Chưa có yêu cầu đổi/trả" description="Các yêu cầu của bạn sẽ hiển thị ở đây." />
+        <EmptyState icon="↩" title="Chưa có yêu cầu trả hàng" description="Các yêu cầu của bạn sẽ hiển thị ở đây." />
       )}
       {data?.map((request) => (
         <article key={request._id} className="order-card">
@@ -54,7 +56,7 @@ export function MyReturnsPage() {
             </div>
           )}
           {request.rejectReason && <div className="small text-danger">Lý do từ chối: {request.rejectReason}</div>}
-          {(request.status === "pending" || request.status === "approved") && (
+          {request.status === "pending" && (
             <div>
               <button
                 type="button"

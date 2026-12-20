@@ -12,6 +12,9 @@ export type Refund = {
   reason: string;
   source: RefundSource;
   bankAccount?: Partial<RefundAccount>;
+  /** Chỉ có ở khoản đang chờ chuyển: nội dung chuyển khoản (kèm mã đơn) và link ảnh QR điền sẵn. */
+  transferContent?: string;
+  qrUrl?: string;
   status: RefundStatus;
   transactionRef?: string;
   note?: string;

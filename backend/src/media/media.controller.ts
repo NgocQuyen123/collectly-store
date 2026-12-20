@@ -27,4 +27,16 @@ export class MediaController {
   ) {
     return this.media.uploadImage(user.sub, file);
   }
+
+  @Post('return-videos')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 } }),
+  )
+  uploadVideo(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    return this.media.uploadReturnVideo(user.sub, file);
+  }
 }

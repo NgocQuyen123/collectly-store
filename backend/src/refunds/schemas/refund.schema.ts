@@ -40,6 +40,8 @@ export class Refund {
   @Prop({ type: RefundBankAccountSchema }) bankAccount?: RefundBankAccount;
   /** Giao dịch SePay gốc (tiền thừa / trả muộn) — chống tạo trùng. */
   @Prop({ unique: true, sparse: true }) transactionId?: string;
+  @Prop({ type: MongooseSchema.Types.ObjectId, unique: true, sparse: true })
+  returnRequestId?: Types.ObjectId;
   @Prop({ enum: ['pending', 'completed'], default: 'pending', index: true })
   status: 'pending' | 'completed';
   @Prop({ trim: true }) transactionRef?: string;

@@ -8,7 +8,7 @@ import { getReturns, receiveReturn, reviewReturn } from "../api";
 
 type Dialog = "reject" | "receive" | null;
 
-/** Danh sách yêu cầu đổi/trả + thao tác duyệt / từ chối / nhận hàng. */
+/** Danh sách yêu cầu trả hàng + thao tác duyệt / từ chối / nhận hàng. */
 export function useAdminReturns() {
   const list = useAdminList("returns", { status: "pending", search: "" }, getReturns);
   const action = useAdminAction();
@@ -31,7 +31,7 @@ export function useAdminReturns() {
     dialog,
     select: setSelected,
     openDialog: setDialog,
-    approve: (request: ReturnRequest) => apply(() => reviewReturn(request._id, true), "Đã duyệt yêu cầu. Khách sẽ được hướng dẫn gửi hàng."),
+    approve: (request: ReturnRequest) => apply(() => reviewReturn(request._id, true), request.type === "refund" ? "Đã chuyển yêu cầu sang Tài chính → Hoàn tiền." : "Đã duyệt yêu cầu. Khách sẽ được hướng dẫn gửi hàng."),
     reject: (request: ReturnRequest, note: string) => apply(() => reviewReturn(request._id, false, note), "Đã từ chối yêu cầu."),
     receive: (request: ReturnRequest, input: Parameters<typeof receiveReturn>[1]) =>
       apply(

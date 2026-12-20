@@ -87,6 +87,7 @@ export type Order = {
   statusHistory: StatusEntry[];
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
+  returnRefund?: { status: "pending" | "completed"; amount: number } | null;
   manualReview?: boolean;
   manualReviewReason?: string;
   note?: string;

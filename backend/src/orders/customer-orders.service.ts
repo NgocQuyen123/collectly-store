@@ -8,6 +8,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { CartService } from '../cart/cart.service';
+import { RefundsService } from '../refunds/refunds.service';
 import { parsePagination } from '../common/query/pagination';
 import {
   CancelOrderDto,
@@ -36,6 +37,7 @@ export class CustomerOrdersService {
     @InjectModel(Order.name) private readonly orders: Model<OrderDocument>,
     private readonly cancellation: OrderCancellationService,
     private readonly cart: CartService,
+    private readonly refunds: RefundsService,
   ) {}
 
   /**
@@ -101,12 +103,14 @@ export class CustomerOrdersService {
 
   async detail(userId: string, id: string) {
     const order = await this.findMine(userId, id);
+    const returnRefund = await this.refunds.returnSummary(order._id);
     const deliveredAt = order.deliveredAt;
     const returnDeadline = deliveredAt
       ? new Date(deliveredAt.getTime() + RETURN_WINDOW_DAYS * 86_400_000)
       : undefined;
     return {
       ...order,
+      returnRefund,
       statusLabel: ORDER_STATUS_LABELS[order.status],
       canCancel: CUSTOMER_CANCELLABLE.includes(order.status),
       canEdit: EDITABLE_STATUSES.includes(order.status),
@@ -116,6 +120,7 @@ export class CustomerOrdersService {
       canReview: order.status === 'delivered',
       canReturn:
         order.status === 'delivered' &&
+        !returnRefund &&
         Boolean(returnDeadline && returnDeadline > new Date()),
       returnDeadline,
     };

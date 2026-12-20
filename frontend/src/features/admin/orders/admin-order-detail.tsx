@@ -88,6 +88,11 @@ function OrderDetailContent({ id, edited }: { id: string; edited: boolean }) {
             <div className="flex flex-wrap items-center gap-2">
               <AdminBadge tone={ORDER_STATUS_TONE[order.status]}>{ORDER_STATUS_TEXT[order.status]}</AdminBadge>
               <AdminBadge tone={PAYMENT_TONE[order.paymentStatus]}>{PAYMENT_TEXT[order.paymentStatus]}</AdminBadge>
+              {order.returnRefund && (
+                <AdminBadge tone={order.returnRefund.status === "completed" ? "green" : "yellow"}>
+                  {order.returnRefund.status === "completed" ? "Đã hoàn tiền trả hàng" : "Chờ hoàn tiền trả hàng"}
+                </AdminBadge>
+              )}
               <AdminBadge>{METHOD_TEXT[order.paymentMethod]}</AdminBadge>
               {order.deliveryMethod === "pickup" && <AdminBadge>{DELIVERY_TEXT.pickup}</AdminBadge>}
               {order.channel && order.channel !== "web" && (

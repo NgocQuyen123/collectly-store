@@ -9,6 +9,7 @@ import {
 import { UsersService } from '../users/users.service';
 import { AdminOrdersQueryDto } from './dto/admin-order.dto';
 import { withoutCosts } from './order-costs';
+import { RefundsService } from '../refunds/refunds.service';
 import { ORDER_STATUS_LABELS } from './order-status';
 import { Order, OrderDocument } from './schemas/order.schema';
 
@@ -21,6 +22,7 @@ export class AdminOrdersService {
   constructor(
     @InjectModel(Order.name) private readonly orders: Model<OrderDocument>,
     private readonly users: UsersService,
+    private readonly refunds: RefundsService,
   ) {}
 
   /** Số đơn đang chờ nhân viên xử lý (chờ xác nhận + đã xác nhận chưa lên vận đơn) — hiện làm huy hiệu ở menu. */
@@ -103,11 +105,15 @@ export class AdminOrdersService {
       throw new NotFoundException('Không tìm thấy đơn hàng.');
     const order = await this.orders.findById(id).lean();
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
-    const [customer] = await this.users.findContacts([order.userId.toString()]);
+    const [[customer], returnRefund] = await Promise.all([
+      this.users.findContacts([order.userId.toString()]),
+      this.refunds.returnSummary(order._id),
+    ]);
     return {
       ...withoutCosts(order),
       statusLabel: ORDER_STATUS_LABELS[order.status],
       customer: customer ?? null,
+      returnRefund,
     };
   }
 }

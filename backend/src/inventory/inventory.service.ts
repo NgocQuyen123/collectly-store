@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { parsePagination } from '../common/query/pagination';
+import { emailLayout, escapeHtml } from '../common/mail/email-layout';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
   ProductStockService,
@@ -59,6 +60,12 @@ export class InventoryService {
       ...page,
       data: rows.map((row) => ({ ...row, costPrice: costs.get(row.sku) })),
     };
+  }
+
+  /** Số phiên bản đang sắp hết hoặc hết hàng theo ngưỡng cài đặt (huy hiệu ở menu quản trị). */
+  async countLowStock() {
+    const { lowStockThreshold } = await this.settings.get();
+    return this.stock.countLowStock(lowStockThreshold);
   }
 
   /** Nhập hàng / điều chỉnh tồn kho (UC26). */
@@ -227,14 +234,28 @@ export class InventoryService {
     for (const item of items) {
       if (!crossedLowStock(item.before, item.after, lowStockThreshold))
         continue;
+      const title = item.after > 0 ? 'Sắp hết hàng' : 'Đã hết hàng';
+      const body = `${item.name} (${item.sku}) còn ${item.after} sản phẩm.`;
       await this.notifications
         .notifyStaff({
           type: 'system',
-          title: item.after > 0 ? 'Sắp hết hàng' : 'Đã hết hàng',
-          body: `${item.name} (${item.sku}) còn ${item.after} sản phẩm.`,
+          title,
+          body,
           link: `/admin/inventory?search=${encodeURIComponent(item.sku)}`,
         })
         .catch(() => undefined);
+      void this.notifications
+        .emailInventoryStaff((to) => ({
+          to,
+          subject: `${title}: ${item.sku}`,
+          text: body,
+          html: emailLayout(title, `<p>${escapeHtml(body)}</p>`),
+        }))
+        .catch((error: unknown) =>
+          this.logger.warn(
+            `Không gửi được cảnh báo tồn kho: ${error instanceof Error ? error.message : 'Lỗi gửi email'}`,
+          ),
+        );
     }
   }
 

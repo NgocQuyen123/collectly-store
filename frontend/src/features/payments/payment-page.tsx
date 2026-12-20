@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ErrorMessage, LoadingMessage } from "@/components/feedback";
+import { money } from "@/lib/format";
 import { OrderPlaced } from "./components/order-placed";
 import { PaymentExpired } from "./components/payment-expired";
 import { PaymentQr } from "./components/payment-qr";
@@ -18,7 +19,7 @@ const STEPS = [
 /** Quét mã VietQR để thanh toán đơn (UC15 bước 7–9, thanh toán lại từ chi tiết đơn). */
 export function PaymentPage() {
   const { orderId } = useParams<{ orderId: string }>();
-  const { payment, error, status, secondsLeft } = usePaymentSession(orderId);
+  const { payment, error, status, secondsLeft, received, remaining } = usePaymentSession(orderId);
   const orderHref = `/tai-khoan/don-hang/${orderId}`;
 
   if (error)
@@ -53,6 +54,13 @@ export function PaymentPage() {
             Dùng ứng dụng ngân hàng quét mã VietQR bên dưới. Trang sẽ tự cập nhật khi Apple nhận được tiền.
           </p>
         </header>
+
+        {status === "partial" && (
+          <p className="pay-notice" role="status">
+            Đã nhận {money.format(received)} cho đơn này, còn thiếu <strong>{money.format(remaining)}</strong>. Vui lòng
+            chuyển thêm đúng số còn thiếu với cùng nội dung chuyển khoản (mã QR bên dưới đã cập nhật).
+          </p>
+        )}
 
         <section className="pay-card" aria-label="Thông tin thanh toán">
           <PaymentQr qrUrl={payment.qrUrl} code={payment.code} secondsLeft={secondsLeft} />

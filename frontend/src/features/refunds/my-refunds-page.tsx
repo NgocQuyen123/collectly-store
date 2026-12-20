@@ -4,12 +4,17 @@ import { EmptyState } from "@/components/empty-state";
 import { ErrorMessage, LoadingMessage } from "@/components/feedback";
 import { formatDateTime, money } from "@/lib/format";
 import { useApiQuery } from "@/lib/use-api-query";
+import { useRealtime } from "@/lib/realtime";
+import { downloadRefundReceipt } from "@/lib/refund-receipt";
 import { getMyRefunds } from "./api";
 import { REFUND_SOURCE_LABELS, REFUND_STATUS_LABELS } from "./types";
 
 /** Các khoản hoàn tiền của tôi (huỷ đơn đã thanh toán, trả hàng, chuyển thừa…). */
 export function MyRefundsPage() {
-  const { data, error } = useApiQuery("my-refunds", getMyRefunds);
+  const { data, error, reload } = useApiQuery("my-refunds", getMyRefunds);
+  useRealtime("notification", (event) => {
+    if ((event as { type?: string } | null)?.type === "refund") reload();
+  });
   return (
     <div className="stack">
       <h1>Hoàn tiền</h1>
@@ -40,6 +45,11 @@ export function MyRefundsPage() {
               Đã chuyển lúc {formatDateTime(refund.processedAt)}
               {refund.transactionRef ? ` · Mã giao dịch ${refund.transactionRef}` : ""}
             </div>
+          )}
+          {refund.status === "completed" && (
+            <button className="button button-outline" type="button" onClick={() => downloadRefundReceipt(refund)}>
+              Tải chứng từ hoàn tiền
+            </button>
           )}
         </article>
       ))}

@@ -20,4 +20,11 @@ describe('crossedLowStock', () => {
     expect(crossedLowStock(5, 4, 5)).toBe(false);
     expect(crossedLowStock(10, 8, 5)).toBe(false);
   });
+
+  it('báo hết hàng dù trước đó đã dưới ngưỡng, nhưng không báo lặp khi đã bằng 0', () => {
+    expect(crossedLowStock(3, 0, 5)).toBe(true);
+    expect(crossedLowStock(1, 0, 5)).toBe(true);
+    expect(crossedLowStock(0, 0, 5)).toBe(false);
+    expect(crossedLowStock(0, -1, 5)).toBe(false);
+  });
 });

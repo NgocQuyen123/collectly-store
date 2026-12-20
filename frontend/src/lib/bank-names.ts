@@ -1,0 +1,37 @@
+/**
+ * Tên ngân hàng gợi ý khi nhập tài khoản nhận tiền hoàn: dùng đúng tên viết tắt mà dịch vụ tạo mã VietQR
+ * (qr.sepay.vn) nhận diện được, để QR hoàn tiền tự điền đúng ngân hàng. Vẫn cho gõ tên khác.
+ */
+export const BANK_NAMES = [
+  "Vietcombank",
+  "VietinBank",
+  "BIDV",
+  "Agribank",
+  "Techcombank",
+  "MBBank",
+  "ACB",
+  "VPBank",
+  "TPBank",
+  "Sacombank",
+  "HDBank",
+  "VIB",
+  "SHB",
+  "SeABank",
+  "OCB",
+  "MSB",
+  "Eximbank",
+  "LPBank",
+  "NamABank",
+  "BacABank",
+  "PVcomBank",
+  "VietBank",
+  "ABBANK",
+  "NCB",
+  "SCB",
+  "BaoVietBank",
+  "KienLongBank",
+  "VietCapitalBank",
+  "Cake",
+  "Ubank",
+  "Timo",
+] as const;

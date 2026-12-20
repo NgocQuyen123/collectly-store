@@ -59,6 +59,7 @@ export function ProductCard({ product }: { product: Product }) {
           {money.format(price)}
           {compareAt && <del>{money.format(compareAt)}</del>}
         </p>
+        <Link className="text-link small" href={`/so-sanh?san-pham=${product._id}`}>So sánh</Link>
         <p className="tile-meta">
           <span>
             {product.ratingCount ? `★ ${(product.ratingAvg ?? 0).toFixed(1)} (${product.ratingCount})` : "Chưa có đánh giá"}

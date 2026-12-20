@@ -9,7 +9,6 @@ import {
   VerifyEmailDto,
 } from './dto/email-verification.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { FacebookTokenDto } from './dto/facebook.dto';
 import { GoogleCredentialDto } from './dto/google.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -48,12 +47,6 @@ export class AuthController {
   @HttpCode(200)
   resendLoginCode(@Body() dto: ResendLoginCodeDto) {
     return this.auth.resendLoginCode(dto);
-  }
-
-  @Post('facebook')
-  @HttpCode(200)
-  loginWithFacebook(@Body() dto: FacebookTokenDto) {
-    return this.auth.loginWithFacebook(dto.accessToken);
   }
 
   @Post('google')

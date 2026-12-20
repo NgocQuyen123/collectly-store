@@ -29,4 +29,7 @@ export type CreatePaymentInput = {
   source?: string;
 };
 
-export type PaymentStatus = "pending" | "paid" | "expired" | "not_found";
+/** `partial` = khách đã chuyển nhưng còn thiếu tiền. */
+export type PaymentStatus = "pending" | "partial" | "paid" | "expired" | "not_found";
+
+export type PaymentStatusResult = { status: PaymentStatus; received?: number; total?: number };

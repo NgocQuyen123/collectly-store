@@ -101,6 +101,22 @@ export class ProductsService {
       .lean();
   }
 
+  /** Bao gồm cả sản phẩm ẩn và sản phẩm thuộc danh mục con. */
+  async findIdsInCategory(categoryId: string) {
+    const categories = await this.categories.findAll();
+    const categoryIds = [
+      categoryId,
+      ...categories
+        .filter((category) => category.parentId?.toString() === categoryId)
+        .map((category) => category._id),
+    ];
+    const rows = await this.products
+      .find({ categoryId: { $in: categoryIds } })
+      .select('_id')
+      .lean();
+    return rows.map((row) => row._id);
+  }
+
   /** Dùng cho kệ trang Cửa Hàng: sản phẩm đang bán thuộc các danh mục, mới nhất trước. */
   findActiveInCategories(
     categoryIds: string[],

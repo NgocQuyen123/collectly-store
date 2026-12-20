@@ -1755,3 +1755,138 @@ Frontend chưa cấu hình script test tự động. Để chạy bản build: t
 - Lãi gộp chỉ đúng với dòng hàng có giá vốn (đơn cũ trước đợt này không có giá vốn → dashboard báo số dòng thiếu).
 - Danh sách sản phẩm tải danh mục/thương hiệu một lần khi mở trang (thêm danh mục ở tab khác cần tải lại trang).
 - Chưa có spec cho các hook/màn hình frontend (dự án chưa có bộ test frontend).
+
+## Cập nhật 19/12/2026: trang so sánh kiểu Apple, hiệu ứng hover admin, ô chọn tệp trang khách
+
+**Đã làm**
+- **Trang `/so-sanh`** viết lại theo bố cục trang "So sánh iPhone" của Apple: tiêu đề lớn + nút "Mua sắm" + "Giúp bạn lựa chọn. Chat với chuyên gia ›" (mở khung chat qua `requestOpenChat`); 3 cột, mỗi cột có **dropdown chọn sản phẩm** (50 sản phẩm mới nhất, không cho chọn trùng), ảnh lớn, chấm màu, tên, giá "Từ …", nút **Mua** + liên kết "Tìm hiểu thêm ›"; **thanh tên + giá dính** dưới thanh điều hướng khi cuộn qua bảng thông số (chỉ hiện khi đã cuộn qua phần chọn); thông số chia nhóm "Tổng quan" (giá, thương hiệu, màu, dung lượng, đánh giá) và "Thông số kỹ thuật" (gộp theo tên thông số), nhãn nhỏ rồi giá trị theo cột; điện thoại hiện 2 cột. Vẫn nhận `?san-pham=<id>` từ nút "So sánh" ở thẻ sản phẩm / trang chi tiết.
+- **Admin: hover/con trỏ rõ ràng**. Nguyên nhân gốc: Tailwind v4 không đổi con trỏ thành bàn tay trên `<button>`, và màu hover cũ gần như không khác màu thường. Sửa: (1) `globals.css` thêm quy tắc chung trong `.admin-root` (layer base): mọi nút/liên kết/ô chọn hiện con trỏ bàn tay, nút chưa có hover riêng tối nhẹ khi rê chuột/nhấn, viền focus khi dùng bàn phím; (2) `form-styles.ts`: nút phụ/nguy hiểm đổi nền + chữ + viền khi hover, liên kết thao tác dưới dòng ("Xác nhận đã hoàn", "Sửa", "Xoá"…) hiện nền xanh/đỏ nhạt + gạch chân; (3) `StatusTabs` (tab đang chọn có nền xám, tab khác hiện nền khi hover), `Pagination`, nút "Xoá tìm kiếm", dòng bảng đổi nền khi rê chuột.
+- **Trang khách: ô chọn ảnh/video** ở form đổi/trả: component dùng chung `components/ui/file-field.tsx` — nút viền xanh "Chọn ảnh"/"Chọn video" (hover đậm lên, focus bàn phím), hiện tên + dung lượng tệp đã chọn, nút "Xoá", đánh dấu bắt buộc. `.button-secondary:hover` của trang khách cũng đậm hơn.
+
+**File thay đổi**
+- Frontend: `features/products/product-compare-page.tsx`, `compare-model.ts` (logic thuần), `components/compare-column.tsx`, `components/compare-specs.tsx`, `hooks/useProductCompare.ts`, `hooks/useCompareStickyBar.ts`; `components/ui/file-field.tsx`; `features/returns/return-request-page.tsx`, `hooks/useReturnForm.ts` (trả thêm `evidence`); `features/admin/components/form-styles.ts`, `status-tabs.tsx`, `pagination.tsx`, `admin-toolbar.tsx`, `admin-table.tsx`; `app/globals.css` (khối `.cmp-*`, `.file-field*`, `.visually-hidden`, quy tắc tương tác `.admin-root`; bỏ khối `.compare-*` cũ). Đã bỏ `useCompareSearch` (ô tìm kiếm trong cột).
+- Tài liệu: `docs/ARCHITECTURE.md` (ghi component `file-field`).
+
+**Kiểm tra thực tế**: frontend `npx tsc --noEmit` sạch, `npm run lint` đạt; các file mới/sửa đã chạy Prettier. Backend không đổi. **Chưa** mở trình duyệt để so với trang thật của Apple.
+
+**Còn tồn tại / lưu ý**
+- "Giống 100%" chưa đạt được: không lấy được mã nguồn hiển thị (màu, font, khoảng cách, hiệu ứng) của trang Apple, chỉ có cấu trúc nội dung, nên kích thước/khoảng cách là ước lượng theo phong cách Apple. Dữ liệu cũng khác: thông số sản phẩm của cửa hàng là danh sách phẳng (tên – giá trị), chưa có nhóm riêng (Màn hình, Camera…) nên gom vào một nhóm "Thông số kỹ thuật"; chưa có biểu tượng cho từng nhóm, chưa có xem AR.
+- Dropdown chỉ liệt kê 50 sản phẩm mới nhất (giới hạn API); sản phẩm ngoài danh sách vẫn mở được qua `?san-pham=`.
+- Hiệu ứng hover admin áp dụng chung bằng CSS; nút nào đã tự khai báo `hover:` giữ nguyên. Chưa rà từng màn hình bằng mắt.
+- Các ô `<input type="file">` ở trang admin đã có kiểu `file:` riêng từ trước, không đổi.
+
+## Cập nhật 19/12/2026: bỏ đổi sản phẩm, liên kết luôn nhìn là biết bấm được
+
+**Đã làm**
+- **Bỏ chức năng "Đổi sản phẩm"** (đổi hàng) ở yêu cầu trả hàng: form khách không còn ô chọn hình thức, luôn gửi `type: "refund"`; backend `CreateReturnDto` chỉ nhận `refund` (gửi `exchange` bị từ chối "Chỉ hỗ trợ trả hàng hoàn tiền"). Chữ "đổi/trả" đổi thành "trả hàng" ở trang khách (menu Tài khoản: "Trả hàng"), trang admin (menu "Trả hàng / hoàn tiền", phân quyền, tiêu đề, thông báo). Yêu cầu loại `exchange` đã có trong database vẫn hiển thị và xử lý được (giữ `enum` trong schema, nhãn "Đổi sản phẩm").
+- **Liên kết/nút nhìn là biết bấm được, không cần rê chuột**: (1) liên kết chữ trong admin (xanh/đỏ, không nền, không viền: "Xác nhận đã hoàn", "Sửa", "Xoá", mã đơn, tab lọc, "Xoá tìm kiếm"…) luôn **gạch chân** — quy tắc chung `.admin-root` trong `globals.css` + class trong `form-styles.ts`/`StatusTabs`; (2) nút phân trang viền + chữ xanh (xám khi vô hiệu); (3) `.text-link` của trang khách luôn gạch chân. Hiệu ứng hover (nền nhạt, đậm hơn) vẫn giữ nhưng chỉ là phần thêm.
+
+**File thay đổi**: backend `returns/dto/return.dto.ts`, `return-submission.service.ts`, `returns.service.ts`, `schemas/return-request.schema.ts` (chữ + bỏ `exchange` khỏi DTO); frontend `features/returns/*` (form, hook, types, trang danh sách), `features/admin/returns/*`, `features/users/account-layout.tsx`, `features/admin/shell/admin-permissions.ts`, `features/admin/components/{form-styles,status-tabs,pagination,admin-toolbar}`, `app/globals.css`.
+
+**Kiểm tra thực tế**: backend `npm run lint` đạt, `npm test` 53 suite / 242 test đạt, `npm run build` đạt; frontend `npx tsc --noEmit` sạch, `npm run lint` đạt. **Chưa** xem trên trình duyệt.
+
+**Còn tồn tại / lưu ý**
+- Khách vẫn chưa có đường dẫn vào form trả hàng từ chi tiết đơn / menu cũ (chỉ có menu "Trả hàng" xem danh sách) — chưa thêm nút "Yêu cầu trả hàng" ở chi tiết đơn đã giao.
+- Luồng xử lý `exchange` cũ trong `returns.service.ts` được giữ để không làm hỏng dữ liệu cũ; có thể xoá hẳn khi chắc chắn database không còn bản ghi loại này.
+- Gạch chân áp dụng theo class (`text-[#2271b1]`/`text-[#d63638]` không nền, không viền); liên kết dùng màu khác trong admin chưa được áp dụng.
+
+## Cập nhật 19/12/2026: sửa lỗi Next.js "Could not validate that a segment has instant navigation"
+
+**Nguyên nhân**: các trang bọc toàn bộ nội dung trong `<Suspense fallback={null}>`, mà nội dung dùng `useSearchParams()` (treo khi dựng trước) → static shell của trang rỗng → Next.js 16 (Cache Components) báo segment "bị bỏ khỏi render" (ví dụ `/admin/refunds`).
+**Đã làm**: thêm `features/admin/components/admin-page-loading.tsx` (chữ "Đang tải…") làm fallback cho 11 trang admin (`cod`, `inventory`, `orders`, `orders/detail|edit|invoice|invoices`, `refunds`, `seller`, `sepay`, `stock-receipts/detail`) và `admin/login`; `/so-sanh` dùng `LoadingMessage`. Cùng một lỗi nên sửa luôn các trang cùng kiểu thay vì chỉ `/admin/refunds`. Không dùng `export const instant = false` vì chỉ tắt kiểm tra chứ không sửa nguyên nhân.
+**Kiểm tra thực tế**: frontend `npx tsc --noEmit` sạch, `npm run lint` đạt. **Chưa** mở `next dev` để xác nhận overlay hết báo lỗi.
+**Còn tồn tại**: `app/layout.tsx` còn 2 chỗ `fallback={null}` (phần header/chat chung) — chưa thấy báo lỗi nên giữ nguyên.
+
+## Cập nhật 19/12/2026: bỏ gạch chân (chuẩn WordPress) + huy hiệu số đỏ cho toàn bộ menu admin
+
+**Đính chính**: mục "liên kết luôn gạch chân" ở cập nhật ngay trước **đã bỏ** theo góp ý (không đúng kiểu WordPress). Liên kết admin trở lại chuẩn WordPress: chữ xanh, rê chuột đậm màu + gạch chân, con trỏ bàn tay; `.text-link` trang khách trả về kiểu cũ; bỏ quy tắc gạch chân trong `globals.css`. Phần còn giữ: con trỏ bàn tay + hiệu ứng hover/focus chung của `.admin-root`, nút phân trang viền xanh.
+
+**Huy hiệu số đỏ ở menu** (trước chỉ có "Tất cả đơn hàng" và "Chat hỗ trợ"), rà từng mục menu:
+| Mục menu | Số hiển thị | Quyền |
+| --- | --- | --- |
+| Tất cả đơn hàng | đơn chờ xác nhận + đã xác nhận chưa lên vận đơn | orders |
+| Trả hàng / hoàn tiền | yêu cầu trả hàng chờ duyệt | returns |
+| Tồn kho | phiên bản ≤ ngưỡng sắp hết (cùng số với bộ lọc "sắp hết") | inventory |
+| Chat hỗ trợ | cuộc chat còn tin chưa đọc | chat |
+| Đánh giá | đánh giá đang hiển thị chưa phản hồi | reviews |
+| Giao dịch SePay | giao dịch tiền vào chưa khớp đơn | payments |
+| Hoàn tiền | khoản hoàn đang chờ chuyển | payments |
+| Đối soát COD | đơn COD đã giao chưa ghi nhận tiền ViettelPost chuyển về | payments |
+Dòng nhóm khi thu gọn hiện tổng số của các mục con. Không gắn huy hiệu cho: Hóa đơn (tự phát hành), Danh mục/Thương hiệu/Sản phẩm, Nhập hàng, Nhà cung cấp, Khách hàng, Marketing, Báo cáo, Thư viện ảnh, Cài đặt — không có hàng đợi việc rõ ràng.
+
+**Kỹ thuật**: module backend mới `nav-badges` — một request `GET /admin/nav-badges` thay cho 2 request cũ (đã bỏ `GET /admin/orders/actionable-count` và `GET /admin/chat/conversations/unread-count`); server chỉ đếm mục mà tài khoản có quyền, một mục lỗi chỉ về 0 chứ không làm mất mục khác. Method đếm mới nằm ở module sở hữu dữ liệu: `ReturnsService.countPending`, `RefundsService.countPending`, `ReviewsService.countUnreplied`, `InventoryService.countLowStock` (+ `ProductStockService.countLowStock`), `PaymentTransactionsService.countUnmatched`, `CodReconciliationService.countPending`; `ReturnsModule`, `ReviewsModule`, `ChatModule` thêm `exports`, `OrdersModule` export thêm `AdminOrdersService`, `CodReconciliationService`. Frontend: `shell/api.ts` (`getNavBadges`), `useNavBadges` (1 query, tải lại khi đổi trang và khi có thông báo/chat realtime), `admin-navigation.ts` (khoá `AdminBadgeKey` mở rộng).
+
+**Kiểm tra thực tế**: backend `npm run lint` đạt, `npm test` 54 suite / 246 test đạt (spec mới `nav-badges.service.spec.ts`: admin đủ số, nhân viên chỉ mục có quyền, tài khoản không tồn tại, một mục lỗi), `npm run build` đạt; frontend `npx tsc --noEmit` sạch, `npm run lint` đạt. **Chưa** chạy backend với MongoDB thật để kiểm tra khởi tạo module (DI) và số liệu, chưa xem trên trình duyệt.
+
+**Còn tồn tại / lưu ý**
+- Mỗi lần đổi trang admin gọi 1 request đếm gồm tối đa 8 truy vấn đếm (đã gộp, chưa có cache); nếu dữ liệu lớn có thể cache ngắn hạn phía server.
+- "Đối soát COD" và "Đánh giá" có thể có số lớn kéo dài nếu cửa hàng không xử lý đều — nếu thấy gây nhiễu có thể bỏ huy hiệu hai mục này trong `admin-navigation.ts`.
+
+## Cập nhật 19/12/2026: mã QR khi hoàn tiền cho khách
+
+**Đã làm**: ở **Tài chính → Hoàn tiền → "Xác nhận đã hoàn"**, nếu khách đã cung cấp tài khoản nhận tiền thì hộp thoại hiện **mã VietQR điền sẵn** ngân hàng, số tài khoản, số tiền hoàn và nội dung chuyển khoản `HOAN <mã đơn>` (ví dụ `HOAN DHGGSRPI92`); nhân viên quét bằng app ngân hàng, kiểm tra rồi chuyển, không phải gõ tay. Có nút "Sao chép nội dung". Sau khi chuyển vẫn nhập **mã giao dịch ngân hàng** để xác nhận (bằng chứng). Nếu QR không tạo được (tên ngân hàng không nhận diện) thì hiện cảnh báo và hướng dẫn chuyển tay kèm nội dung cần ghi; khoản chưa có tài khoản nhận vẫn báo "liên hệ khách".
+Ô "Ngân hàng" (khách nhập khi huỷ đơn/trả hàng và nhân viên nhập khi tạo hoàn tiền thủ công) có **gợi ý tên ngân hàng viết tắt** (`lib/bank-names.ts`) để QR nhận diện đúng; vẫn gõ tên khác được.
+
+**Kỹ thuật**: `backend/src/refunds/refund-qr.ts` (hàm thuần `buildRefundQrUrl`, `refundTransferContent`, có `refund-qr.spec.ts`) dùng cùng dịch vụ `qr.sepay.vn` với QR thanh toán đơn; `RefundsService.list` gắn `transferContent` + `qrUrl` cho khoản đang chờ (`pending`). Frontend: `admin/payments/components/refund-qr-box.tsx`, `complete-refund-modal.tsx`, `features/refunds/types.ts`.
+
+**Kiểm tra thực tế**: backend `npm run lint` đạt, `npm test` 55 suite / 251 test đạt, `npm run build` đạt; frontend `npx tsc --noEmit` sạch, `npm run lint` đạt. **Chưa** quét thử QR bằng app ngân hàng thật và chưa xem trên trình duyệt.
+
+**Còn tồn tại / lưu ý**
+- QR phụ thuộc dịch vụ ngoài `qr.sepay.vn` và cần tên ngân hàng nhận diện được; dữ liệu cũ khách gõ tự do (ví dụ tên sai chính tả) sẽ không ra QR, phải chuyển tay.
+- Hệ thống **chưa tự biết** tiền đã chuyển: vẫn phải nhập mã giao dịch và bấm "Đã chuyển tiền". Có thể làm tiếp: khi SePay báo giao dịch tiền **ra** có nội dung `HOAN <mã đơn>` thì tự đánh dấu khoản hoàn đã hoàn tất (cần xác nhận SePay có gửi webhook tiền ra cho tài khoản của cửa hàng).
+
+## Trang thanh toán `/thanh-toan/[orderId]`: báo rõ cho khách khi đã thanh toán
+
+**Nguyên nhân tìm được** (backend đã tạo thông báo web + email khi nhận tiền; lỗi nằm ở trang khách):
+- Tải lại trang sau khi đã trả: `POST /payments` từ chối cấp QR ("Đơn hàng không còn chờ thanh toán") → khách chỉ thấy lỗi đỏ, không thấy "thanh toán thành công".
+- Chuyển thiếu: trang QR im lặng (trạng thái `partial` không tồn tại), tải lại thì bị chặn vì đơn bị đánh dấu đối soát tay.
+- Trang chỉ chờ polling 4 giây, không phản ứng với thông báo realtime.
+
+**Đã làm**
+- Backend `OrderPaymentService.getPaymentStatus` trả thêm `received`, `total` và trạng thái mới `partial` (đã nhận một phần). `preparePayment` vẫn cấp lại QR (số tiền còn thiếu) cho đơn chuyển thiếu dù đang đối soát tay.
+- Frontend `usePaymentSession`: kiểm tra ngay khi có sự kiện realtime `notification`; khi `partial` tải lại QR đúng số còn thiếu; nếu bị từ chối cấp QR thì đọc đơn (`getMyOrder`) và hiện màn "Thanh toán thành công" khi đơn đã trả. `payment-page.tsx` hiện banner vàng "Đã nhận …, còn thiếu …". CSS `.pay-notice` trong `globals.css`.
+
+**File**: `backend/src/orders/order-payment.service.ts` (+ `order-payment.service.spec.ts` mới, 4 test), `frontend/src/features/payments/{api.ts,types.ts,payment-page.tsx,hooks/usePaymentSession.ts}`, `frontend/src/app/globals.css`.
+
+**Kiểm tra thực tế**: backend lint ✓, `npm test` 56 suites / 255 tests ✓, build ✓; frontend `tsc --noEmit` ✓, lint ✓. Chưa chạy trên trình duyệt với giao dịch SePay thật.
+
+**Còn tồn đọng**: chuông thông báo cập nhật qua SSE nên cần đăng nhập đúng tài khoản; email xác nhận chỉ gửi khi cấu hình SMTP. Trang khách chưa có toast toàn cục khi nhận thông báo mới.
+
+## Nội dung chuyển khoản hoàn tiền đổi sang `<mã đơn> HOAN`
+
+Theo yêu cầu: nội dung QR hoàn tiền bắt đầu bằng mã đơn như lúc khách thanh toán (vd `DH4DGNYXLR HOAN`, trước đây `HOAN DH4DGNYXLR`), hậu tố `HOAN` để phân biệt tiền hoàn với tiền thanh toán khi lọc sao kê theo mã đơn. Webhook SePay chỉ xử lý giao dịch tiền **vào** (`transferType === 'in'`) nên nội dung này không bị khớp nhầm thành thanh toán. Đổi trong `backend/src/refunds/refund-qr.ts` (+ spec), `complete-refund-modal.tsx`. Ghi chú "tự khớp `HOAN <mã đơn>`" ở mục trước nay là `<mã đơn> HOAN`.
+
+## Làm rõ UI hoàn tiền (nút "Hoàn thêm tiền", gợi ý mã giao dịch)
+
+- Hộp "Hoàn tiền" ở chi tiết đơn: khi đơn đã có khoản hoàn mà vẫn còn "Còn hoàn được" > 0, nút đổi nhãn thành "Hoàn thêm tiền" kèm chú thích (nút dành cho khoản hoàn khác, không phải khoản đã hoàn). Nút chỉ ẩn khi hết số có thể hoàn.
+- Cửa sổ "Xác nhận đã hoàn tiền": ô mã giao dịch có placeholder + chú thích "chuyển xong mới có mã, lấy trong app ngân hàng".
+- File: `admin/orders/components/order-refunds-box.tsx`, `admin/payments/components/complete-refund-modal.tsx`. Kiểm tra: frontend `tsc --noEmit`, lint (xem kết quả cuối phiên).
+- Còn tồn đọng: chưa tự điền mã giao dịch từ webhook SePay tiền ra.
+
+## Sửa: trang QR không tự chuyển sang "Thanh toán thành công" (polling đi qua ngrok)
+
+**Nguyên nhân thật**: `getPaymentStatus` dùng `publicPaymentApi` → `NEXT_PUBLIC_PAYMENT_API_URL` (tunnel ngrok). Ngrok gói free trả trang cảnh báo HTML cho GET trình duyệt không có header riêng (không có `Authorization` nên không được miễn) → fetch lỗi CORS, hook nuốt lỗi → khách mãi thấy "Đang chờ thanh toán" dù backend đã `paid` (đã kiểm tra: `GET localhost:4000/api/payments/<mã>/status` trả `paid`).
+**Sửa**: `publicPaymentApi` trong `frontend/src/lib/api.ts` gọi `API_URL` thường; tunnel chỉ cần cho webhook SePay đi vào (và `POST /payments` vẫn qua `paymentApi`, có `Authorization` nên không bị cảnh báo).
+**Kiểm tra**: frontend `tsc --noEmit`, lint (xem lệnh chạy cuối phiên). Chưa thử trên trình duyệt với giao dịch thật.
+
+## Kiểm tra: không thấy email cảnh báo sắp hết hàng
+
+Luồng: `InventoryService.alertLowStock` (gọi sau khi trừ kho do đặt đơn / sửa đơn / tạo đơn thủ công và khi điều chỉnh kho âm) → thông báo web cho nhân viên + email tới admin và nhân viên có quyền `inventory` (`UsersService.findInventoryAlertContacts`, gửi bằng `MailService.trySend`). Điều kiện báo: Cài đặt bật "cảnh báo sắp hết" và phiên bản **vừa vượt xuống** ngưỡng (`crossedLowStock`).
+**Lỗi tìm được và đã sửa**: biến thể đã nằm dưới ngưỡng thì bán tiếp tới 0 không còn cảnh báo "Đã hết hàng" (vì điều kiện `before > threshold`). `crossedLowStock` nay báo thêm khi về 0 từ số dương. File: `backend/src/inventory/cost.ts` + `cost.spec.ts`.
+**Hành vi có chủ đích (không sửa)**: chỉ báo 1 lần khi vượt ngưỡng; hàng đã dưới ngưỡng từ trước (nhập tay vào DB, đổi ngưỡng cao lên) không phát cảnh báo; gửi email lỗi chỉ ghi log cảnh báo `Không gửi được email …` (không hiện trên giao diện).
+**Kiểm tra**: backend lint ✓, `npm test` 56 suites / 256 tests ✓, build ✓. Chưa xác định được nguyên nhân cụ thể của lần không nhận mail của người dùng (cần log backend).
+
+## Cảnh báo tồn kho: thêm bản tóm tắt hằng ngày (hàng đã thấp từ trước)
+
+**Chẩn đoán từ ảnh chụp**: 2 phiên bản (IP17, IP18) tồn 4 ≤ ngưỡng 5 nhưng không có thông báo/email, vì cảnh báo cũ chỉ phát khi phiên bản *vừa vượt xuống* ngưỡng; hàng đã thấp sẵn (nhập thẳng / đổi ngưỡng) thì không bao giờ vượt nên không báo.
+**Đã làm**: `LowStockDigestService` (module `inventory`): job nền, 30 giây sau khi khởi động rồi mỗi 30 phút kiểm tra; nếu có phiên bản tồn ≤ ngưỡng, Cài đặt bật cảnh báo và đã ≥ 24 giờ kể từ lần gửi trước thì gửi 1 thông báo web + email tóm tắt (tối đa 20 dòng) cho admin và nhân viên quyền `inventory`. Lần gửi cuối lưu trong collection mới `inventory_alert_states` (giành quyền gửi nguyên tử, khởi động lại không gửi lặp). Nội dung dựng ở `low-stock-digest.ts` (hàm thuần).
+**File**: `backend/src/inventory/{low-stock-digest.ts,low-stock-digest.service.ts,schemas/inventory-alert-state.schema.ts,inventory.module.ts}` + 2 spec mới; `docs/ARCHITECTURE.md` (hàng `inventory`).
+**Kiểm tra**: backend lint ✓, `npm test` 58 suites / 263 tests ✓, build ✓. Chưa xác nhận email thực sự vào hộp thư.
+**Lưu ý**: bản tóm tắt đầu tiên sẽ gửi ngay sau khi khởi động lại backend (chưa có bản ghi lần gửi trước).
+
+## Bỏ đăng nhập Facebook; nút Google cùng kiểu nút social
+
+- **Gỡ Facebook** (đăng nhập, không phải kênh bán "Facebook" của đơn thủ công): backend xoá `POST /auth/facebook`, `AuthService.loginWithFacebook`, `facebook-identity.client.ts`, `dto/facebook.dto.ts`, biến `FACEBOOK_APP_ID/SECRET` trong `.env.example`; frontend xoá `facebook-button.tsx`, `facebook-sdk.ts`, `useFacebookLogin.ts`, `loginWithFacebook` trong `auth/api.ts`, `FacebookIcon`, biến `NEXT_PUBLIC_FACEBOOK_APP_ID`. `auth.service.spec.ts`: thay khối test Facebook bằng test `loginWithGoogle` (chưa cấu hình, sai client id, email chưa xác minh, nhân viên → mã 2 lớp, tạo tài khoản mới). README bỏ link `docs/SOCIAL_LOGIN.md` (file chưa từng tồn tại), `docs/ARCHITECTURE.md` ghi "đăng nhập (Google)".
+- **Nút Google**: `google-button.tsx` hiển thị nút `button-social` (logo + "Tiếp tục với Google", cùng kích thước/viền/bo tròn nút Facebook cũ). Google chỉ cấp ID token qua nút iframe của họ nên nút thật được vẽ **trong suốt** (`.google-social-overlay`, `opacity: .01`) và phóng bằng `transform: scale` (đo bằng `ResizeObserver`) để phủ kín nút hiển thị. CSS thêm `.google-social*` trong `globals.css`.
+- **Kiểm tra**: xem lệnh chạy cuối phiên. Chưa thử trên trình duyệt: cần xem nút Google bấm được trên toàn bề mặt.
+- **Tồn đọng**: backend phải được khởi động lại sau khi điền `GOOGLE_CLIENT_ID` (backend đang chạy vẫn báo "chưa được cấu hình").

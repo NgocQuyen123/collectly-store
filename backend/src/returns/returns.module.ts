@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { CloudinaryModule } from '../common/cloudinary/cloudinary.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrdersModule } from '../orders/orders.module';
@@ -10,6 +11,8 @@ import {
   ReturnsController,
 } from './returns.controller';
 import { ReturnsService } from './returns.service';
+import { ReturnRefundService } from './return-refund.service';
+import { ReturnSubmissionService } from './return-submission.service';
 import {
   ReturnRequest,
   ReturnRequestSchema,
@@ -21,12 +24,14 @@ import {
       { name: ReturnRequest.name, schema: ReturnRequestSchema },
     ]),
     OrdersModule,
+    CloudinaryModule,
     InventoryModule,
     RefundsModule,
     NotificationsModule,
     UsersModule,
   ],
   controllers: [ReturnsController, AdminReturnsController],
-  providers: [ReturnsService],
+  providers: [ReturnsService, ReturnRefundService, ReturnSubmissionService],
+  exports: [ReturnsService],
 })
 export class ReturnsModule {}

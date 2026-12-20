@@ -35,7 +35,10 @@ export class OrderPaymentService {
     ) {
       throw new ConflictException('Đơn hàng không còn chờ thanh toán.');
     }
-    if (order.manualReview)
+    // Chuyển thiếu cũng bị đánh dấu đối soát, nhưng khách vẫn cần QR của phần còn thiếu để chuyển bù.
+    const received = order.receivedAmount ?? 0;
+    const partiallyPaid = received > 0 && received < order.totalPrice;
+    if (order.manualReview && !partiallyPaid)
       throw new ConflictException('Đơn hàng đang chờ đối soát thủ công.');
     const now = new Date();
     if (order.expiresAt && order.expiresAt <= now) {
@@ -84,18 +87,53 @@ export class OrderPaymentService {
   async getPaymentStatus(code: string) {
     if (!this.orderCodes.isValid(code)) return { status: 'not_found' as const };
     const order = await this.orders
-      .findOne({ code }, { paymentStatus: 1, status: 1, expiresAt: 1 })
+      .findOne(
+        { code },
+        {
+          paymentStatus: 1,
+          status: 1,
+          expiresAt: 1,
+          receivedAmount: 1,
+          totalPrice: 1,
+        },
+      )
       .lean();
     if (!order) return { status: 'not_found' as const };
+    const received = order.receivedAmount ?? 0;
+    const total = order.totalPrice;
     if (order.paymentStatus === 'paid')
-      return { status: 'paid' as const, orderStatus: order.status };
+      return {
+        status: 'paid' as const,
+        orderStatus: order.status,
+        received,
+        total,
+      };
     if (
       order.status === 'cancelled' ||
       (order.expiresAt && order.expiresAt <= new Date())
     ) {
-      return { status: 'expired' as const, orderStatus: order.status };
+      return {
+        status: 'expired' as const,
+        orderStatus: order.status,
+        received,
+        total,
+      };
     }
-    return { status: order.paymentStatus, orderStatus: order.status };
+    // Khách đã chuyển nhưng chưa đủ: báo rõ còn thiếu bao nhiêu thay vì để trang QR im lặng.
+    if (order.paymentStatus === 'pending' && received > 0 && received < total) {
+      return {
+        status: 'partial' as const,
+        orderStatus: order.status,
+        received,
+        total,
+      };
+    }
+    return {
+      status: order.paymentStatus,
+      orderStatus: order.status,
+      received,
+      total,
+    };
   }
 
   private toSummary(order: OrderDocument): OrderPaymentSummary {

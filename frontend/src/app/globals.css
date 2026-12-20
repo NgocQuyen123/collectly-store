@@ -245,7 +245,12 @@ img {
 }
 
 .button-secondary:hover {
-  background: #ebebef;
+  background: #e8e8ed;
+  border-color: var(--line);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .button-outline {
@@ -2585,6 +2590,18 @@ img {
   letter-spacing: -0.003em;
 }
 
+.pay-notice {
+  margin: 0 auto 20px;
+  max-width: 760px;
+  padding: 14px 18px;
+  border: 1px solid #f0c36d;
+  border-radius: 12px;
+  background: #fff8e6;
+  color: #5c4100;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
 .pay-lead {
   margin: 14px 0 0;
   color: var(--muted);
@@ -3428,6 +3445,23 @@ img {
   background: #f5f5f7;
 }
 
+/* Nút Google thật (iframe của Google) trong suốt, phủ kín nút hiển thị để bấm đâu cũng mở hộp thoại Google. */
+.google-social {
+  position: relative;
+}
+
+.google-social:hover .button-social {
+  background: #f5f5f7;
+}
+
+.google-social-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.01;
+  cursor: pointer;
+}
+
 .auth-divider {
   display: flex;
   align-items: center;
@@ -3594,6 +3628,59 @@ img {
   line-height: 1.4;
   letter-spacing: normal;
   color: #1d2327;
+}
+
+/*
+  Tương tác chung cho khu quản trị: nút/liên kết bấm được luôn hiện con trỏ bàn tay, đổi sắc khi rê chuột,
+  có viền focus khi dùng bàn phím. Đặt trong layer base nên các class Tailwind cụ thể (hover:…) vẫn thắng.
+  Tailwind v4 mặc định không đổi con trỏ trên <button> nên phải khai báo ở đây.
+*/
+@layer base {
+  .admin-root
+    :is(
+      button,
+      [role="button"],
+      a[href],
+      summary,
+      select,
+      input[type="checkbox"],
+      input[type="radio"],
+      input[type="file"],
+      label:has(> input[type="checkbox"]),
+      label:has(> input[type="radio"])
+    ) {
+    cursor: pointer;
+  }
+
+  .admin-root :is(button, [role="button"]):disabled,
+  .admin-root :is(button, [role="button"])[aria-disabled="true"],
+  .admin-root select:disabled,
+  .admin-root input:disabled {
+    cursor: not-allowed;
+  }
+
+  .admin-root :is(button, [role="button"], a[href], select) {
+    transition:
+      background-color 0.12s,
+      border-color 0.12s,
+      color 0.12s,
+      filter 0.12s,
+      box-shadow 0.12s;
+  }
+
+  /* Nút nào chưa có hover riêng thì tối nhẹ khi rê chuột / nhấn */
+  .admin-root :is(button, [role="button"]):not(:disabled, [aria-disabled="true"], [class*="hover:"]):hover {
+    filter: brightness(0.92);
+  }
+
+  .admin-root :is(button, [role="button"]):not(:disabled, [aria-disabled="true"], [class*="active:"]):active {
+    filter: brightness(0.84);
+  }
+
+  .admin-root :is(button, [role="button"], a[href], summary, select, input, textarea):focus-visible {
+    outline: 2px solid #2271b1;
+    outline-offset: 1px;
+  }
 }
 
 /* ===== Trang Cửa Hàng (/cua-hang) — bố cục theo trang cửa hàng của hãng ===== */
@@ -4690,4 +4777,426 @@ img {
   body:has(.invoice-sheet) :is(.site-header, .site-footer, .account-nav, .invoice-actions) {
     display: none;
   }
+}
+.checkout-address-trigger {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #d2d2d7;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.checkout-address-summary { display: grid; gap: .3rem; justify-items: start; }
+.checkout-address-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 2rem), 38rem);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 1.5rem;
+  border-radius: 16px;
+  color: #1d1d1f;
+  background: white;
+}
+.checkout-address-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.checkout-address-list { margin-block: 1rem; }
+.checkout-address-list li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid #d2d2d7;
+}
+.checkout-address-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex: 1;
+  padding: .85rem .5rem;
+  text-align: left;
+}
+.checkout-address-list button[aria-pressed="true"] { background: #f0f6ff; }
+/* ---------- Trang so sánh (/so-sanh): bố cục theo trang "So sánh iPhone" của Apple ---------- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cmp-page {
+  width: min(1080px, calc(100% - 44px));
+  margin: 0 auto;
+  padding: 56px 0 120px;
+}
+
+.cmp-hero h1 {
+  margin: 0;
+  font-size: clamp(32px, 5.2vw, 56px);
+  font-weight: 600;
+  line-height: 1.07;
+  letter-spacing: -0.03em;
+}
+
+.cmp-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin-top: 28px;
+}
+
+.cmp-hero-actions p {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.cmp-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.cmp-pickers {
+  align-items: start;
+  margin-top: 56px;
+  padding-bottom: 40px;
+}
+
+.cmp-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+}
+
+/* Dropdown chọn sản phẩm */
+.cmp-select {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 300px;
+}
+
+.cmp-select select {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 16px;
+  border: 1px solid #86868b;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 17px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    box-shadow 0.2s;
+}
+
+.cmp-select select:hover {
+  border-color: var(--ink);
+  background: #fafafc;
+}
+
+.cmp-select select:focus-visible {
+  outline: 2px solid rgba(0, 113, 227, 0.6);
+  outline-offset: 2px;
+  border-color: var(--blue);
+}
+
+.cmp-select-chevron {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  width: 12px;
+  height: 8px;
+  margin-top: -4px;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.cmp-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 260px;
+  margin-top: 32px;
+}
+
+.cmp-image img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.cmp-image-empty {
+  display: block;
+  width: 120px;
+  height: 200px;
+  border-radius: 24px;
+  background: var(--bg-soft);
+}
+
+.cmp-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmp-swatches li {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.cmp-name {
+  margin: 18px 0 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.19;
+  letter-spacing: 0.011em;
+}
+
+.cmp-price {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.cmp-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.cmp-more {
+  font-size: 17px;
+}
+
+.cmp-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 32px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.cmp-empty p {
+  margin: 0;
+}
+
+.cmp-hint {
+  margin: 56px 0 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Thanh tên + giá dính dưới thanh điều hướng khi cuộn qua bảng thông số */
+.cmp-specs-wrap {
+  position: relative;
+}
+
+.cmp-sticky {
+  position: sticky;
+  top: 44px;
+  z-index: 30;
+  height: 0;
+}
+
+.cmp-sticky-inner {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 12px 0;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 0 0 100vmax rgba(255, 255, 255, 0.9);
+  clip-path: inset(0 -100vmax);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s,
+    visibility 0.2s;
+}
+
+.cmp-sticky-inner::after {
+  content: "";
+  position: absolute;
+  right: -100vmax;
+  bottom: 0;
+  left: -100vmax;
+  height: 1px;
+  background: var(--line-soft);
+}
+
+.cmp-sticky-inner.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.cmp-sticky-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+}
+
+.cmp-sticky-cell strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-sticky-cell span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Bảng thông số: tiêu đề nhóm lớn, mỗi hàng có nhãn rồi giá trị theo cột */
+.cmp-section {
+  padding-top: 64px;
+}
+
+.cmp-section-title {
+  margin: 0 0 8px;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 600;
+  line-height: 1.125;
+  letter-spacing: -0.02em;
+}
+
+.cmp-row {
+  padding: 22px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.cmp-row-label {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cmp-cell {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.47;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 734px) {
+  .cmp-page {
+    padding-top: 36px;
+  }
+
+  /* Điện thoại: hiện 2 cột như trang của Apple */
+  .cmp-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+
+  .cmp-cols > :nth-child(3) {
+    display: none;
+  }
+
+  .cmp-select select {
+    padding-left: 12px;
+    font-size: 15px;
+  }
+
+  .cmp-image {
+    height: 200px;
+  }
+
+  .cmp-cell {
+    font-size: 15px;
+  }
+}
+
+/* ---------- Ô chọn tệp (trang khách) ---------- */
+.file-field {
+  display: grid;
+  gap: 8px;
+}
+
+.file-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.file-field-button {
+  position: relative;
+}
+
+.file-field-button:hover {
+  background: rgba(0, 102, 204, 0.12);
+  border-color: var(--blue-hover);
+}
+
+.file-field-button:active {
+  background: rgba(0, 102, 204, 0.2);
+}
+
+.file-field-button.disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Input thật vẫn nhận focus bàn phím nhưng không hiện (nút vẽ bằng label) */
+.file-field-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.file-field-button:has(.file-field-input:focus-visible) {
+  outline: 2px solid rgba(0, 113, 227, 0.6);
+  outline-offset: 2px;
+}
+
+.file-field-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.file-field-name.empty {
+  color: var(--muted);
 }

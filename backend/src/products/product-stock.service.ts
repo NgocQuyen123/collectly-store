@@ -162,6 +162,16 @@ export class ProductStockService {
     };
   }
 
+  /** Số biến thể tồn kho ≤ ngưỡng (khớp tổng của danh sách tồn kho lọc "sắp hết"). */
+  async countLowStock(threshold: number) {
+    const [row] = await this.products.aggregate<{ count: number }>([
+      { $unwind: '$variants' },
+      { $match: { 'variants.stock': { $lte: threshold } } },
+      { $count: 'count' },
+    ]);
+    return row?.count ?? 0;
+  }
+
   /** Biến thể sắp hết hàng cho dashboard (UC22). */
   lowStock(threshold: number, limit = 10) {
     return this.products.aggregate<{

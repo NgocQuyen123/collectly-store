@@ -11,6 +11,7 @@ import {
   adminSecondaryButtonClassName,
   adminTextareaClassName,
 } from "../../components/form-styles";
+import { RefundQrBox } from "./refund-qr-box";
 
 type Props = {
   refund: Refund;
@@ -19,7 +20,7 @@ type Props = {
   onConfirm: (input: { transactionRef: string; note?: string }) => void;
 };
 
-/** Xác nhận đã chuyển khoản hoàn tiền: nhập mã giao dịch ngân hàng làm bằng chứng. */
+/** Xác nhận đã chuyển khoản hoàn tiền: quét QR điền sẵn để chuyển, rồi nhập mã giao dịch ngân hàng làm bằng chứng. */
 export function CompleteRefundModal({ refund, busy, onClose, onConfirm }: Props) {
   const [transactionRef, setTransactionRef] = useState("");
   const [note, setNote] = useState("");
@@ -56,6 +57,13 @@ export function CompleteRefundModal({ refund, busy, onClose, onConfirm }: Props)
         <dt className="text-[#646970]">Chủ tài khoản</dt>
         <dd>{account?.accountName ?? "—"}</dd>
       </dl>
+      {refund.qrUrl && (
+        <RefundQrBox
+          qrUrl={refund.qrUrl}
+          content={refund.transferContent ?? `${refund.orderCode ?? ""} HOAN`.trim()}
+          bankName={account?.bankName}
+        />
+      )}
       {!account?.accountNumber && (
         <p className="text-[#996800]">Khách chưa cung cấp tài khoản nhận tiền — liên hệ khách trước khi chuyển.</p>
       )}
@@ -64,11 +72,21 @@ export function CompleteRefundModal({ refund, busy, onClose, onConfirm }: Props)
           className={adminFieldClassName}
           value={transactionRef}
           maxLength={100}
+          placeholder="Nhập sau khi chuyển xong"
           onChange={(event) => setTransactionRef(event.target.value)}
         />
+        <p className="mt-1 text-[12px] text-[#646970]">
+          Chưa chuyển thì chưa có mã. Quét QR và chuyển tiền trước, rồi lấy “Mã giao dịch / Số tham chiếu” trong màn
+          hình kết quả hoặc lịch sử giao dịch của app ngân hàng và dán vào đây.
+        </p>
       </AdminField>
       <AdminField label="Ghi chú">
-        <textarea className={adminTextareaClassName} value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
+        <textarea
+          className={adminTextareaClassName}
+          value={note}
+          maxLength={300}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </AdminField>
     </AdminModal>
   );

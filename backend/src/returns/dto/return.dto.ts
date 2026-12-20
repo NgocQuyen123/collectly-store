@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  IsDefined,
   Max,
   MaxLength,
   Min,
@@ -37,34 +38,41 @@ export class ReturnItemDto {
 export class CreateReturnDto {
   @IsMongoId({ message: 'Đơn hàng không hợp lệ' }) orderId: string;
 
-  @IsIn(['refund', 'exchange'], {
-    message: 'Vui lòng chọn đổi hàng hoặc trả hàng hoàn tiền',
+  @IsIn(['refund'], {
+    message: 'Chỉ hỗ trợ trả hàng hoàn tiền',
   })
-  type: 'refund' | 'exchange';
+  type: 'refund';
 
   @IsArray()
-  @ArrayMinSize(1, { message: 'Vui lòng chọn sản phẩm cần đổi/trả' })
+  @ArrayMinSize(1, { message: 'Vui lòng chọn sản phẩm cần trả hàng' })
   @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => ReturnItemDto)
   items: ReturnItemDto[];
 
-  @IsString()
-  @IsNotEmpty({ message: 'Vui lòng chọn lý do' })
-  @MaxLength(200)
+  @IsIn(RETURN_REASONS, { message: 'Vui lòng chọn lý do trả hàng.' })
   reason: string;
   @IsOptional() @IsString() @MaxLength(1000) description?: string;
 
-  @IsOptional()
   @IsArray()
-  @ArrayMaxSize(6, { message: 'Tối đa 6 ảnh' })
-  @IsUrl({ protocols: ['https', 'http'], require_tld: false }, { each: true })
-  images?: string[];
+  @ArrayMinSize(1, { message: 'Cần đính kèm một ảnh.' })
+  @ArrayMaxSize(1, { message: 'Chỉ đính kèm một ảnh.' })
+  @IsUrl(
+    { protocols: ['https'], require_protocol: true },
+    { each: true, message: 'Ảnh đính kèm không hợp lệ.' },
+  )
+  images: string[];
 
-  @IsOptional()
+  @IsUrl(
+    { protocols: ['https'], require_protocol: true },
+    { message: 'Cần đính kèm một video hợp lệ.' },
+  )
+  video: string;
+
+  @IsDefined({ message: 'Vui lòng nhập tài khoản ngân hàng.' })
   @ValidateNested()
   @Type(() => RefundBankAccountDto)
-  refundAccount?: RefundBankAccountDto;
+  refundAccount: RefundBankAccountDto;
 }
 
 export class ReturnsQueryDto {

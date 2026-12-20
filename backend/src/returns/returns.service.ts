@@ -9,9 +9,9 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import { escapeRegex, parsePagination } from '../common/query/pagination';
 import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { OrderLookupService } from '../orders/order-lookup.service';
-import { RefundsService } from '../refunds/refunds.service';
 import { UsersService } from '../users/users.service';
+import { ReturnRefundService } from './return-refund.service';
+import { ReturnSubmissionService } from './return-submission.service';
 import {
   CreateReturnDto,
   ReceiveReturnDto,
@@ -24,103 +24,21 @@ import {
   type ReturnStatus,
 } from './schemas/return-request.schema';
 
-const RETURN_WINDOW_DAYS = 7;
-const OPEN_STATUSES: ReturnStatus[] = ['pending', 'approved', 'received'];
-
 /** Đổi/trả hàng: khách gửi yêu cầu trong 7 ngày (UC19), admin duyệt / nhận hàng / hoàn tiền (UC31). */
 @Injectable()
 export class ReturnsService {
   constructor(
     @InjectModel(ReturnRequest.name)
     private readonly returns: Model<ReturnRequestDocument>,
-    private readonly orders: OrderLookupService,
+    private readonly submission: ReturnSubmissionService,
     private readonly inventory: InventoryService,
-    private readonly refunds: RefundsService,
+    private readonly returnRefund: ReturnRefundService,
     private readonly notifications: NotificationsService,
     private readonly users: UsersService,
   ) {}
 
-  async create(userId: string, dto: CreateReturnDto) {
-    const order = await this.orders.findDeliveredForUser(userId, dto.orderId);
-    if (!order)
-      throw new NotFoundException(
-        'Chỉ gửi yêu cầu đổi/trả cho đơn đã giao thành công.',
-      );
-    const deliveredAt = order.deliveredAt ?? order.updatedAt ?? new Date();
-    if (Date.now() - deliveredAt.getTime() > RETURN_WINDOW_DAYS * 86_400_000) {
-      throw new BadRequestException(
-        `Đã quá ${RETURN_WINDOW_DAYS} ngày kể từ khi nhận hàng, không thể đổi/trả.`,
-      );
-    }
-    if (dto.type === 'refund' && !dto.refundAccount) {
-      throw new BadRequestException(
-        'Vui lòng nhập tài khoản ngân hàng để nhận tiền hoàn.',
-      );
-    }
-    if (
-      await this.returns.exists({
-        orderId: order._id,
-        status: { $in: OPEN_STATUSES },
-      })
-    ) {
-      throw new ConflictException('Đơn hàng đã có yêu cầu đổi/trả đang xử lý.');
-    }
-
-    const items = dto.items.map((requested) => {
-      const line = order.items.find(
-        (item) =>
-          item.productId.toString() === requested.productId &&
-          item.sku === requested.sku,
-      );
-      if (!line)
-        throw new BadRequestException('Sản phẩm không thuộc đơn hàng.');
-      if (requested.quantity > line.quantity)
-        throw new BadRequestException(
-          `Số lượng đổi/trả của "${line.name}" vượt số đã mua.`,
-        );
-      return {
-        productId: line.productId,
-        sku: line.sku,
-        name: line.name,
-        price: line.price,
-        quantity: requested.quantity,
-        image: line.image,
-      };
-    });
-    const refundAmount =
-      dto.type === 'refund'
-        ? items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-        : 0;
-    const created = await this.returns.create({
-      orderId: order._id,
-      orderCode: order.code,
-      userId: new Types.ObjectId(userId),
-      type: dto.type,
-      items,
-      reason: dto.reason.trim(),
-      description: dto.description?.trim(),
-      images: dto.images ?? [],
-      refundAccount: dto.refundAccount,
-      refundAmount,
-      status: 'pending',
-      history: [
-        {
-          status: 'pending',
-          at: new Date(),
-          by: 'customer',
-          note: 'Gửi yêu cầu',
-        },
-      ],
-    });
-    await this.notifications
-      .notifyStaff({
-        type: 'return',
-        title: 'Yêu cầu đổi/trả mới',
-        body: `${order.code}: ${dto.reason}`,
-        link: '/admin/returns',
-      })
-      .catch(() => undefined);
-    return created.toObject();
+  create(userId: string, dto: CreateReturnDto) {
+    return this.submission.create(userId, dto);
   }
 
   listMine(userId: string) {
@@ -135,7 +53,7 @@ export class ReturnsService {
   async cancelMine(id: string, userId: string) {
     const updated = await this.transition(
       id,
-      ['pending', 'approved'],
+      ['pending'],
       'cancelled',
       userId,
       'Khách rút yêu cầu',
@@ -145,12 +63,17 @@ export class ReturnsService {
     await this.notifications
       .notifyStaff({
         type: 'return',
-        title: 'Khách rút yêu cầu đổi/trả',
+        title: 'Khách rút yêu cầu trả hàng',
         body: updated.orderCode,
         link: '/admin/returns',
       })
       .catch(() => undefined);
     return updated;
+  }
+
+  /** Số yêu cầu trả hàng đang chờ duyệt (huy hiệu ở menu quản trị). */
+  async countPending() {
+    return this.returns.countDocuments({ status: 'pending' }).exec();
   }
 
   async list(query: ReturnsQueryDto) {
@@ -176,6 +99,23 @@ export class ReturnsService {
     if (!dto.approve && !dto.note?.trim())
       throw new BadRequestException('Vui lòng nhập lý do từ chối.');
     const status: ReturnStatus = dto.approve ? 'approved' : 'rejected';
+    const current = isValidObjectId(id)
+      ? await this.returns.findById(id).lean()
+      : null;
+    if (
+      dto.approve &&
+      current?.status === 'approved' &&
+      current.type === 'refund'
+    ) {
+      await this.returnRefund.queue(current);
+      return current;
+    }
+    if (
+      dto.approve &&
+      current?.status === 'pending' &&
+      current.type === 'refund'
+    )
+      await this.returnRefund.prepare(current);
     const updated = await this.transition(
       id,
       ['pending'],
@@ -184,11 +124,13 @@ export class ReturnsService {
       dto.note,
       dto.approve ? { adminNote: dto.note } : { rejectReason: dto.note },
     );
+    if (dto.approve && updated.type === 'refund')
+      await this.returnRefund.queue(updated);
     await this.notifyCustomer(
       updated,
       dto.approve
-        ? 'Yêu cầu đổi/trả đã được duyệt'
-        : 'Yêu cầu đổi/trả bị từ chối',
+        ? 'Yêu cầu trả hàng đã được duyệt'
+        : 'Yêu cầu trả hàng bị từ chối',
       dto.approve
         ? `Vui lòng gửi sản phẩm của đơn ${updated.orderCode} về cửa hàng. ${dto.note ?? ''}`.trim()
         : `Lý do: ${dto.note}`,
@@ -198,6 +140,11 @@ export class ReturnsService {
 
   /** Đã nhận hàng trả về: cộng tồn kho (nếu bán lại được), tạo yêu cầu hoàn tiền / đổi hàng (UC31 bước 5–7). */
   async receive(id: string, dto: ReceiveReturnDto, actorId: string) {
+    const request = isValidObjectId(id)
+      ? await this.returns.findById(id).lean()
+      : null;
+    if (request?.status === 'approved' && request.type === 'refund')
+      await this.returnRefund.queue(request);
     const received = await this.transition(
       id,
       ['approved'],
@@ -218,25 +165,8 @@ export class ReturnsService {
         })),
         received.orderCode,
         'return',
-        'Nhận hàng đổi/trả',
+        'Nhận hàng trả về',
       );
-    }
-    if (received.type === 'refund' && (received.refundAmount ?? 0) > 0) {
-      await this.refunds.createRequest({
-        orderId: received.orderId,
-        orderCode: received.orderCode,
-        userId: received.userId,
-        amount: received.refundAmount!,
-        reason: `Trả hàng: ${received.reason}`,
-        source: 'return',
-        bankAccount: received.refundAccount
-          ? {
-              bankName: received.refundAccount.bankName ?? '',
-              accountNumber: received.refundAccount.accountNumber ?? '',
-              accountName: received.refundAccount.accountName ?? '',
-            }
-          : undefined,
-      });
     }
     const completed = await this.transition(
       id,
@@ -249,7 +179,7 @@ export class ReturnsService {
     );
     await this.notifyCustomer(
       completed,
-      'Cửa hàng đã nhận hàng đổi/trả',
+      'Cửa hàng đã nhận hàng trả về',
       completed.type === 'refund'
         ? `Tiền hoàn cho đơn ${completed.orderCode} sẽ được chuyển trong 3–5 ngày làm việc.`
         : `Sản phẩm đổi cho đơn ${completed.orderCode} sẽ được gửi tới bạn sớm.`,
@@ -274,6 +204,9 @@ export class ReturnsService {
         { _id: id, ...owner, status: { $in: from } },
         {
           $set: { status: to, ...set },
+          ...(to === 'rejected' || to === 'cancelled'
+            ? { $unset: { activeOrderId: 1 } }
+            : {}),
           $push: {
             history: {
               status: to,

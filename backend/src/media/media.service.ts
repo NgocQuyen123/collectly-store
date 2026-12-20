@@ -20,4 +20,9 @@ export class MediaService {
       'collectly-store/customer-uploads',
     );
   }
+
+  uploadReturnVideo(userId: string, file?: Express.Multer.File) {
+    this.limiter.consume(userId);
+    return this.cloudinary.uploadReturnVideo(file);
+  }
 }

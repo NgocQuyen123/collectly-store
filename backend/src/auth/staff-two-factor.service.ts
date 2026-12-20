@@ -36,7 +36,7 @@ type StaffAccount = { id: string; role: string; name: string; email?: string };
 
 /**
  * Xác thực 2 lớp cho admin/nhân viên (bật/tắt trong Cài đặt chung):
- * đúng mật khẩu (hoặc Google/Facebook) → gửi mã 6 số qua email → nhập đúng mã mới cấp phiên.
+ * đúng mật khẩu (hoặc Google) → gửi mã 6 số qua email → nhập đúng mã mới cấp phiên.
  */
 @Injectable()
 export class StaffTwoFactorService {

@@ -26,6 +26,7 @@ export function SiteHeader({ links, actions }: SiteHeaderProps) {
         </Link>
         <nav className="nav-links" aria-label="Danh mục sản phẩm">
           <Link href="/cua-hang">Cửa Hàng</Link>
+          <Link href="/so-sanh">So sánh</Link>
           {links}
         </nav>
         <div className="nav-actions">{actions}</div>

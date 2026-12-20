@@ -5,7 +5,6 @@ import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { EmailVerificationService } from './email-verification.service';
-import { FacebookIdentityClient } from './facebook-identity.client';
 import { GoogleIdentityClient } from './google-identity.client';
 import { PasswordResetService } from './password-reset.service';
 import {
@@ -34,7 +33,6 @@ import { StaffTwoFactorService } from './staff-two-factor.service';
     PasswordResetService,
     StaffTwoFactorService,
     GoogleIdentityClient,
-    FacebookIdentityClient,
   ],
 })
 export class AuthModule {}

@@ -94,6 +94,8 @@ import { Order, OrderSchema } from './schemas/order.schema';
     OrderReconciliationService,
     OrderLookupService,
     OrderAnalyticsService,
+    AdminOrdersService,
+    CodReconciliationService,
   ],
 })
 export class OrdersModule {}

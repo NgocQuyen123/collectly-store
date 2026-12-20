@@ -65,6 +65,13 @@ export class CodReconciliationService {
     return { data, total, page, limit, summary };
   }
 
+  /** Số đơn COD đã giao mà chưa ghi nhận tiền ViettelPost chuyển về (huy hiệu ở menu quản trị). */
+  async countPending() {
+    return this.orders
+      .countDocuments({ ...COD_DELIVERED, ...STATE_FILTERS.pending })
+      .exec();
+  }
+
   /** Ghi nhận bảng kê: mỗi dòng khớp theo mã vận đơn hoặc mã đơn, không ghi đè đơn đã đối soát. */
   async record(dto: RecordCodDto, actorId: string) {
     const [actor] = await this.users.findContacts([actorId]);

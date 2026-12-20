@@ -41,11 +41,13 @@ export class ReturnHistoryEntry {
 const ReturnHistoryEntrySchema =
   SchemaFactory.createForClass(ReturnHistoryEntry);
 
-/** Yêu cầu đổi/trả hàng (UC19 khách gửi, UC31 admin xử lý). */
+/** Yêu cầu trả hàng (UC19 khách gửi, UC31 admin xử lý). Loại 'exchange' chỉ còn trong dữ liệu cũ: khách không còn gửi được. */
 @Schema({ timestamps: true, collection: 'return_requests', versionKey: false })
 export class ReturnRequest {
   @Prop({ type: MongooseSchema.Types.ObjectId, required: true, index: true })
   orderId: Types.ObjectId;
+  @Prop({ type: MongooseSchema.Types.ObjectId, sparse: true, unique: true })
+  activeOrderId?: Types.ObjectId;
   @Prop({ required: true }) orderCode: string;
   @Prop({ type: MongooseSchema.Types.ObjectId, required: true, index: true })
   userId: Types.ObjectId;
@@ -55,6 +57,7 @@ export class ReturnRequest {
   @Prop({ required: true, trim: true }) reason: string;
   @Prop({ trim: true, maxlength: 1000 }) description?: string;
   @Prop({ type: [String], default: [] }) images: string[];
+  @Prop() video?: string;
   @Prop({ type: RefundBankAccountSchema }) refundAccount?: RefundBankAccount;
   @Prop({ min: 0 }) refundAmount?: number;
   @Prop({ enum: RETURN_STATUSES, default: 'pending', index: true })

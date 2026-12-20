@@ -51,11 +51,6 @@ export class AdminChatController {
     return this.chat.listConversations(query);
   }
 
-  @Get('unread-count')
-  unreadCount() {
-    return this.chat.countUnreadForStaff();
-  }
-
   @Get(':id')
   detail(@Param('id') id: string, @Query() query: MessagesQueryDto) {
     return this.chat.conversationDetail(id, query);
