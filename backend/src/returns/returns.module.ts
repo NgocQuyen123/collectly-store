@@ -32,5 +32,6 @@ import {
   ],
   controllers: [ReturnsController, AdminReturnsController],
   providers: [ReturnsService, ReturnRefundService, ReturnSubmissionService],
+  exports: [ReturnsService],
 })
 export class ReturnsModule {}

@@ -129,6 +129,13 @@ export class ReviewsService {
     return review;
   }
 
+  /** Số đánh giá đang hiển thị mà cửa hàng chưa phản hồi (huy hiệu ở menu quản trị). */
+  async countUnreplied() {
+    return this.reviews
+      .countDocuments({ status: 'visible', reply: { $exists: false } })
+      .exec();
+  }
+
   async listForAdmin(query: AdminReviewsQueryDto) {
     const { page, limit, skip } = parsePagination(query.page, 20, 50, 20);
     const filter: Record<string, unknown> = {};

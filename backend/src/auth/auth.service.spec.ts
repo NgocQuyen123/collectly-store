@@ -5,9 +5,6 @@ jest.mock('../users/users.service', () => ({ UsersService: class {} }));
 jest.mock('./email-verification.service', () => ({
   EmailVerificationService: class {},
 }));
-jest.mock('./facebook-identity.client', () => ({
-  FacebookIdentityClient: class {},
-}));
 jest.mock('./google-identity.client', () => ({
   GoogleIdentityClient: class {},
 }));
@@ -37,7 +34,6 @@ describe('AuthService.register email delivery', () => {
     const service = new AuthService(
       users as never,
       verification as never,
-      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -75,83 +71,90 @@ describe('AuthService.register email delivery', () => {
   });
 });
 
-describe('AuthService.loginWithFacebook', () => {
+describe('AuthService.loginWithGoogle', () => {
+  const configured = { GOOGLE_CLIENT_ID: 'client-id' };
+  const claims = {
+    aud: 'client-id',
+    sub: 'g-1',
+    email: 'GU@Example.com',
+    email_verified: 'true',
+    name: 'Google User',
+  };
+
   function setup(
     config: Record<string, string>,
-    profile: object,
+    verified: object,
     user?: object,
+    challenge: object | null = null,
   ) {
     const users = {
       findByEmail: jest.fn().mockResolvedValue(user ?? null),
       create: jest.fn().mockResolvedValue({
         id: 'new-id',
-        name: 'Facebook User',
+        name: 'Google User',
         role: 'customer',
-        toObject: () => ({ name: 'Facebook User', role: 'customer' }),
+        toObject: () => ({ name: 'Google User', role: 'customer' }),
       }),
     };
-    const facebook = { verify: jest.fn().mockResolvedValue(profile) };
+    const google = { verify: jest.fn().mockResolvedValue(verified) };
     const service = new AuthService(
       users as never,
       {} as never,
-      {} as never,
+      google,
       { get: (key: string) => config[key] } as never,
-      facebook as never,
-      { challengeIfRequired: jest.fn().mockResolvedValue(null) } as never,
+      { challengeIfRequired: jest.fn().mockResolvedValue(challenge) } as never,
     );
-    return { service, users, facebook };
+    return { service, users };
   }
-  const configured = { FACEBOOK_APP_ID: 'app', FACEBOOK_APP_SECRET: 'secret' };
 
-  it('rejects when Facebook login is not configured', async () => {
-    const { service } = setup({}, {});
-    await expect(service.loginWithFacebook('token-123456')).rejects.toThrow(
+  it('rejects when Google login is not configured', async () => {
+    const { service } = setup({}, claims);
+    await expect(service.loginWithGoogle('credential-12345')).rejects.toThrow(
       'chưa được cấu hình',
     );
   });
 
-  it('rejects a Facebook account without email', async () => {
-    const { service } = setup(configured, { id: '1', name: 'A' });
-    await expect(service.loginWithFacebook('token-123456')).rejects.toThrow(
-      'không cung cấp email',
+  it('rejects a token issued for another client id', async () => {
+    const { service } = setup(configured, { ...claims, aud: 'other' });
+    await expect(service.loginWithGoogle('credential-12345')).rejects.toThrow(
+      'Không thể xác minh tài khoản Google',
+    );
+  });
+
+  it('rejects an unverified Google email', async () => {
+    const { service } = setup(configured, {
+      ...claims,
+      email_verified: 'false',
+    });
+    await expect(service.loginWithGoogle('credential-12345')).rejects.toThrow(
+      'Không thể xác minh tài khoản Google',
     );
   });
 
   it('staff login returns the two-factor challenge instead of a session', async () => {
-    const users = {
-      findByEmail: jest.fn().mockResolvedValue({
+    const challenge = { twoFactorRequired: true, challengeId: 'c1' };
+    const { service } = setup(
+      configured,
+      claims,
+      {
         id: 'staff-id',
         role: 'staff',
         emailVerified: true,
         status: 'active',
         toObject: () => ({ name: 'Nhân viên', role: 'staff' }),
-      }),
-    };
-    const challenge = { twoFactorRequired: true, challengeId: 'c1' };
-    const service = new AuthService(
-      users as never,
-      {} as never,
-      {} as never,
-      {
-        get: (key: string) => configured[key as keyof typeof configured],
-      } as never,
-      { verify: jest.fn().mockResolvedValue({ email: 'nv@shop.vn' }) } as never,
-      { challengeIfRequired: jest.fn().mockResolvedValue(challenge) } as never,
+      },
+      challenge,
     );
-    await expect(service.loginWithFacebook('token-123456')).resolves.toBe(
+    await expect(service.loginWithGoogle('credential-12345')).resolves.toBe(
       challenge,
     );
   });
 
-  it('creates a verified account for a new Facebook email', async () => {
-    const { service, users } = setup(configured, {
-      id: '1',
-      name: 'Facebook User',
-      email: 'FB@Example.com',
-    });
-    await service.loginWithFacebook('token-123456');
+  it('creates a verified account for a new Google email', async () => {
+    const { service, users } = setup(configured, claims);
+    await service.loginWithGoogle('credential-12345');
     expect(users.create).toHaveBeenCalledWith(
-      expect.objectContaining({ email: 'fb@example.com', emailVerified: true }),
+      expect.objectContaining({ email: 'gu@example.com', emailVerified: true }),
     );
   });
 });

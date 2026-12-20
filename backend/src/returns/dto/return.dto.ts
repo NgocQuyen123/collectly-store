@@ -38,19 +38,19 @@ export class ReturnItemDto {
 export class CreateReturnDto {
   @IsMongoId({ message: 'Đơn hàng không hợp lệ' }) orderId: string;
 
-  @IsIn(['refund', 'exchange'], {
-    message: 'Vui lòng chọn đổi hàng hoặc trả hàng hoàn tiền',
+  @IsIn(['refund'], {
+    message: 'Chỉ hỗ trợ trả hàng hoàn tiền',
   })
-  type: 'refund' | 'exchange';
+  type: 'refund';
 
   @IsArray()
-  @ArrayMinSize(1, { message: 'Vui lòng chọn sản phẩm cần đổi/trả' })
+  @ArrayMinSize(1, { message: 'Vui lòng chọn sản phẩm cần trả hàng' })
   @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => ReturnItemDto)
   items: ReturnItemDto[];
 
-  @IsIn(RETURN_REASONS, { message: 'Vui lòng chọn lý do đổi/trả.' })
+  @IsIn(RETURN_REASONS, { message: 'Vui lòng chọn lý do trả hàng.' })
   reason: string;
   @IsOptional() @IsString() @MaxLength(1000) description?: string;
 

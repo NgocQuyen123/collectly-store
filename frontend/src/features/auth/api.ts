@@ -11,9 +11,6 @@ export const login = (identifier: string, password: string) => {
 export const register = (input: RegisterInput) =>
   api<RegisterResult>("/auth/register", { method: "POST", body: JSON.stringify(input) });
 
-export const loginWithFacebook = (accessToken: string) =>
-  api<LoginResult>("/auth/facebook", { method: "POST", body: JSON.stringify({ accessToken }) });
-
 export const loginWithGoogle = (credential: string) =>
   api<LoginResult>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
 

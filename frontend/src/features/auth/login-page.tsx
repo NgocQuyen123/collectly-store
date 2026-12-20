@@ -4,9 +4,7 @@ import Link from "next/link";
 import { ErrorMessage, SuccessMessage } from "@/components/feedback";
 import { AuthCard } from "./components/auth-card";
 import { GoogleButton } from "./components/google-button";
-import { FacebookButton } from "./components/facebook-button";
 import { TwoFactorForm } from "./components/two-factor-form";
-import { useFacebookLogin } from "./hooks/useFacebookLogin";
 import { useGoogleLogin } from "./hooks/useGoogleLogin";
 import { useLoginForm } from "./hooks/useLoginForm";
 import { useTwoFactorStep } from "./hooks/useTwoFactorStep";
@@ -16,7 +14,6 @@ export function LoginPage() {
   const twoFactor = useTwoFactorStep();
   const form = useLoginForm(false, twoFactor.start);
   const google = useGoogleLogin(twoFactor.start);
-  const facebook = useFacebookLogin(twoFactor.start);
 
   if (twoFactor.challenge)
     return (
@@ -81,12 +78,6 @@ export function LoginPage() {
         </button>
         <GoogleButton onCredential={(credential) => void google.handleCredential(credential)} />
         {google.error && <ErrorMessage>{google.error}</ErrorMessage>}
-        <FacebookButton
-          busy={facebook.busy}
-          onToken={(token) => void facebook.handleToken(token)}
-          onError={facebook.setError}
-        />
-        {facebook.error && <ErrorMessage>{facebook.error}</ErrorMessage>}
       </form>
     </AuthCard>
   );

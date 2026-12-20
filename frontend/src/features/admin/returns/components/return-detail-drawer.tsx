@@ -17,7 +17,7 @@ type Props = {
   onReceive: () => void;
 };
 
-/** Chi tiết yêu cầu đổi/trả: sản phẩm, lý do, ảnh, tài khoản hoàn tiền, lịch sử + thao tác theo trạng thái. */
+/** Chi tiết yêu cầu trả hàng: sản phẩm, lý do, ảnh, tài khoản hoàn tiền, lịch sử + thao tác theo trạng thái. */
 export function ReturnDetailDrawer({ request, busy, onClose, onApprove, onReject, onReceive }: Props) {
   return (
     <SlideOver

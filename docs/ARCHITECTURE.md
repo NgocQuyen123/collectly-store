@@ -55,14 +55,14 @@ backend/src/
 
 | Module       | Trách nhiệm                                    | Collection sở hữu          |
 | ------------ | ---------------------------------------------- | -------------------------- |
-| `auth`       | Đăng ký + xác thực email, đăng nhập (Google/Facebook), quên/đổi mật khẩu; xác thực 2 lớp qua email cho admin/nhân viên (`staff-two-factor.service.ts`, `POST /auth/login/verify-code`, `/auth/login/resend-code`) | `email_verifications`, `login_challenges` |
+| `auth`       | Đăng ký + xác thực email, đăng nhập (Google), quên/đổi mật khẩu; xác thực 2 lớp qua email cho admin/nhân viên (`staff-two-factor.service.ts`, `POST /auth/login/verify-code`, `/auth/login/resend-code`) | `email_verifications`, `login_challenges` |
 | `users`      | Hồ sơ, sổ địa chỉ; admin: khách hàng (khoá/mở), nhân viên + phân quyền, sửa thông tin + đặt lại mật khẩu nhân viên | `users`  |
 | `settings`   | Cài đặt chung (`GET/PUT /admin/settings`, chỉ admin): ngưỡng + cảnh báo sắp hết hàng, phút giữ đơn chờ chuyển khoản, bật xác thực 2 lớp. `StoreSettingsService.get()` có cache 30 giây, export cho module khác | `store_settings` |
 | `categories` | CRUD danh mục 2 cấp, ảnh danh mục              | `categories`               |
 | `brands`     | CRUD thương hiệu, logo                         | `brands`                   |
 | `products`   | CRUD sản phẩm, biến thể, thông số, tìm kiếm/lọc/gợi ý, sản phẩm liên quan; admin (`product-admin.service.ts`): danh sách phân trang + lọc tồn kho, thao tác hàng loạt, nhân bản, tìm phiên bản theo tên/SKU | `products` |
 | `catalog`    | Xoá danh mục/thương hiệu/sản phẩm có kiểm ràng buộc, xoá hàng loạt; xuất/nhập Excel sản phẩm (`catalog-transfer.service.ts`, `product-sheet.ts`: cập nhật giá, tồn kho, giá vốn theo SKU) | — |
-| `inventory`  | Trừ/hoàn kho nguyên tử, điều chỉnh kho, nhật ký kho, cảnh báo sắp hết hàng (thông báo nhân viên); giá vốn bình quân gia quyền (`inventory-cost.service.ts`, `cost.ts`) | `inventory_logs`, `inventory_costs` |
+| `inventory`  | Trừ/hoàn kho nguyên tử, điều chỉnh kho, nhật ký kho, cảnh báo sắp hết hàng (thông báo + email nhân viên khi vừa xuống tới ngưỡng / về 0; job `low-stock-digest.service.ts` gửi bản tóm tắt tồn kho thấp mỗi 24 giờ); giá vốn bình quân gia quyền (`inventory-cost.service.ts`, `cost.ts`) | `inventory_logs`, `inventory_costs`, `inventory_alert_states` |
 | `purchasing` | Nhà cung cấp, phiếu nhập kho (`/admin/suppliers`, `/admin/stock-receipts`, quyền `inventory`): nhập hàng cộng kho qua `InventoryService` và cập nhật giá vốn | `suppliers`, `stock_receipts` |
 | `media`      | `POST /media/images` — upload ảnh của khách (review, chat, đổi trả); thư viện ảnh admin `GET/POST/DELETE /admin/media` (liệt kê ảnh Cloudinary theo thư mục, tải vào `collectly-store/library`, chỉ admin được xoá) | — (đọc thẳng Cloudinary) |
 | `locations`  | Tra cứu Tỉnh/TP, Phường/Xã (ViettelPost)       | — (cache bộ nhớ)           |
@@ -83,6 +83,7 @@ backend/src/
 | `store-shelves` | Kệ sản phẩm trang Cửa Hàng (admin chọn sản phẩm, thẻ quảng bá nhúng với `position`, thứ tự, ẩn hiện) + 3 section cố định của trang danh mục (`category-sections.ts` / `category-store.service.ts`: tất cả, mới nhất, nổi bật = sản phẩm `isFeatured`), gọi `ProductsService`, `CategoriesService` | `store_shelves` |
 | `campaigns`  | Chiến dịch thông báo khuyến mãi (hẹn giờ, web/email) | `campaigns`          |
 | `reports`    | Dashboard (gồm lãi gộp theo giá vốn), thống kê, xuất Excel/CSV; xuất Excel khách hàng `GET /admin/customer-export` (quyền `customers`) | — (đọc qua service export) |
+| `nav-badges` | `GET /admin/nav-badges` (mọi nhân viên): số việc cần xử lý cho huy hiệu đỏ ở menu quản trị — đơn chờ xử lý, trả hàng chờ duyệt, tồn kho sắp hết, chat chưa đọc, đánh giá chưa phản hồi, giao dịch SePay chưa khớp, hoàn tiền chờ chuyển, COD chưa đối soát. Chỉ đếm mục mà tài khoản có quyền; mỗi mục lấy từ method `count…()` của module sở hữu dữ liệu | — |
 | `audit`      | Nhật ký thao tác admin/nhân viên (interceptor) | `activity_logs`            |
 
 Module `orders` là mẫu "service chia theo use case":
@@ -122,6 +123,7 @@ purchasing ──► products, inventory (cộng kho + giá vốn khi nhập hà
 auth ──► users, settings (bật xác thực 2 lớp)
 store-shelves ──► products (findActiveByIds / findByIds / findActiveInCategories), categories (findByIdOrNull / findAll)
 settings ──► users (chỉ để PermissionsGuard) — settings không gọi module nghiệp vụ nào khác
+nav-badges ──► orders, returns, inventory, chat, reviews, payments, refunds, users (chỉ đọc, gọi các method count)
 mọi module có route bảo vệ ──► users (PermissionsGuard cần UsersService)
 ```
 
@@ -255,7 +257,7 @@ Mẫu tham khảo đúng kiến trúc:
 
 `components/invoice-sheet.tsx` (hóa đơn bán hàng) dùng chung cho `orders` và `admin/invoices`. Trang admin cần tham số thì dùng query (`/admin/orders/invoice?id=`), không dùng route động vì `AdminShell` không prerender được với `[id]`.
 
-UI dùng chung toàn site (trang khách) ở `components/`: `site-header`, `site-footer`, `feedback` (`ErrorMessage`, `LoadingMessage`), `empty-state`, `page-heading`.
+UI dùng chung toàn site (trang khách) ở `components/`: `site-header`, `site-footer`, `feedback` (`ErrorMessage`, `LoadingMessage`), `empty-state`, `page-heading`, `ui/file-field` (ô chọn tệp: nút rõ ràng + tên tệp đã chọn — không dùng `<input type="file">` trần ở trang khách).
 Trang ghép component của nhiều feature thì ghép ở `app/`, không để feature này import component của feature kia. Trang chủ (`features/home/home-page.tsx`) nằm trọn trong `home`: ô giới thiệu lấy từ banner (`home/api.ts`), chưa có banner thì dùng ô trưng bày tĩnh `showcase.ts`; băng chuyền cuối trang dùng slide tĩnh `gallery-showcase.ts` (ảnh trong `src/images`, chỉ dùng local).
 
 ### 3.2 Quy ước code frontend

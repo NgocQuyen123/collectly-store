@@ -40,7 +40,7 @@ export class ReturnSubmissionService {
     const order = await this.orders.findDeliveredForUser(userId, dto.orderId);
     if (!order)
       throw new NotFoundException(
-        'Chỉ gửi yêu cầu đổi/trả cho đơn đã giao thành công.',
+        'Chỉ gửi yêu cầu trả hàng cho đơn đã giao thành công.',
       );
     const deliveredAt = order.deliveredAt;
     if (
@@ -48,7 +48,7 @@ export class ReturnSubmissionService {
       Date.now() >= deliveredAt.getTime() + RETURN_WINDOW_DAYS * 86_400_000
     ) {
       throw new BadRequestException(
-        `Đã quá ${RETURN_WINDOW_DAYS} ngày kể từ khi nhận hàng, không thể đổi/trả.`,
+        `Đã quá ${RETURN_WINDOW_DAYS} ngày kể từ khi nhận hàng, không thể trả hàng.`,
       );
     }
     if (
@@ -61,7 +61,7 @@ export class ReturnSubmissionService {
       );
     }
     if (dto.reason === 'Lý do khác' && !dto.description?.trim())
-      throw new BadRequestException('Vui lòng mô tả lý do đổi/trả.');
+      throw new BadRequestException('Vui lòng mô tả lý do trả hàng.');
     if (
       dto.images?.length !== 1 ||
       !this.cloudinary.isReturnEvidence(dto.images[0], 'image') ||
@@ -77,7 +77,7 @@ export class ReturnSubmissionService {
       })
     ) {
       throw new ConflictException(
-        'Đơn hàng đã có yêu cầu đổi/trả đang xử lý hoặc đã hoàn tất.',
+        'Đơn hàng đã có yêu cầu trả hàng đang xử lý hoặc đã hoàn tất.',
       );
     }
 
@@ -85,7 +85,7 @@ export class ReturnSubmissionService {
     const items = dto.items.map((requested) => {
       const key = `${requested.productId}:${requested.sku}`;
       if (selected.has(key))
-        throw new BadRequestException('Sản phẩm đổi/trả bị chọn trùng.');
+        throw new BadRequestException('Sản phẩm trả hàng bị chọn trùng.');
       selected.add(key);
       const line = order.items.find(
         (item) =>
@@ -96,7 +96,7 @@ export class ReturnSubmissionService {
         throw new BadRequestException('Sản phẩm không thuộc đơn hàng.');
       if (requested.quantity > line.quantity)
         throw new BadRequestException(
-          `Số lượng đổi/trả của "${line.name}" vượt số đã mua.`,
+          `Số lượng trả hàng của "${line.name}" vượt số đã mua.`,
         );
       return {
         productId: line.productId,
@@ -145,13 +145,13 @@ export class ReturnSubmissionService {
       })
       .catch((error: unknown) => {
         if (isDuplicateKey(error))
-          throw new ConflictException('Đơn hàng đã có yêu cầu đổi/trả.');
+          throw new ConflictException('Đơn hàng đã có yêu cầu trả hàng.');
         throw error;
       });
     await this.notifications
       .notifyStaff({
         type: 'return',
-        title: 'Yêu cầu đổi/trả mới',
+        title: 'Yêu cầu trả hàng mới',
         body: `${order.code}: ${dto.reason}`,
         link: '/admin/returns',
       })

@@ -39,7 +39,7 @@ export function AdminToolbar({
           {(text || search) && (
             <button
               type="button"
-              className="cursor-pointer text-[12px] text-[#2271b1] hover:underline"
+              className="cursor-pointer text-[12px] text-[#2271b1] hover:text-[#0a4b78] hover:underline"
               onClick={() => {
                 setText("");
                 onSearch("");

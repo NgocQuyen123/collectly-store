@@ -16,7 +16,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { ready, user, can, logout } = useAdminGuard();
   const submenus = useSubmenus(pathname);
-  const badges = useNavBadges(can);
+  const badges = useNavBadges();
 
   if (!ready || !user) {
     return (

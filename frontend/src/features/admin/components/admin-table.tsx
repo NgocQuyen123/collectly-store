@@ -15,7 +15,15 @@ type AdminTableProps = {
 };
 
 /** Bảng danh sách kiểu WordPress (widefat striped) trong khung trắng viền xám. */
-export function AdminTable({ columns, loading, empty = "Không có dữ liệu.", rowCount, children, minWidth = 760, footer }: AdminTableProps) {
+export function AdminTable({
+  columns,
+  loading,
+  empty = "Không có dữ liệu.",
+  rowCount,
+  children,
+  minWidth = 760,
+  footer,
+}: AdminTableProps) {
   return (
     <div className="border border-[#c3c4c7] bg-white shadow-xs">
       <div className="overflow-x-auto">
@@ -31,7 +39,7 @@ export function AdminTable({ columns, loading, empty = "Không có dữ liệu."
           </thead>
           <tbody
             aria-busy={loading && rowCount > 0}
-            className={`[&>tr:nth-child(odd)]:bg-[#f6f7f7] [&>tr]:border-b [&>tr]:border-[#f0f0f1] transition-opacity ${
+            className={`[&>tr:nth-child(odd)]:bg-[#f6f7f7] [&>tr]:border-b [&>tr]:border-[#f0f0f1] [&>tr:hover]:bg-[#eef5fb] transition-opacity ${
               loading && rowCount > 0 ? "opacity-50" : ""
             }`}
           >

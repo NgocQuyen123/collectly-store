@@ -51,11 +51,6 @@ export class AdminOrdersController {
     return this.adminOrders.list(query);
   }
 
-  @Get('actionable-count')
-  actionableCount() {
-    return this.adminOrders.countActionable();
-  }
-
   @Get('manual/customers')
   searchCustomers(@Query() query: ManualSearchDto) {
     return this.manual.searchCustomers(query.search ?? '');

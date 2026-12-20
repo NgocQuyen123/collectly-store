@@ -19,6 +19,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { LocationsModule } from './locations/locations.module';
 import { MediaModule } from './media/media.module';
+import { NavBadgesModule } from './nav-badges/nav-badges.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -77,6 +78,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     PurchasingModule,
     MediaModule,
     AuditModule,
+    NavBadgesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

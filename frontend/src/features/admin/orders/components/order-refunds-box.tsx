@@ -32,7 +32,7 @@ export function OrderRefundsBox({
       footer={
         data && data.refundable > 0 ? (
           <button type="button" className={adminSecondaryButtonClassName} onClick={() => setOpen(true)}>
-            Hoàn tiền / hoàn một phần
+            {data.items.length ? "Hoàn thêm tiền" : "Hoàn tiền / hoàn một phần"}
           </button>
         ) : undefined
       }
@@ -46,6 +46,12 @@ export function OrderRefundsBox({
           <InfoRow label="Còn hoàn được">
             <strong>{money.format(data.refundable)}</strong>
           </InfoRow>
+          {data.refundable > 0 && data.items.length > 0 && (
+            <p className="mt-1 text-[12px] text-[#646970]">
+              Các khoản bên dưới đã được tính. Nút “Hoàn thêm tiền” chỉ dùng khi cần hoàn thêm một khoản khác (ví dụ bồi
+              thường), tối đa bằng số “Còn hoàn được”.
+            </p>
+          )}
           {data.items.length > 0 && (
             <ul className="mt-2 space-y-2 border-t border-[#f0f0f1] pt-2">
               {data.items.map((refund) => (

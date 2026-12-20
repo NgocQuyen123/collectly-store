@@ -41,7 +41,7 @@ export class ReturnHistoryEntry {
 const ReturnHistoryEntrySchema =
   SchemaFactory.createForClass(ReturnHistoryEntry);
 
-/** Yêu cầu đổi/trả hàng (UC19 khách gửi, UC31 admin xử lý). */
+/** Yêu cầu trả hàng (UC19 khách gửi, UC31 admin xử lý). Loại 'exchange' chỉ còn trong dữ liệu cũ: khách không còn gửi được. */
 @Schema({ timestamps: true, collection: 'return_requests', versionKey: false })
 export class ReturnRequest {
   @Prop({ type: MongooseSchema.Types.ObjectId, required: true, index: true })

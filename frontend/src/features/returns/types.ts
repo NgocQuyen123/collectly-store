@@ -1,6 +1,7 @@
 import type { RefundAccount } from "@/features/orders/types";
 
 export type ReturnStatus = "pending" | "approved" | "rejected" | "received" | "completed" | "cancelled";
+/** "exchange" (đổi sản phẩm) đã bỏ: chỉ còn trong dữ liệu cũ, khách không gửi được nữa. */
 export type ReturnType = "refund" | "exchange";
 
 export type ReturnItem = {
@@ -35,7 +36,7 @@ export type ReturnRequest = {
 
 export type ReturnInput = {
   orderId: string;
-  type: ReturnType;
+  type: "refund";
   items: { productId: string; sku: string; quantity: number }[];
   reason: string;
   description?: string;

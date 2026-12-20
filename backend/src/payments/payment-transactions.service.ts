@@ -95,6 +95,13 @@ export class PaymentTransactionsService {
     };
   }
 
+  /** Số giao dịch tiền vào chưa khớp đơn nào, chờ gán tay (huy hiệu ở menu quản trị). */
+  async countUnmatched() {
+    return this.logs
+      .countDocuments({ transferType: 'in', matchStatus: 'unmatched' })
+      .exec();
+  }
+
   /** Gán giao dịch chưa khớp vào một đơn rồi đối soát như webhook (UC32 4a). */
   async assign(id: string, dto: AssignTransactionDto, actorId: string) {
     if (!isValidObjectId(id))

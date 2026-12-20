@@ -16,7 +16,7 @@ const sentText = (email: string, expiresInSeconds: number) =>
 
 /**
  * Bước nhập mã khi đăng nhập tài khoản quản trị/nhân viên (bật "Xác thực 2 lớp" trong Cài đặt chung).
- * Dùng chung cho đăng nhập bằng mật khẩu, Google, Facebook. Nhập đủ 6 số thì tự gửi.
+ * Dùng chung cho đăng nhập bằng mật khẩu và Google. Nhập đủ 6 số thì tự gửi.
  */
 export function useTwoFactorStep() {
   const onSession = useSaveSession();

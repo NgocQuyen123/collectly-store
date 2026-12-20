@@ -15,6 +15,7 @@ import {
   RefundBankAccountDto,
   RefundQueryDto,
 } from './dto/refund.dto';
+import { buildRefundQrUrl, refundTransferContent } from './refund-qr';
 import {
   Refund,
   RefundDocument,
@@ -114,6 +115,11 @@ export class RefundsService {
       .lean();
   }
 
+  /** Số khoản hoàn tiền đang chờ chuyển cho khách (huy hiệu ở menu quản trị). */
+  async countPending() {
+    return this.refunds.countDocuments({ status: 'pending' }).exec();
+  }
+
   async list(query: RefundQueryDto) {
     const { page, limit, skip } = parsePagination(query.page, 20, 50, 20);
     const filter: Record<string, unknown> = {};
@@ -134,7 +140,20 @@ export class RefundsService {
       ]),
     ]);
     return {
-      data,
+      // Khoản đang chờ chuyển kèm QR điền sẵn để nhân viên quét, không phải gõ tay.
+      data: data.map((refund) =>
+        refund.status === 'pending'
+          ? {
+              ...refund,
+              transferContent: refundTransferContent(refund.orderCode),
+              qrUrl: buildRefundQrUrl(
+                refund.bankAccount,
+                refund.amount,
+                refund.orderCode,
+              ),
+            }
+          : refund,
+      ),
       total,
       page,
       limit,

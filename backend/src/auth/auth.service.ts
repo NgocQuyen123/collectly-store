@@ -16,7 +16,6 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResendLoginCodeDto, VerifyLoginCodeDto } from './dto/two-factor.dto';
-import { FacebookIdentityClient } from './facebook-identity.client';
 import { EmailVerificationService } from './email-verification.service';
 import { GoogleIdentityClient } from './google-identity.client';
 import { StaffTwoFactorService } from './staff-two-factor.service';
@@ -41,7 +40,6 @@ export class AuthService {
     private readonly verification: EmailVerificationService,
     private readonly google: GoogleIdentityClient,
     private readonly config: ConfigService,
-    private readonly facebook: FacebookIdentityClient,
     private readonly twoFactor: StaffTwoFactorService,
   ) {}
 
@@ -153,25 +151,7 @@ export class AuthService {
     );
   }
 
-  /** Đăng nhập/đăng ký bằng Facebook: server tự kiểm tra token với Graph API. */
-  async loginWithFacebook(accessToken: string) {
-    const appId = this.config.get<string>('FACEBOOK_APP_ID');
-    const appSecret = this.config.get<string>('FACEBOOK_APP_SECRET');
-    if (!appId || !appSecret)
-      throw new BadRequestException('Đăng nhập Facebook chưa được cấu hình');
-    const profile = await this.facebook.verify(accessToken, appId, appSecret);
-    if (!profile.email)
-      throw new BadRequestException(
-        'Tài khoản Facebook không cung cấp email. Hãy cấp quyền email hoặc đăng ký bằng email.',
-      );
-    const email = profile.email.trim().toLowerCase();
-    return this.loginWithVerifiedEmail(
-      email,
-      profile.name?.trim() || email.split('@')[0],
-    );
-  }
-
-  /** Email đã được nhà cung cấp (Google/Facebook) xác minh: tìm hoặc tạo tài khoản rồi cấp phiên. */
+  /** Email đã được Google xác minh: tìm hoặc tạo tài khoản rồi cấp phiên. */
   private async loginWithVerifiedEmail(rawEmail: string, name: string) {
     const email = rawEmail.trim().toLowerCase();
     let user = await this.users.findByEmail(email);

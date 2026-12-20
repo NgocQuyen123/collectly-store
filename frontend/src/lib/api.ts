@@ -80,9 +80,12 @@ export const api = <T>(path: string, init: ApiOptions = {}) => requestApi<T>(API
 /** Authenticated requests for creating online payments through the public backend tunnel. */
 export const paymentApi = <T>(path: string, init: ApiOptions = {}) => requestApi<T>(PAYMENT_API_URL, path, init, true);
 
-/** Public payment status polling; omitting auth avoids an unnecessary CORS preflight. */
-export const publicPaymentApi = <T>(path: string, init: ApiOptions = {}) =>
-  requestApi<T>(PAYMENT_API_URL, path, init, false);
+/**
+ * Public payment status polling (no auth, so no CORS preflight). Deliberately uses the ordinary API URL, not the
+ * payment tunnel: a free ngrok tunnel answers header-less browser GETs with an HTML warning page, which made the
+ * poll fail silently and the customer never saw "paid". The tunnel is only needed for SePay's inbound webhook.
+ */
+export const publicPaymentApi = <T>(path: string, init: ApiOptions = {}) => requestApi<T>(API_URL, path, init, false);
 
 /** Upload một file qua multipart/form-data (field `file`). */
 export function uploadFile<T>(path: string, file: File, fallbackError?: string) {

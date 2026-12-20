@@ -18,7 +18,8 @@ export type AdminIconName =
   | "settings";
 
 /** Huy hiệu số hiện cạnh mục menu (lấy từ `useNavBadges`). */
-export type AdminBadgeKey = "orders" | "chat";
+export type AdminBadgeKey =
+  "orders" | "returns" | "inventory" | "chat" | "reviews" | "transactions" | "refunds" | "cod";
 
 type NavItem = { label: string; href: string; permission: RequiredPermission; badge?: AdminBadgeKey };
 
@@ -47,7 +48,7 @@ export const adminNavigation: AdminNavEntry[] = [
     pathPrefixes: ["/admin/orders", "/admin/returns"],
     items: [
       { label: "Tất cả đơn hàng", href: "/admin/orders", permission: "orders", badge: "orders" },
-      { label: "Trả hàng / hoàn tiền", href: "/admin/returns", permission: "returns" },
+      { label: "Trả hàng / hoàn tiền", href: "/admin/returns", permission: "returns", badge: "returns" },
       { label: "Hóa đơn", href: "/admin/orders/invoices", permission: "orders" },
     ],
   },
@@ -70,7 +71,7 @@ export const adminNavigation: AdminNavEntry[] = [
     icon: "inventory",
     pathPrefixes: ["/admin/inventory", "/admin/stock-receipts", "/admin/suppliers"],
     items: [
-      { label: "Tồn kho", href: "/admin/inventory", permission: "inventory" },
+      { label: "Tồn kho", href: "/admin/inventory", permission: "inventory", badge: "inventory" },
       { label: "Nhập hàng", href: "/admin/stock-receipts", permission: "inventory" },
       { label: "Nhà cung cấp", href: "/admin/suppliers", permission: "inventory" },
     ],
@@ -84,7 +85,7 @@ export const adminNavigation: AdminNavEntry[] = [
     items: [
       { label: "Khách hàng", href: "/admin/customers", permission: "customers" },
       { label: "Chat hỗ trợ", href: "/admin/chat", permission: "chat", badge: "chat" },
-      { label: "Đánh giá", href: "/admin/reviews", permission: "reviews" },
+      { label: "Đánh giá", href: "/admin/reviews", permission: "reviews", badge: "reviews" },
     ],
   },
   {
@@ -92,11 +93,7 @@ export const adminNavigation: AdminNavEntry[] = [
     key: "marketing",
     label: "Marketing",
     icon: "marketing",
-    pathPrefixes: [
-      "/admin/banners",
-      "/admin/store-shelves",
-      "/admin/shipping/rules",
-    ],
+    pathPrefixes: ["/admin/banners", "/admin/store-shelves", "/admin/shipping/rules"],
     items: [
       { label: "Miễn phí vận chuyển", href: "/admin/shipping/rules", permission: "marketing" },
       { label: "Banner", href: "/admin/banners", permission: "marketing" },
@@ -110,9 +107,9 @@ export const adminNavigation: AdminNavEntry[] = [
     icon: "payments",
     pathPrefixes: ["/admin/transactions", "/admin/refunds", "/admin/cod"],
     items: [
-      { label: "Giao dịch SePay", href: "/admin/transactions", permission: "payments" },
-      { label: "Hoàn tiền", href: "/admin/refunds", permission: "payments" },
-      { label: "Đối soát COD", href: "/admin/cod", permission: "payments" },
+      { label: "Giao dịch SePay", href: "/admin/transactions", permission: "payments", badge: "transactions" },
+      { label: "Hoàn tiền", href: "/admin/refunds", permission: "payments", badge: "refunds" },
+      { label: "Đối soát COD", href: "/admin/cod", permission: "payments", badge: "cod" },
     ],
   },
   { kind: "link", label: "Báo cáo", href: "/admin/reports", icon: "reports", permission: "reports" },

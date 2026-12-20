@@ -63,12 +63,17 @@ export class ReturnsService {
     await this.notifications
       .notifyStaff({
         type: 'return',
-        title: 'Khách rút yêu cầu đổi/trả',
+        title: 'Khách rút yêu cầu trả hàng',
         body: updated.orderCode,
         link: '/admin/returns',
       })
       .catch(() => undefined);
     return updated;
+  }
+
+  /** Số yêu cầu trả hàng đang chờ duyệt (huy hiệu ở menu quản trị). */
+  async countPending() {
+    return this.returns.countDocuments({ status: 'pending' }).exec();
   }
 
   async list(query: ReturnsQueryDto) {
@@ -124,8 +129,8 @@ export class ReturnsService {
     await this.notifyCustomer(
       updated,
       dto.approve
-        ? 'Yêu cầu đổi/trả đã được duyệt'
-        : 'Yêu cầu đổi/trả bị từ chối',
+        ? 'Yêu cầu trả hàng đã được duyệt'
+        : 'Yêu cầu trả hàng bị từ chối',
       dto.approve
         ? `Vui lòng gửi sản phẩm của đơn ${updated.orderCode} về cửa hàng. ${dto.note ?? ''}`.trim()
         : `Lý do: ${dto.note}`,
@@ -160,7 +165,7 @@ export class ReturnsService {
         })),
         received.orderCode,
         'return',
-        'Nhận hàng đổi/trả',
+        'Nhận hàng trả về',
       );
     }
     const completed = await this.transition(
@@ -174,7 +179,7 @@ export class ReturnsService {
     );
     await this.notifyCustomer(
       completed,
-      'Cửa hàng đã nhận hàng đổi/trả',
+      'Cửa hàng đã nhận hàng trả về',
       completed.type === 'refund'
         ? `Tiền hoàn cho đơn ${completed.orderCode} sẽ được chuyển trong 3–5 ngày làm việc.`
         : `Sản phẩm đổi cho đơn ${completed.orderCode} sẽ được gửi tới bạn sớm.`,

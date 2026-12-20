@@ -62,6 +62,12 @@ export class InventoryService {
     };
   }
 
+  /** Số phiên bản đang sắp hết hoặc hết hàng theo ngưỡng cài đặt (huy hiệu ở menu quản trị). */
+  async countLowStock() {
+    const { lowStockThreshold } = await this.settings.get();
+    return this.stock.countLowStock(lowStockThreshold);
+  }
+
   /** Nhập hàng / điều chỉnh tồn kho (UC26). */
   async adjust(dto: AdjustStockDto, actorId: string) {
     if (dto.type === 'import' && dto.quantity < 0)

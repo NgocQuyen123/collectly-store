@@ -10,7 +10,7 @@ import { UserAvatar } from "./components/user-avatar";
 export const ACCOUNT_LINKS = [
   { href: "/tai-khoan", label: "Thông tin cá nhân" },
   { href: "/tai-khoan/don-hang", label: "Đơn hàng của tôi" },
-  { href: "/tai-khoan/doi-tra", label: "Đổi / trả hàng" },
+  { href: "/tai-khoan/doi-tra", label: "Trả hàng" },
   { href: "/tai-khoan/hoan-tien", label: "Hoàn tiền" },
   { href: "/tai-khoan/yeu-thich", label: "Yêu thích" },
   { href: "/tai-khoan/da-xem", label: "Đã xem gần đây" },

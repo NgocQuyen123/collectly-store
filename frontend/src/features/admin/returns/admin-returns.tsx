@@ -25,13 +25,13 @@ const STATUS_TONE: Record<ReturnStatus, BadgeTone> = {
 };
 
 const REJECT_REASONS = [
-  "Quá thời hạn đổi/trả",
+  "Quá thời hạn trả hàng",
   "Sản phẩm không còn nguyên vẹn / thiếu phụ kiện",
   "Lỗi do người dùng",
   "Thông tin / hình ảnh không đủ chứng minh",
 ];
 
-/** Đổi / trả hàng (UC29). */
+/** Trả hàng / hoàn tiền (UC29). */
 export function AdminReturns() {
   const { list, action, selected, dialog, select, openDialog, approve, reject, receive } = useAdminReturns();
   const page = list.data;
@@ -57,7 +57,7 @@ export function AdminReturns() {
       <AdminTable
         loading={list.loading}
         rowCount={page?.data.length ?? 0}
-        empty="Không có yêu cầu đổi/trả."
+        empty="Không có yêu cầu trả hàng."
         columns={[{ label: "Đơn hàng" }, { label: "Loại" }, { label: "Sản phẩm" }, { label: "Lý do" }, { label: "Trạng thái" }, { label: "Ngày gửi" }]}
         footer={<Pagination page={list.page} pageSize={page?.limit ?? 20} total={page?.total ?? 0} unit="yêu cầu" onPageChange={list.setPage} />}
       >
@@ -101,7 +101,7 @@ export function AdminReturns() {
       )}
       {selected && dialog === "reject" && (
         <PromptModal
-          title="Từ chối yêu cầu đổi/trả"
+          title="Từ chối yêu cầu trả hàng"
           options={REJECT_REASONS}
           required
           danger

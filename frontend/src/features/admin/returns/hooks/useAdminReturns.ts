@@ -8,7 +8,7 @@ import { getReturns, receiveReturn, reviewReturn } from "../api";
 
 type Dialog = "reject" | "receive" | null;
 
-/** Danh sách yêu cầu đổi/trả + thao tác duyệt / từ chối / nhận hàng. */
+/** Danh sách yêu cầu trả hàng + thao tác duyệt / từ chối / nhận hàng. */
 export function useAdminReturns() {
   const list = useAdminList("returns", { status: "pending", search: "" }, getReturns);
   const action = useAdminAction();
