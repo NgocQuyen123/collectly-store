@@ -11,7 +11,8 @@ type VariantItemProps = {
   productName: string;
   onChange: (variant: VariantFormItem) => void;
   onDuplicate: () => void;
-  onRemove: () => void;
+  /** Không truyền = không xoá được (sản phẩm cần ít nhất 1 biến thể). */
+  onRemove?: () => void;
 };
 
 /** Một biến thể: header thu gọn + thân gồm giá/kho, màu, thông số, ảnh. */
@@ -34,7 +35,13 @@ export function VariantItem({ index, variant, productName, onChange, onDuplicate
 
       {isExpanded && (
         <div className="space-y-4 border-t border-[#dcdcde] bg-white p-4 text-[13px]">
-          <VariantPricingFields sku={variant.sku} price={variant.price} stock={variant.stock} onChange={patch} />
+          <VariantPricingFields
+            sku={variant.sku}
+            price={variant.price}
+            compareAtPrice={variant.compareAtPrice}
+            stock={variant.stock}
+            onChange={patch}
+          />
 
           <div className="grid gap-4 border-t border-[#f0f0f1] pt-2 lg:grid-cols-2">
             <VariantColorFields name={variant.color.name} hex={variant.color.hex} onChange={patchColor} />

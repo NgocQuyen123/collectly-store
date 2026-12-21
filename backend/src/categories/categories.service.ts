@@ -62,10 +62,29 @@ export class CategoriesService {
     }
   }
 
+  /** Xoá thẳng; kiểm tra danh mục con/sản phẩm do `CatalogDeletionService` làm trước. */
   async remove(id: string) {
     const category = await this.categories.findByIdAndDelete(id);
     if (!category) throw new NotFoundException('Không tìm thấy danh mục');
     return { deleted: true };
+  }
+
+  hasChildren(id: string) {
+    return this.categories.exists({ parentId: id }).then(Boolean);
+  }
+
+  /** ID của danh mục và toàn bộ danh mục con cháu (cây nhiều cấp, UC08/UC24). */
+  async findDescendantIds(id: string) {
+    if (!isValidObjectId(id)) return [];
+    const all = await this.categories.find({}, { parentId: 1 }).lean();
+    const result = [id];
+    for (let index = 0; index < result.length; index += 1) {
+      for (const category of all) {
+        if (category.parentId?.toString() === result[index])
+          result.push(category._id.toString());
+      }
+    }
+    return result;
   }
 
   private handleWriteError(error: unknown): never {

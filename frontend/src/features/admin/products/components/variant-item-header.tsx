@@ -7,7 +7,7 @@ type VariantItemHeaderProps = {
   isExpanded: boolean;
   onToggle: () => void;
   onDuplicate: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 };
 
 /** Dòng tóm tắt biến thể (ảnh/màu, SKU, giá, kho) + thao tác Nhân bản / Xóa / thu gọn. */
@@ -59,8 +59,9 @@ export function VariantItemHeader({
         <button
           type="button"
           onClick={onRemove}
-          className="cursor-pointer text-[12px] text-[#b32d2e] hover:underline"
-          title="Xóa biến thể này"
+          disabled={!onRemove}
+          className="cursor-pointer text-[12px] text-[#b32d2e] hover:underline disabled:cursor-not-allowed disabled:text-[#a7aaad] disabled:no-underline"
+          title={onRemove ? "Xóa biến thể này" : "Sản phẩm cần có ít nhất 1 biến thể"}
         >
           Xóa
         </button>

@@ -10,7 +10,7 @@ interface CategoryTreeProps {
   onSelectCategory: (id: string) => void;
 }
 
-/** Hộp chọn danh mục dạng cây; chỉ danh mục con được chọn. */
+/** Hộp chọn danh mục dạng cây; chọn được cả danh mục gốc lẫn danh mục con. */
 export function CategoryTree({ categories, selectedCategoryId, onSelectCategory }: CategoryTreeProps) {
   const { parents, childrenByParent, orphans } = groupCategories(categories);
 
@@ -25,14 +25,13 @@ export function CategoryTree({ categories, selectedCategoryId, onSelectCategory 
               const children = childrenByParent.get(parent._id) ?? [];
               return (
                 <li key={parent._id} className="space-y-1.5">
-                  <div className="flex items-center gap-2 font-medium text-[#1d2327]">
-                    <FolderIcon />
-                    <span>{parent.name}</span>
-                    <span className="text-[11px] font-normal text-[#8c8f94]">(Gốc)</span>
-                  </div>
-                  {children.length === 0 ? (
-                    <p className="pl-6 text-[11px] italic text-[#8c8f94]">Chưa có danh mục con</p>
-                  ) : (
+                  <CategoryRadio
+                    category={parent}
+                    selectedCategoryId={selectedCategoryId}
+                    onSelectCategory={onSelectCategory}
+                    root
+                  />
+                  {children.length > 0 && (
                     <ChildCategoryList
                       categories={children}
                       selectedCategoryId={selectedCategoryId}
@@ -57,7 +56,7 @@ export function CategoryTree({ categories, selectedCategoryId, onSelectCategory 
         </div>
       )}
       <p className="mt-2 text-[11px] text-[#50575e]">
-        💡 <span className="font-medium">Lưu ý:</span> Chỉ danh mục con mới được phép chọn.
+        💡 Chọn danh mục gốc nếu sản phẩm không thuộc danh mục con nào; sản phẩm vẫn hiện khi xem danh mục gốc.
       </p>
     </MetaBox>
   );
@@ -66,29 +65,45 @@ export function CategoryTree({ categories, selectedCategoryId, onSelectCategory 
 function ChildCategoryList({ categories, selectedCategoryId, onSelectCategory }: CategoryTreeProps) {
   return (
     <ul className="ml-2 space-y-1.5 border-l border-[#dcdcde] pl-6">
-      {categories.map((child) => {
-        const isSelected = selectedCategoryId === child._id;
-        return (
-          <li key={child._id}>
-            <label
-              className={`flex cursor-pointer items-center gap-2 py-0.5 text-[12.5px] transition-colors ${
-                isSelected ? "font-semibold text-[#2271b1]" : "text-[#2c3338] hover:text-[#2271b1]"
-              }`}
-            >
-              <input
-                type="radio"
-                name="product-category"
-                value={child._id}
-                checked={isSelected}
-                onChange={() => onSelectCategory(child._id)}
-                className="size-3.5 cursor-pointer border-[#8c8f94] text-[#2271b1] focus:ring-[#2271b1]"
-              />
-              <span>{child.name}</span>
-            </label>
-          </li>
-        );
-      })}
+      {categories.map((child) => (
+        <li key={child._id}>
+          <CategoryRadio category={child} selectedCategoryId={selectedCategoryId} onSelectCategory={onSelectCategory} />
+        </li>
+      ))}
     </ul>
+  );
+}
+
+function CategoryRadio({
+  category,
+  selectedCategoryId,
+  onSelectCategory,
+  root = false,
+}: {
+  category: Category;
+  selectedCategoryId: string;
+  onSelectCategory: (id: string) => void;
+  root?: boolean;
+}) {
+  const isSelected = selectedCategoryId === category._id;
+  return (
+    <label
+      className={`flex cursor-pointer items-center gap-2 py-0.5 transition-colors ${
+        root ? "text-[13px] font-medium" : "text-[12.5px]"
+      } ${isSelected ? "font-semibold text-[#2271b1]" : "text-[#2c3338] hover:text-[#2271b1]"}`}
+    >
+      <input
+        type="radio"
+        name="product-category"
+        value={category._id}
+        checked={isSelected}
+        onChange={() => onSelectCategory(category._id)}
+        className="size-3.5 cursor-pointer border-[#8c8f94] text-[#2271b1] focus:ring-[#2271b1]"
+      />
+      {root && <FolderIcon />}
+      <span>{category.name}</span>
+      {root && <span className="text-[11px] font-normal text-[#8c8f94]">(Gốc)</span>}
+    </label>
   );
 }
 

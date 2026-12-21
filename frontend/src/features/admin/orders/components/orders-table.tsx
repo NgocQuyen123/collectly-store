@@ -1,75 +1,99 @@
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatDateTime, money } from "@/lib/format";
-import type { AdminOrder } from "../../api";
-import { TableStateRow } from "../../components/table-state-row";
-import { orderStatusLabel } from "../order-labels";
-import { PaymentBadge } from "./payment-badge";
+import { AdminBadge } from "../../components/admin-badge";
+import { AdminTable, Td } from "../../components/admin-table";
+import { adminOrderPath } from "../api";
+import { METHOD_TEXT, PAYMENT_TEXT, PAYMENT_TONE } from "../order-labels";
+import { CHANNEL_TEXT, type AdminOrderRow } from "../types";
+import { OrderStatusSelect } from "./order-status-select";
 
-type OrdersTableProps = {
-  orders: AdminOrder[];
+type Props = {
+  orders: AdminOrderRow[];
   loading: boolean;
-  onSelect: (order: AdminOrder) => void;
+  selected: string[];
+  busy: boolean;
+  /** Đổi trạng thái một đơn ngay trên danh sách. */
+  onChangeStatus: (order: AdminOrderRow, target: string) => void;
+  onToggle: (id: string) => void;
+  onToggleAll: () => void;
+  footer: React.ReactNode;
 };
 
-const COLUMN_COUNT = 5;
-
-export function OrdersTable({ orders, loading, onSelect }: OrdersTableProps) {
+export function OrdersTable({ orders, loading, selected, busy, onChangeStatus, onToggle, onToggleAll, footer }: Props) {
+  const router = useRouter();
+  /** Bấm chỗ nào trên dòng cũng mở chi tiết; bỏ qua ô chọn, link và lúc đang bôi đen chữ. */
+  const openRow = (event: React.MouseEvent<HTMLTableRowElement>, id: string) => {
+    if ((event.target as HTMLElement).closest("a, button, input, select")) return;
+    if (window.getSelection()?.toString()) return;
+    router.push(adminOrderPath(id));
+  };
+  const allChecked = orders.length > 0 && orders.every((order) => selected.includes(order._id));
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[850px] border-collapse text-left text-[13px]">
-        <thead className="bg-[#f6f7f7] text-[#2c3338]">
-          <tr className="border-b border-[#c3c4c7]">
-            <th className="px-4 py-3 font-semibold">Mã đơn / Khách hàng</th>
-            <th className="px-4 py-3 font-semibold">Ngày tạo</th>
-            <th className="px-4 py-3 font-semibold">Trạng thái đơn</th>
-            <th className="px-4 py-3 font-semibold">Thanh toán</th>
-            <th className="px-4 py-3 text-right font-semibold">Tổng tiền</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? (
-            <TableStateRow colSpan={COLUMN_COUNT}>Đang tải đơn hàng…</TableStateRow>
-          ) : orders.length === 0 ? (
-            <TableStateRow colSpan={COLUMN_COUNT}>Chưa có đơn hàng phù hợp.</TableStateRow>
-          ) : (
-            orders.map((order, index) => (
-              <OrderRow key={order._id} order={order} striped={index % 2 === 1} onSelect={onSelect} />
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function OrderRow({
-  order,
-  striped,
-  onSelect,
-}: {
-  order: AdminOrder;
-  striped: boolean;
-  onSelect: (order: AdminOrder) => void;
-}) {
-  return (
-    <tr className={`border-b border-[#f0f0f1] hover:bg-[#f6f7f7] ${striped ? "bg-[#fcfcfc]" : ""}`}>
-      <td className="px-4 py-3">
-        <button
-          type="button"
-          onClick={() => onSelect(order)}
-          className="font-semibold text-[#2271b1] hover:text-[#135e96] hover:underline"
+    <AdminTable
+      loading={loading}
+      rowCount={orders.length}
+      empty="Chưa có đơn hàng phù hợp."
+      minWidth={980}
+      footer={footer}
+      columns={[
+        {
+          label: <input type="checkbox" aria-label="Chọn tất cả" checked={allChecked} onChange={onToggleAll} />,
+          className: "w-8",
+        },
+        { label: "Đơn hàng" },
+        { label: "Ngày đặt" },
+        { label: "Trạng thái" },
+        { label: "Thanh toán" },
+        { label: "Vận đơn" },
+        { label: "Tổng", className: "text-right" },
+      ]}
+    >
+      {orders.map((order) => (
+        <tr
+          key={order._id}
+          className="cursor-pointer hover:bg-[#f0f6fc]"
+          onClick={(event) => openRow(event, order._id)}
         >
-          {order.code || order._id}
-        </button>
-        <div className="mt-1 text-[#646970]">{order.shippingAddress?.receiver || "Khách hàng"}</div>
-        <div className="text-xs text-[#8c8f94]">{order.shippingAddress?.phone || "—"}</div>
-      </td>
-      <td className="px-4 py-3 text-[#50575e]">{formatDateTime(order.createdAt)}</td>
-      <td className="px-4 py-3 text-[#50575e]">{orderStatusLabel(order.status)}</td>
-      <td className="px-4 py-3">
-        <PaymentBadge status={order.paymentStatus} />
-        {order.manualReview && <div className="mt-1 text-xs font-medium text-[#b26200]">Cần kiểm tra</div>}
-      </td>
-      <td className="px-4 py-3 text-right font-semibold text-[#1d2327]">{money.format(order.totalPrice || 0)}</td>
-    </tr>
+          <Td>
+            <input
+              type="checkbox"
+              aria-label={`Chọn đơn ${order.code}`}
+              checked={selected.includes(order._id)}
+              onChange={() => onToggle(order._id)}
+            />
+          </Td>
+          <Td>
+            <Link className="font-semibold text-[#2271b1] hover:underline" href={adminOrderPath(order._id)}>
+              #{order.code ?? order._id.slice(-6)}
+            </Link>
+            <div className="text-[12px] text-[#50575e]">
+              {order.shippingAddress.receiver} · {order.shippingAddress.phone}
+            </div>
+            <div className="mt-0.5 flex flex-wrap gap-1">
+              {order.channel && order.channel !== "web" && (
+                <AdminBadge tone="blue">{CHANNEL_TEXT[order.channel]}</AdminBadge>
+              )}
+              {order.deliveryMethod === "pickup" && <AdminBadge>Nhận tại cửa hàng</AdminBadge>}
+              {order.manualReview && <AdminBadge tone="red">Cần đối soát</AdminBadge>}
+            </div>
+          </Td>
+          <Td className="whitespace-nowrap text-[#50575e]">{formatDateTime(order.createdAt)}</Td>
+          <Td>
+            <OrderStatusSelect order={order} busy={busy} onChange={(target) => onChangeStatus(order, target)} />
+          </Td>
+          <Td>
+            <div>{METHOD_TEXT[order.paymentMethod]}</div>
+            <AdminBadge tone={PAYMENT_TONE[order.paymentStatus]}>{PAYMENT_TEXT[order.paymentStatus]}</AdminBadge>
+          </Td>
+          <Td className="text-[12px]">
+            {order.deliveryMethod === "pickup"
+              ? "Không cần"
+              : (order.shipment?.trackingCode ?? (order.shipment?.exportStatus ? "Chờ cấp mã" : "—"))}
+          </Td>
+          <Td className="text-right font-semibold">{money.format(order.totalPrice)}</Td>
+        </tr>
+      ))}
+    </AdminTable>
   );
 }

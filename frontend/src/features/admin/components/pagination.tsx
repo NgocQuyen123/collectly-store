@@ -9,7 +9,7 @@ type PaginationProps = {
 };
 
 const buttonClassName =
-  "rounded border border-[#c3c4c7] bg-white px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50";
+  "cursor-pointer rounded border border-[#2271b1] bg-white px-3 py-1.5 text-[#2271b1] transition-colors enabled:hover:border-[#2271b1] enabled:hover:bg-[#dcebf7] enabled:hover:text-[#0a4b78] enabled:active:bg-[#c5dcf0] disabled:cursor-not-allowed disabled:border-[#c3c4c7] disabled:text-[#8c8f94]";
 
 /** Chân bảng: khoảng bản ghi đang xem và nút chuyển trang. */
 export function Pagination({ page, pageSize, total, unit, disabled = false, onPageChange }: PaginationProps) {

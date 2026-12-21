@@ -1,19 +1,16 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   Param,
   Patch,
   Post,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { AdminGuard } from '../common/auth/admin.guard';
-import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import { StaffAccess } from '../common/auth/permissions';
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -25,7 +22,7 @@ export class CategoriesController {
 
   @Post('upload')
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @StaffAccess('products')
   @UseInterceptors(FileInterceptor('file'))
   uploadImage(@UploadedFile() file?: Express.Multer.File) {
     return this.categories.uploadImage(file);
@@ -42,20 +39,14 @@ export class CategoriesController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @StaffAccess('products')
   create(@Body() dto: CreateCategoryDto) {
     return this.categories.create(dto);
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @StaffAccess('products')
   update(@Param('id') id: string, @Body() dto: UpdateCategoryDto) {
     return this.categories.update(id, dto);
-  }
-
-  @Delete(':id')
-  @UseGuards(JwtAuthGuard, AdminGuard)
-  remove(@Param('id') id: string) {
-    return this.categories.remove(id);
   }
 }

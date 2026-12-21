@@ -1,112 +1,142 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
-  Logger,
-  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import {
-  createHmac,
-  randomBytes,
-  randomInt,
-  scrypt as scryptCallback,
-  timingSafeEqual,
-} from 'node:crypto';
-import { promisify } from 'node:util';
+import { randomBytes } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { signToken } from '../common/auth/jwt';
+import { signToken, type UserRole } from '../common/auth/jwt';
+import { hashPassword, passwordMatches } from '../common/auth/password';
 import { UsersService } from '../users/users.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { VerifyResetOtpDto } from './dto/verify-reset-otp.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { CreateAccountDto } from './dto/create-account.dto';
-import { SmtpMailerService } from './smtp-mailer.service';
+import { ResendLoginCodeDto, VerifyLoginCodeDto } from './dto/two-factor.dto';
+import { EmailVerificationService } from './email-verification.service';
+import { GoogleIdentityClient } from './google-identity.client';
+import { StaffTwoFactorService } from './staff-two-factor.service';
 
-const scrypt = promisify(scryptCallback);
+const MAX_FAILED_LOGINS = 5;
+const LOGIN_LOCK_MS = 15 * 60_000;
 
+type SessionSource = {
+  id: string;
+  name: string;
+  email?: string;
+  role: UserRole;
+  permissions?: string[];
+  avatar?: string;
+};
+
+/** Đăng ký (UC01), đăng nhập (UC03), đăng nhập Google, đổi mật khẩu (UC06). */
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
     private readonly users: UsersService,
-    private readonly mailer: SmtpMailerService,
+    private readonly verification: EmailVerificationService,
+    private readonly google: GoogleIdentityClient,
     private readonly config: ConfigService,
+    private readonly twoFactor: StaffTwoFactorService,
   ) {}
 
-  private async hashPassword(password: string) {
-    const salt = randomBytes(16).toString('hex');
-    const key = (await scrypt(password, salt, 64)) as Buffer;
-    return `${salt}:${key.toString('hex')}`;
-  }
-
-  private async passwordMatches(password: string, stored: string) {
-    const [salt, hash] = stored.split(':');
-    if (!salt || !hash) return false;
-    const expected = Buffer.from(hash, 'hex');
-    const actual = (await scrypt(password, salt, expected.length)) as Buffer;
-    return (
-      expected.length === actual.length && timingSafeEqual(expected, actual)
-    );
-  }
-
+  /** Tạo tài khoản ở trạng thái chưa xác thực và gửi email xác thực (UC01 → UC02). */
   async register(dto: RegisterDto) {
-    const user = await this.createUser(dto, 'customer');
-    return this.session(user.id, user.name, user.email, user.role);
-  }
-
-  async createAccount(dto: CreateAccountDto) {
-    const user = await this.createUser(dto, dto.role ?? 'customer');
+    const email = dto.email.trim().toLowerCase();
+    if (await this.users.findByEmail(email))
+      throw new ConflictException('Email đã được sử dụng');
+    if (await this.users.phoneInUse(dto.phone))
+      throw new ConflictException('Số điện thoại đã được sử dụng');
+    const user = await this.users.create({
+      name: dto.name.trim(),
+      email,
+      phone: dto.phone.trim(),
+      passwordHash: await hashPassword(dto.password),
+      emailVerified: false,
+    });
+    const verificationEmailSent = await this.verification.issue(
+      user.id,
+      email,
+      user.name,
+    );
     return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      username: user.username,
-      role: user.role,
+      message: verificationEmailSent
+        ? 'Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.'
+        : 'Tài khoản đã được tạo nhưng chưa gửi được email xác thực. Vui lòng đến trang đăng nhập để gửi lại sau ít phút.',
+      email,
+      verificationEmailSent,
     };
   }
 
-  /** Kiểm tra định danh, băm mật khẩu và tạo user với quyền được chỉ định. */
-  private async createUser(dto: RegisterDto, role: 'customer' | 'admin') {
+  async login(dto: LoginDto) {
     const username = dto.username?.trim().toLowerCase();
     const email = dto.email?.trim().toLowerCase();
     if (Boolean(username) === Boolean(email))
       throw new BadRequestException('Vui lòng nhập username hoặc email');
-    if (username && (await this.users.findByUsername(username)))
-      throw new ConflictException('Username đã được sử dụng');
-    if (email && (await this.users.findByEmail(email)))
-      throw new ConflictException('Email đã được sử dụng');
-    const name = dto.name?.trim() || username || email!.split('@')[0];
-    return this.users.createAccount({
-      name,
-      username,
-      email,
-      passwordHash: await this.hashPassword(dto.password),
-      role,
-    });
+    const user = await this.users.findForLogin({ email, username });
+    const invalid = new UnauthorizedException('Thông tin đăng nhập không đúng');
+    if (!user) throw invalid;
+
+    if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
+      throw new HttpException(
+        'Bạn đã nhập sai quá 5 lần. Vui lòng thử lại sau 15 phút.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    if (!(await passwordMatches(dto.password, user.passwordHash))) {
+      const reachedLimit =
+        (user.failedLoginAttempts ?? 0) + 1 >= MAX_FAILED_LOGINS;
+      await this.users.recordFailedLogin(
+        user.id,
+        reachedLimit ? new Date(Date.now() + LOGIN_LOCK_MS) : undefined,
+      );
+      throw invalid;
+    }
+    if (user.status === 'locked') {
+      throw new ForbiddenException(
+        `Tài khoản đã bị khóa${user.lockReason ? `: ${user.lockReason}` : ''}.`,
+      );
+    }
+    if (user.emailVerified === false) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'EMAIL_NOT_VERIFIED',
+        message:
+          'Tài khoản chưa xác thực email. Vui lòng kiểm tra hộp thư hoặc gửi lại email xác thực.',
+      });
+    }
+    await this.users.resetFailedLogins(user.id);
+    return this.finishLogin({ ...user.toObject(), id: user.id });
   }
 
-  async registerWithGoogle(credential: string) {
+  /** Bước 2 của đăng nhập quản trị: đúng mã email mới cấp phiên. */
+  async verifyLoginCode(dto: VerifyLoginCodeDto) {
+    const userId = await this.twoFactor.verify(dto.challengeId, dto.code);
+    const user = await this.users.findById(userId);
+    if (user.status === 'locked')
+      throw new ForbiddenException('Tài khoản đã bị khóa.');
+    return this.session({ ...user, id: userId });
+  }
+
+  resendLoginCode(dto: ResendLoginCodeDto) {
+    return this.twoFactor.resend(dto.challengeId);
+  }
+
+  /** Tài khoản quản trị khi bật xác thực 2 lớp → trả challenge thay vì phiên đăng nhập. */
+  private async finishLogin(user: SessionSource) {
+    const challenge = await this.twoFactor.challengeIfRequired(user);
+    return challenge ?? this.session(user);
+  }
+
+  /** Đăng nhập/đăng ký bằng Google (UC03 1a): email Google đã được xác thực. */
+  async loginWithGoogle(credential: string) {
     const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
     if (!clientId)
-      throw new BadRequestException('Google đăng ký chưa được cấu hình');
-    if (!credential) throw new BadRequestException('Thiếu thông tin Google');
-
-    const response = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
-    );
-    if (!response.ok)
-      throw new UnauthorizedException('Thông tin Google không hợp lệ');
-    const claims = (await response.json()) as {
-      aud?: string;
-      sub?: string;
-      email?: string;
-      email_verified?: string;
-      name?: string;
-    };
+      throw new BadRequestException('Đăng nhập Google chưa được cấu hình');
+    const claims = await this.google.verify(credential);
     if (
       claims.aud !== clientId ||
       !claims.sub ||
@@ -115,153 +145,54 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Không thể xác minh tài khoản Google');
     }
+    return this.loginWithVerifiedEmail(
+      claims.email,
+      claims.name?.trim() || claims.email.split('@')[0],
+    );
+  }
 
-    let user = await this.users.findByEmail(claims.email);
+  /** Email đã được Google xác minh: tìm hoặc tạo tài khoản rồi cấp phiên. */
+  private async loginWithVerifiedEmail(rawEmail: string, name: string) {
+    const email = rawEmail.trim().toLowerCase();
+    let user = await this.users.findByEmail(email);
     if (!user) {
       user = await this.users.create({
-        name: claims.name?.trim() || claims.email.split('@')[0],
-        email: claims.email,
-        passwordHash: await this.hashPassword(randomBytes(32).toString('hex')),
+        name,
+        email,
+        passwordHash: await hashPassword(randomBytes(32).toString('hex')),
+        emailVerified: true,
       });
+    } else if (user.emailVerified === false) {
+      await this.users.markEmailVerified(user.id);
     }
-    return this.session(user.id, user.name, user.email, user.role);
+    if (user.status === 'locked')
+      throw new ForbiddenException('Tài khoản đã bị khóa.');
+    return this.finishLogin({ ...user.toObject(), id: user.id });
   }
 
-  async login(dto: LoginDto) {
-    const username = dto.username?.trim().toLowerCase();
-    const email = dto.email?.trim().toLowerCase();
-    if (Boolean(username) === Boolean(email))
-      throw new BadRequestException('Vui lòng nhập username hoặc email');
-    const user = username
-      ? await this.users.findByUsername(username)
-      : await this.users.findByEmail(email!);
-    if (
-      !user ||
-      !(await this.passwordMatches(dto.password, user.passwordHash))
-    ) {
-      throw new UnauthorizedException(
-        'Username/email hoặc mật khẩu không đúng',
-      );
-    }
-    return this.session(user.id, user.name, user.email, user.role);
-  }
-
-  async requestPasswordReset(dto: ForgotPasswordDto) {
-    const email = dto.email.trim().toLowerCase();
-    const user = await this.users.findForPasswordReset(email);
-    const response = {
-      message: 'Nếu email đã đăng ký, mã xác minh sẽ được gửi đến hộp thư.',
-    };
-    if (!user?.email) return response;
-
-    const now = new Date();
-    if (
-      user.passwordResetOtpSentAt &&
-      now.getTime() - user.passwordResetOtpSentAt.getTime() < 60_000
-    ) {
-      return response;
-    }
-
-    const code = String(randomInt(100_000, 1_000_000));
-    await this.users.issuePasswordResetOtp(
-      user.id,
-      this.passwordResetOtpHash(code),
-      new Date(now.getTime() + 10 * 60_000),
-      now,
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.users.findWithPassword(userId);
+    if (!user) throw new UnauthorizedException('Vui lòng đăng nhập');
+    if (!(await passwordMatches(dto.currentPassword, user.passwordHash)))
+      throw new BadRequestException('Mật khẩu hiện tại không đúng');
+    await this.users.setPasswordHash(
+      userId,
+      await hashPassword(dto.newPassword),
     );
-    try {
-      await this.mailer.sendPasswordResetCode(email, user.name, code);
-    } catch (error) {
-      this.logger.error(
-        `Password reset email delivery failed: ${error instanceof Error ? error.message : 'Unknown SMTP error'}`,
-      );
-      await this.users.clearPasswordResetOtp(user.id);
-      throw new ServiceUnavailableException(
-        'Không gửi được email. Hãy kiểm tra cấu hình SMTP trong backend/.env.',
-      );
-    }
-    return response;
+    return { message: 'Đã đổi mật khẩu.' };
   }
 
-  async verifyPasswordResetOtp(dto: VerifyResetOtpDto) {
-    await this.getUserWithValidResetOtp(dto.email, dto.code);
-    return { verified: true };
-  }
-
-  async resetPassword(dto: ResetPasswordDto) {
-    const user = await this.getUserWithValidResetOtp(dto.email, dto.code);
-    const result = await this.users.consumePasswordResetOtp(
-      user.id,
-      this.passwordResetOtpHash(dto.code),
-      new Date(),
-      await this.hashPassword(dto.password),
-    );
-    if (result.modifiedCount !== 1)
-      throw new BadRequestException(
-        'Mã xác minh không hợp lệ hoặc đã hết hạn.',
-      );
+  private session(user: SessionSource) {
     return {
-      message:
-        'Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.',
-    };
-  }
-
-  private async getUserWithValidResetOtp(emailInput: string, code: string) {
-    const email = emailInput.trim().toLowerCase();
-    const user = await this.users.findForPasswordReset(email);
-    const now = new Date();
-    if (
-      !user ||
-      !user.passwordResetOtpHash ||
-      !user.passwordResetOtpExpiresAt ||
-      user.passwordResetOtpExpiresAt <= now ||
-      (user.passwordResetOtpAttempts ?? 0) >= 5
-    ) {
-      if (user && (user.passwordResetOtpAttempts ?? 0) >= 5)
-        await this.users.clearPasswordResetOtp(user.id);
-      throw new BadRequestException(
-        'Mã xác minh không hợp lệ hoặc đã hết hạn.',
-      );
-    }
-
-    const expected = Buffer.from(user.passwordResetOtpHash, 'hex');
-    const actual = Buffer.from(this.passwordResetOtpHash(code), 'hex');
-    if (
-      expected.length !== actual.length ||
-      !timingSafeEqual(expected, actual)
-    ) {
-      const updated = await this.users.incrementPasswordResetOtpAttempts(
-        user.id,
-      );
-      if ((updated?.passwordResetOtpAttempts ?? 0) >= 5)
-        await this.users.clearPasswordResetOtp(user.id);
-      throw new BadRequestException(
-        'Mã xác minh không hợp lệ hoặc đã hết hạn.',
-      );
-    }
-    return user;
-  }
-
-  private passwordResetOtpHash(code: string) {
-    const secret =
-      this.config.get<string>('OTP_HASH_SECRET') ||
-      this.config.get<string>('JWT_SECRET');
-    if (!secret)
-      throw new ServiceUnavailableException(
-        'Thiếu JWT_SECRET hoặc OTP_HASH_SECRET trong backend/.env.',
-      );
-    return createHmac('sha256', secret).update(code).digest('hex');
-  }
-
-  private session(
-    id: string,
-    name: string,
-    email: string | undefined,
-    role: 'customer' | 'admin',
-  ) {
-    return {
-      accessToken: signToken(id, role),
-      user: { id, name, email, role },
+      accessToken: signToken(user.id, user.role),
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        permissions: user.role === 'staff' ? (user.permissions ?? []) : [],
+        avatar: user.avatar ?? '',
+      },
     };
   }
 }

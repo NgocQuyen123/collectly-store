@@ -3,10 +3,10 @@ import {
   BadRequestException,
   Injectable,
   Logger,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ViettelPostClient } from '../locations/viettelpost.client';
+import { ShippingSettingsService } from './shipping-settings.service';
 import { CalculateShippingPriceByIdsDto } from './dto/calculate-shipping-price-by-ids.dto';
 import { CalculateShippingPriceDto } from './dto/calculate-shipping-price.dto';
 import type {
@@ -29,16 +29,16 @@ export class ShippingService {
   constructor(
     private readonly config: ConfigService,
     private readonly viettelPost: ViettelPostClient,
+    private readonly settings: ShippingSettingsService,
   ) {}
 
   async calculatePrices(
     dto: CalculateShippingPriceDto,
   ): Promise<ShippingPriceEstimate> {
-    const token = this.getRequiredToken();
+    const token = await this.settings.getToken();
 
     const senderAddress =
-      dto.senderAddress?.trim() ||
-      this.config.get<string>('VIETTELPOST_SENDER_ADDRESS')?.trim();
+      dto.senderAddress?.trim() || (await this.settings.getSender()).address;
     if (!senderAddress) {
       throw new BadRequestException(
         'Vui lòng cung cấp địa chỉ người gửi (senderAddress)',
@@ -97,21 +97,19 @@ export class ShippingService {
   async calculatePriceByIds(
     dto: CalculateShippingPriceByIdsDto,
   ): Promise<ShippingFeeQuote> {
-    const token = this.getRequiredToken();
+    const token = await this.settings.getToken();
+    const sender = await this.settings.getSender();
 
     const senderProvince = this.resolveSenderLocationId(
-      dto.senderProvince,
-      'VIETTELPOST_SENDER_PROVINCE',
+      dto.senderProvince ?? sender.provinceId,
       'senderProvince',
     );
     const senderDistrict = this.resolveSenderLocationId(
-      dto.senderDistrict,
-      'VIETTELPOST_SENDER_DISTRICT',
+      dto.senderDistrict ?? sender.districtId,
       'senderDistrict',
     );
     const senderWard = this.resolveSenderLocationId(
-      dto.senderWard,
-      'VIETTELPOST_SENDER_WARD',
+      dto.senderWard ?? sender.wardId,
       'senderWard',
     );
 
@@ -177,38 +175,15 @@ export class ShippingService {
     return this.config.get<string>('VIETTELPOST_ORDER_COOKIE');
   }
 
-  private getRequiredToken(): string {
-    const token = this.config.get<string>('VIETTELPOST_TOKEN')?.trim();
-    if (!token) {
-      throw new ServiceUnavailableException(
-        'ViettelPost Token chưa được cấu hình (VIETTELPOST_TOKEN)',
-      );
-    }
-    return token;
-  }
-
   private resolveSenderLocationId(
     value: number | undefined,
-    envKey: string,
     fieldName: string,
   ): number {
-    if (value !== undefined) {
-      if (!Number.isInteger(value) || value <= 0) {
-        throw new BadRequestException(`${fieldName} phải là số nguyên dương`);
-      }
+    if (value !== undefined && Number.isInteger(value) && value > 0) {
       return value;
     }
-
-    const raw = this.config.get<string>(envKey)?.trim();
-    if (raw) {
-      const parsed = Number(raw);
-      if (Number.isInteger(parsed) && parsed > 0) {
-        return parsed;
-      }
-    }
-
     throw new BadRequestException(
-      `Vui lòng cung cấp ${fieldName} hoặc cấu hình ${envKey}`,
+      `Chưa cấu hình ${fieldName} của kho lấy hàng (Cài đặt vận chuyển)`,
     );
   }
 

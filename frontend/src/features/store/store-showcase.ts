@@ -1,0 +1,727 @@
+/**
+ * Nội dung trang Cửa Hàng, dựng theo trang apple.com/vn/store (ảnh trong `public/apple-store`).
+ * CHỈ dùng khi chạy local để học, không triển khai công khai. Nút/thẻ dẫn tới tìm kiếm sản phẩm Apple.
+ */
+import type { StoreShelf } from "./types";
+
+const img = (file: string) => `/apple-store/${file}`;
+/** Kệ mẫu tĩnh: mọi thẻ dẫn về trang Cửa Hàng (trang danh sách sản phẩm đã bỏ). */
+const STORE_HREF = "/cua-hang";
+
+export const STORE_SHELVES: StoreShelf[] = [
+  {
+    id: "shelf-2",
+    title: "Sản phẩm mới nhất.",
+    subtitle: "Đủ lựa chọn tuyệt diệu, đủ màu.",
+    columns: [
+      [
+        {
+          kind: "feature",
+          id: "iphone-18-pro",
+          eyebrow: "MỚI",
+          title: "iPhone 18 Pro",
+          subtitle: "Từ 38.999.000đ",
+          image: img("store-card-40-holiday-iphone-18-pro-202611.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "apple-watch-series-12",
+          eyebrow: "MỚI",
+          title: "Apple Watch Series 12",
+          subtitle: "Từ 11.499.000đ hoặc 468.000đ/tháng trong 24 tháng",
+          image: img("store-card-40-holiday-watch-s12-202611.png"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "macbook-pro",
+          eyebrow: 'PHIÊN BẢN 14" MỚI VỚI M6',
+          title: "MacBook Pro",
+          subtitle: "Từ 54.999.000đ hoặc 2.239.000đ/tháng trong 24 tháng",
+          image: img("store-card-40-holiday-macbook-pro-202611.png"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "ipad-mini",
+          eyebrow: "MỚI",
+          title: "iPad mini",
+          subtitle: "Từ 19.499.000đ hoặc 794.000đ/tháng trong 24 tháng",
+          image: img("store-card-40-holiday-ipad-mini-202611.png"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "iphone-duo",
+          eyebrow: "MỚI",
+          title: "iPhone Duo",
+          subtitle: "Từ 64.999.000đ",
+          image: img("store-card-40-holiday-iphone-duo-202611.png"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "apple-watch-ultra-4",
+          eyebrow: "MỚI",
+          title: "Apple Watch Ultra 4",
+          subtitle: "Từ 23.999.000đ hoặc 977.000đ/tháng trong 24 tháng",
+          image: img("store-card-40-holiday-watch-ultra-202611-geo-vn.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "macbook-pro-man-hinh-proled-xdr",
+          eyebrow: "MỚI",
+          title: "MacBook Pro Màn hình PROLED XDR",
+          subtitle: "Từ 79.999.000đ",
+          image: img("store-card-40-holiday-macbook-pro-proled-202611.png"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "apple-tv-4k",
+          eyebrow: "MỚI",
+          title: "Apple TV 4K",
+          subtitle: "8.799.000đ",
+          image: img("store-card-40-holiday-apple-tv-4k-202611.png"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "airpods-5",
+          eyebrow: "MỚI",
+          title: "AirPods 5",
+          subtitle: "Từ 3.799.000đ",
+          image: img("store-card-40-holiday-airpods-202611.jpg"),
+          theme: "dark",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "imac",
+          eyebrow: "MỚI",
+          title: "iMac",
+          subtitle: "Từ 41.499.000đ hoặc 1.690.000đ/tháng trong 24 tháng",
+          image: img("store-card-40-holiday-imac-202611.png"),
+          href: STORE_HREF,
+        },
+      ],
+    ],
+  },
+  {
+    id: "shelf-5",
+    title: "Cá nhân hóa.",
+    subtitle: "Lưu lại ấn tượng khó phai.",
+    columns: [
+      [
+        {
+          kind: "feature",
+          id: "quan-trong-la-tam-long",
+          eyebrow: "KHẮC MIỄN PHÍ",
+          title: "Quan trọng là tấm lòng.",
+          image: img("store-card-40-holiday-engraving-202611.png"),
+          theme: "dark",
+          expand: true,
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "airpods-pro-3",
+          eyebrow: "Khắc Hình Miễn Phí",
+          title: "AirPods Pro 3",
+          price: "6.799.000đ",
+          image: img("store-card-33-holiday-product-airpods-pro-202611.jpg"),
+          fullImage: true,
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "ipad",
+          title: "iPad",
+          price: "Từ 12.790.000đ hoặc 521.000đ/tháng trong 24 tháng",
+          image: img("ipad-2022-hero-pink-cell-select.jpg"),
+          swatches: [
+            { name: "Bạc", color: "#e8e9ea" },
+            { name: "Hồng", color: "#e58d99" },
+            { name: "Xanh Dương", color: "#8fa1ba" },
+            { name: "Vàng", color: "#f2e188" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "goi-4-chiec-airtag",
+          eyebrow: "Khắc Hình Miễn Phí",
+          title: "Gói 4 chiếc AirTag",
+          price: "2.990.000đ",
+          image: img("airtag-4pack-select-202601.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "tao-kieu-apple-watch-rieng-tang-nguoi-ye",
+          title: "Tạo kiểu Apple Watch riêng tặng người yêu dấu.",
+          subtitle: "Chọn vỏ. Lựa dây. Biến Apple Watch thành của riêng họ.",
+          image: img("store-card-40-holiday-watch-202611.jpg"),
+          expand: true,
+          eyebrowTone: "orange",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "day-quan-the-thao-mau-do-tia-46mm",
+          eyebrow: "Mới",
+          title: "Dây Quấn Thể Thao Màu Đỏ Tía 46mm",
+          price: "1.499.000đ",
+          image: img("mk8c4.jpg"),
+          swatches: [
+            { name: "Đỏ Burgundy", color: "#7b6a73" },
+            { name: "Đỏ Burgundy Ca-rô", color: "#827076" },
+            { name: "Xanh Ô-liu", color: "#a19480" },
+            { name: "Đỏ Tía", color: "#ac8988" },
+            { name: "Nâu Đất Nhạt Ca-rô", color: "#a18c75" },
+            { name: "Xanh Chambray", color: "#b7aba5" },
+            { name: "Đá Vôi", color: "#d3cbbe" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "tuy-chinh-mac-cho-nguoi-ban-yeu",
+          title: "Tùy chỉnh Mac cho người bạn yêu.",
+          subtitle: "Chọn chip, bộ nhớ, dung lượng lưu trữ và cả màu sắc.",
+          image: img("store-card-40-holiday-mac-customize-202611.jpg"),
+          theme: "dark",
+          expand: true,
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "macbook-neo",
+          title: "MacBook Neo",
+          price: "Từ 19.499.000đ hoặc 794.000đ/tháng trong 24 tháng",
+          image: img("macbook-neo-citrus-cto-hero-202603.jpg"),
+          swatches: [
+            { name: "Bạc", color: "#eaebec" },
+            { name: "Hồng Phớt", color: "#eddedd" },
+            { name: "Vàng Citrus", color: "#e4e4ad" },
+            { name: "Xanh Indigo", color: "#8f97a9" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+    ],
+  },
+  {
+    id: "shelf-6",
+    title: "Lựa chọn cho dịp lễ.",
+    subtitle: "Để quà trông thật đỉnh.",
+    columns: [
+      [
+        {
+          kind: "feature",
+          id: "gi-cung-tuyet-hon-khi-phoi-hop",
+          eyebrow: "PHỤ KIỆN MÙA LỄ",
+          title: "Gì cũng tuyệt hơn khi phối hợp.",
+          image: img("store-card-40-holiday-picks-202611.jpg"),
+          theme: "dark",
+          expand: true,
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "iphone-18-pro-2",
+          eyebrow: "Mới",
+          title: "iPhone 18 Pro",
+          price: "Từ 38.999.000đ hoặc 1.588.000đ/tháng trong 24 tháng",
+          image: img("iphone-18-pro-finish-select-burgundy-202609.jpg"),
+          swatches: [
+            { name: "Đỏ Burgundy", color: "#785058" },
+            { name: "Băng Thanh", color: "#ebf3fc" },
+            { name: "Bạc", color: "#f6f6f6" },
+            { name: "Đen", color: "#6c6c6c" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "iphone-17",
+          title: "iPhone 17",
+          price: "Từ 28.999.000đ hoặc 1.181.000đ/tháng trong 24 tháng",
+          image: img("iphone-17-finish-select-mistblue-202509.jpg"),
+          swatches: [
+            { name: "Tím Oải Hương", color: "#ebe0f3" },
+            { name: "Xanh Lam Khói", color: "#bccce4" },
+            { name: "Trắng", color: "#fafafa" },
+            { name: "Xanh Lá Xô Thơm", color: "#c9d2b3" },
+            { name: "Đen", color: "#727375" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "apple-watch-series-12-2",
+          eyebrow: "Mới",
+          title: "Apple Watch Series 12",
+          price: "Từ 11.499.000đ hoặc 468.000đ/tháng trong 24 tháng",
+          image: img("42-cell-titanium-natural-red-sport-band-red-s12-geo-vn.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "powerbeats-pro-2-tai-nghe-hieu-nang-cao-vang-cat",
+          title: "Powerbeats Pro 2 – Tai Nghe Hiệu Năng Cao – Vàng Cát",
+          price: "6.380.000đ",
+          image: img("mx733.jpg"),
+          swatches: [
+            { name: "Đen mạnh mẽ", color: "#4d4d4d" },
+            { name: "Vàng cát", color: "#c5c0bc" },
+            { name: "Tím phai", color: "#c7cbee" },
+            { name: "Cam Nóng Bỏng", color: "#fcb462" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "airtag-voi-moc-khoa-vai-tinh-det-airtag-red",
+          eyebrow: "Mới",
+          title: "AirTag với Móc Khóa Vải Tinh Dệt AirTag (RED)",
+          price: "1.879.000đ",
+          image: img("mlfm4.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "smart-folio-cho-ipad-mini-a20-pro-nau-xam",
+          eyebrow: "Mới",
+          title: "Smart Folio cho iPad mini (A20 Pro) - Nâu Xám",
+          price: "2.257.000đ",
+          image: img("mkr54.jpg"),
+          swatches: [
+            { name: "Xanh Navy", color: "#7d8182" },
+            { name: "Nâu Xám", color: "#aca497" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "cho-niem-vui-dong-day",
+          eyebrow: "TẤT CẢ PHỤ KIỆN",
+          title: "Cho niềm vui đong đầy.",
+          image: img("store-card-40-all-accessories-202611.jpg"),
+          expand: true,
+          href: STORE_HREF,
+        },
+      ],
+    ],
+  },
+  {
+    id: "shelf-8",
+    title: "Đủ lựa chọn, đủ màu.",
+    subtitle: "Cho mùa lễ hội thêm rộn ràng.",
+    columns: [
+      [
+        {
+          kind: "feature",
+          id: "y-tuong-qua-tang-muon-mau",
+          eyebrow: "PHỤ KIỆN NHIỀU MÀU",
+          title: "Ý tưởng quà tặng muôn màu.",
+          image: img("store-card-40-color-story-202611-geo-vn.png"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "op-lung-techwoven-magsafe-cho-iphone-18-pro-do-burgundy",
+          eyebrow: "Mới",
+          title: "Ốp Lưng TechWoven MagSafe cho iPhone 18 Pro – Đỏ Burgundy",
+          price: "1.649.000đ",
+          image: img("mkd14.jpg"),
+          swatches: [
+            { name: "Đỏ Burgundy", color: "#987e80" },
+            { name: "Xanh Ô-liu", color: "#969180" },
+            { name: "Nâu Xám", color: "#a19b91" },
+            { name: "Xanh Chambray", color: "#9499a2" },
+            { name: "Dâu Tằm", color: "#a17d8a" },
+            { name: "Đen", color: "#7d7d7c" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "op-lung-silicon-magsafe-cho-iphone-18-pro-max-do-tia",
+          eyebrow: "Mới",
+          title: "Ốp Lưng Silicon MagSafe cho iPhone 18 Pro Max - Đỏ Tía",
+          price: "1.499.000đ",
+          image: img("mk904.jpg"),
+          swatches: [
+            { name: "Đỏ Burgundy", color: "#8e7379" },
+            { name: "Xanh Ô-liu", color: "#b2a88f" },
+            { name: "Xanh Biếc", color: "#dce6ef" },
+            { name: "Xanh Navy", color: "#7a7d82" },
+            { name: "Đỏ Tía", color: "#c378a9" },
+            { name: "Đen", color: "#7b7c7d" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "airpods-pro-3-voi-day-deo-co-tay-red",
+          eyebrow: "Mới",
+          title: "AirPods Pro 3 với Dây Đeo Cổ Tay (RED)",
+          price: "7.299.000đ",
+          image: img("airpods-pro-3-case-strap-red-model-select-202611.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "day-quan-the-thao-mau-xanh-chambray-42mm",
+          eyebrow: "Mới",
+          title: "Dây Quấn Thể Thao Màu Xanh Chambray 42mm",
+          price: "1.499.000đ",
+          image: img("mk854.jpg"),
+          swatches: [
+            { name: "Đỏ Burgundy", color: "#7b6a73" },
+            { name: "Đỏ Burgundy Ca-rô", color: "#827076" },
+            { name: "Xanh Ô-liu", color: "#a19480" },
+            { name: "Đỏ Tía", color: "#ac8988" },
+            { name: "Nâu Đất Nhạt Ca-rô", color: "#a18c75" },
+            { name: "Xanh Chambray", color: "#b7aba5" },
+            { name: "Đá Vôi", color: "#d3cbbe" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "day-deo-the-thao-mau-do-burgundy-40mm-m-l",
+          eyebrow: "Mới",
+          title: "Dây Đeo Thể Thao Màu Đỏ Burgundy 40mm - M/L",
+          price: "1.499.000đ",
+          image: img("mju94ref.jpg"),
+          swatches: [
+            { name: "Đỏ Burgundy", color: "#7a656a" },
+            { name: "Xanh Ô-liu", color: "#a29881" },
+            { name: "Xanh Navy", color: "#6e7178" },
+            { name: "Xanh Hoa Dại", color: "#92a9cb" },
+            { name: "Đỏ Tía", color: "#b4689f" },
+            { name: "Đen", color: "#676767" },
+            { name: "Be Cát", color: "#dbd6cb" },
+            { name: "Sen Đá Nhạt", color: "#dedecb" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "tai-nghe-chup-tai-beats-360-hong-voi-dem-tai-vai-det-hieu-nang-cao-mau-hong",
+          eyebrow: "Mới",
+          title: "Tai Nghe Chụp Tai Beats 360 – Hồng với Đệm Tai Vải Dệt Hiệu Năng Cao Màu Hồng",
+          price: "8.799.000đ",
+          image: img("beats-360-hero-select-202609-pink.jpg"),
+          swatches: [
+            { name: "Trắng Mây Trời", color: "#efeae6" },
+            { name: "Đen", color: "#5a5a5a" },
+            { name: "Hồng", color: "#f8e5f0" },
+            { name: "Xanh Thiên Thanh", color: "#e3f0f0" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "day-quan-trail-mau-do-burgundy-49mm-m-l-titan-den",
+          eyebrow: "Mới",
+          title: "Dây Quấn Trail Màu Đỏ Burgundy 49mm - M/L - Titan Đen",
+          price: "2.999.000đ",
+          image: img("mka74ref.jpg"),
+          swatches: [
+            { name: "Đỏ Burgundy", color: "#8b6d63" },
+            { name: "Nâu Đất Đậm", color: "#776b66" },
+            { name: "Be Cát", color: "#cdaa8c" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+    ],
+  },
+  {
+    id: "shelf-9",
+    title: "Phụ kiện nhà.",
+    subtitle: "Thêm chỗ cho những bất ngờ.",
+    columns: [
+      [
+        {
+          kind: "feature",
+          id: "tang-3-thang-su-dung-apple-music-mien-ph",
+          eyebrow: "APPLE MUSIC",
+          title: "Tặng 3 tháng sử dụng Apple Music miễn phí.",
+          subtitle: "Tặng kèm khi mua một số sản phẩm Apple.",
+          image: img("store-card-40-holiday-apple-music-202611-geo-vn.png"),
+          theme: "dark",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "airpods-5-2",
+          eyebrow: "Mới",
+          title: "AirPods 5",
+          price: "3.799.000đ",
+          image: img("airpods-5-select-202609.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "airpods-pro-3-2",
+          eyebrow: "Khắc Hình Miễn Phí",
+          title: "AirPods Pro 3",
+          price: "6.799.000đ",
+          image: img("airpods-pro-3-hero-select-202509.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "airpods-max-2-cam",
+          eyebrow: "Khắc Hình Miễn Phí",
+          title: "AirPods Max 2 - Cam",
+          price: "14.999.000đ",
+          image: img("airpods-max-select-202409-orange.jpg"),
+          swatches: [
+            { name: "Tím", color: "#d1cdd8" },
+            { name: "Xanh Dương", color: "#9daab3" },
+            { name: "Đêm Xanh Thẳm", color: "#606468" },
+            { name: "Ánh Sao", color: "#e1d9d0" },
+            { name: "Cam", color: "#f1c4b0" },
+            { name: "Bạc (RED)", color: "#e1a3a7" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "xem-truc-tuyen-phim-va-chuong-trinh-truy",
+          eyebrow: "APPLE TV",
+          title: "Xem trực tuyến phim và chương trình truyền hình độc quyền",
+          image: img("store-card-40-holiday-apple-tv-202611-geo-vn.png"),
+          theme: "dark",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "apple-tv-4k-2",
+          eyebrow: "Mới",
+          title: "Apple TV 4K",
+          price: "8.799.000đ",
+          image: img("apple-tv-4k-hero-select-202610.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "choi-hang-tram-game-ma-khong-bi-gian-doa",
+          eyebrow: "APPLE ARCADE",
+          title: "Chơi hàng trăm game mà không bị gián đoạn bởi quảng cáo.",
+          image: img("store-card-40-holiday-apple-arcade-202611.jpg"),
+          expand: true,
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "product",
+          id: "tai-nghe-khong-day-beats-studio-pro-xanh-navy",
+          title: "Tai nghe không dây Beats Studio Pro – Xanh Navy",
+          price: "7.599.000đ",
+          image: img("mqtq3.jpg"),
+          swatches: [
+            { name: "Vàng Sa Thạch", color: "#e2ddd9" },
+            { name: "Xanh Navy", color: "#66666f" },
+            { name: "Đen", color: "#4d4d4d" },
+            { name: "Nâu Trầm", color: "#736b69" },
+          ],
+          href: STORE_HREF,
+        },
+      ],
+    ],
+  },
+  {
+    id: "shelf-10",
+    title: "Chỉ có tại Apple.",
+    subtitle: "Dịch vụ trọn gói.",
+    columns: [
+      [
+        {
+          kind: "feature",
+          id: "them-dau-an-ca-nhan",
+          eyebrow: "ỨNG DỤNG APPLE STORE",
+          title: "Thêm dấu ấn cá nhân.",
+          subtitle: "Thiết kế món quà của riêng người nhận với lời nhắn cá nhân hóa dành riêng cho họ.",
+          image: img("store-card-40-holiday-gifting-202611.jpg"),
+          background: "#fae492",
+          color: "#57161a",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "info",
+          id: "doi-thiet-bi-cu-du-dieu-kien",
+          highlight: "Đổi thiết bị cũ đủ điều kiện,",
+          title: "nhận điểm tín dụng để mua thiết bị mới.",
+          icon: {
+            viewBox: "0 0 40 56",
+            paths: [
+              "m38 29.0205v9.9795c0 3.8594-3.1403 7-6.9996 7h-22c-3.8594 0-7-3.1406-7-7v-4.75h-1.2514c-.7087 0-.8958-.4824-.502-1.0337l2.2051-3.1304c.315-.4529.7875-.443 1.1025 0l2.2051 3.1403c.3839.5414.1969 1.0238-.5021 1.0238h-1.2576v4.75c0 2.7568 2.2435 5 5.0004 5h22c2.7568 0 5-2.2432 5-5v-9.9795c0-.5527.4473-1 1-1s.9996.4473.9996 1zm1.251-7.2705h-1.251v-4.75c0-3.8594-3.1403-7-6.9996-7h-22c-3.8594 0-7 3.1406-7 7v9.9795c0 .5527.4473 1 1 1s.9996-.4473.9996-1v-9.9795c0-2.7568 2.2435-5 5.0004-5h22c2.7568 0 5 2.2432 5 5v4.75h-1.258c-.6989 0-.886.4823-.502 1.0237l2.2051 3.1404c.315.4429.7875.4529 1.1025 0l2.2051-3.1305c.3937-.5513.2067-1.0336-.5021-1.0336zm-13.8013 1.6872c.2991-.2918.7214-.4372 1.2668-.4372h3.569c.5396 0 .9599.1454 1.261.4372.303.2918.4536.7004.4536 1.225v8.6845c0 .5246-.1486.9313-.4477 1.2201s-.7214.4332-1.2668.4332h-3.569c-.5454 0-.9677-.1444-1.2668-.4332s-.4496-.6955-.4496-1.2201v-8.6845c0-.5246.1505-.9333.4496-1.225zm.7038 9.7945c0 .2004.0469.3517.1447.4548.0958.1032.2424.1552.436.1552h3.524c.1935 0 .3402-.0521.4398-.1552.0997-.1032.1506-.2544.1506-.4548v-8.4546c0-.2004-.0508-.3537-.1506-.4598-.0997-.1061-.2463-.1591-.4398-.1591h-3.524c-.1935 0-.3402.053-.436.1591-.0977.1061-.1447.2593-.1447.4598zm2.3488-13.2317h-16.6196c-.5806 0-1.0401.1572-1.3773.4725s-.5054.783-.5054 1.4019v11.1256h-1.2559c-.2757 0-.5103.0824-.7038.2798s-.2903.4352-.2903.7122.0968.5138.2903.7122c.1935.1965.4281.2957.7038.2957h15.1703c-.2581-.4126-.393-.8841-.4047-1.4146 0-.1002-.002-.2004-.0059-.3006-.002-.1002-.0039-.1846-.0039-.2848h-12v-10.6512c0-.2829.0704-.4951.2111-.6366s.3519-.2122.6334-.2122h17.7686c-.0352-.4715-.1916-.9037-.4672-1.1424s-.6569-.3576-1.1437-.3576zm-.6924 5.4067h1.3802c.1114 0 .2072-.0403.2854-.1199.0801-.0796.1193-.1778.1193-.2957 0-.112-.0391-.2063-.1193-.2829-.0782-.0766-.174-.1149-.2854-.1149h-1.3802c-.1173 0-.215.0383-.2913.1149s-.1134.1709-.1134.2829c0 .1179.0371.2161.1134.2957s.174.1199.2913.1199zm-.4179 7.8983h2.2c.1887 0 .284-.1032.284-.3095 0-.0884-.027-.1611-.0809-.2171s-.1222-.0835-.2031-.0835h-2.2c-.0809 0-.1456.0275-.1941.0835s-.0719.1287-.0719.2171c0 .2063.0881.3095.266.3095z",
+            ],
+          },
+          background: "#420052",
+          color: "#c4b8eb",
+          href: STORE_HREF,
+        },
+        {
+          kind: "info",
+          id: "thanh-toan-het-mot-lan-hoac-tr",
+          title: "Thanh toán hết một lần hoặc trả góp. Tùy bạn chọn.",
+          icon: {
+            viewBox: "0 0 46 56",
+            paths: [
+              "m0 39a5 5 0 0 0 4.9991 5h36.0018a5 5 0 0 0 4.9991-5v-16h-45.9993zm7-7.4263a1.5541 1.5541 0 0 1 1.5338-1.5737h4.9324a1.5541 1.5541 0 0 1 1.5338 1.5737v3.8526a1.5542 1.5542 0 0 1 -1.5338 1.5737h-4.9324a1.5542 1.5542 0 0 1 -1.5338-1.5737zm39-14.5737v2h-45.9991v-2a5 5 0 0 1 4.9991-5h36.0009a5 5 0 0 1 4.9991 5z",
+            ],
+          },
+          background: "#c4b8eb",
+          color: "#420052",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "nhan-qua-kip-dip-le-nay-voi-dich-vu-giao",
+          title: "Nhận quà kịp dịp lễ này với dịch vụ giao hàng miễn phí.",
+          image: img("store-card-40-obdb-202611.jpg"),
+          background: "#71cfff",
+          color: "#00224d",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "tim-qua-tang-truc-tuyen-cung-chuyen-gia",
+          eyebrow: "CHUYÊN GIA APPLE",
+          title: "Tìm quà tặng trực tuyến cùng Chuyên Gia Apple.",
+          image: img("store-card-40-specialist-help-202611.jpg"),
+          background: "#ffc1db",
+          color: "#5a122c",
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "dich-vu-va-ho-tro-chung-toi-luon-san-sa",
+          size: "50",
+          title: "Dịch vụ và hỗ trợ. Chúng tôi luôn sẵn sàng hỗ trợ.",
+          image: img("store-card-50-genius-202108.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+    ],
+  },
+  {
+    id: "shelf-11",
+    title: "Trợ giá và ưu đãi.",
+    subtitle: "Khuyến mại độc quyền và nhiều ưu đãi hấp dẫn khác.",
+    columns: [
+      [
+        {
+          kind: "feature",
+          id: "tiet-kiem-khi-mua-mac-ipad-va-apple-wat",
+          eyebrow: "GIÁO DỤC",
+          title: "Tiết kiệm khi mua Mac, iPad và Apple Watch mới với chính sách trợ giá cho giáo dục.",
+          image: img("store-card-40-education-202609.jpg"),
+          href: STORE_HREF,
+        },
+      ],
+      [
+        {
+          kind: "feature",
+          id: "giai-phap-don-gian-cho-moi-cong-viec-cua",
+          eyebrow: "DOANH NGHIỆP NHỎ",
+          title: "Giải pháp đơn giản cho mọi công việc của bạn.",
+          image: img("store-card-40-business-202609-geo-vn.jpg"),
+          theme: "dark",
+          eyebrowTone: "gray",
+          href: STORE_HREF,
+        },
+      ],
+    ],
+  },
+];

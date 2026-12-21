@@ -1,18 +1,24 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
-import { saveSession } from "@/lib/auth-storage";
+import { isStaffUser, saveSession } from "@/lib/auth-storage";
 import type { Session } from "../types";
 
-/** Lưu phiên đăng nhập vào trình duyệt rồi chuyển tới `destination`. */
-export function useSaveSession(destination = "/users") {
+/** Chỉ chấp nhận đường dẫn nội bộ cho `?next=` để tránh chuyển hướng ra ngoài. */
+export function safeNext(value: string | null) {
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
+}
+
+/** Lưu phiên rồi chuyển trang: admin/nhân viên → trang quản trị; khách → `?next=` hoặc trang tài khoản. */
+export function useSaveSession() {
   const router = useRouter();
+  const next = safeNext(useSearchParams().get("next"));
   return useCallback(
     (session: Session) => {
       saveSession(session.accessToken, session.user);
-      router.push(destination);
+      router.push(isStaffUser(session.user) ? "/admin/dashboard" : (next ?? "/tai-khoan"));
     },
-    [destination, router],
+    [next, router],
   );
 }

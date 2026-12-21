@@ -36,14 +36,13 @@ export function OtpInput({ value, disabled = false, autoFocus = false, onChange 
   }
 
   return (
-    <div className="flex justify-center gap-2.5 sm:gap-3" role="group" aria-label="Mã xác minh gồm 6 chữ số">
+    <div className="otp-input" role="group" aria-label="Mã xác minh gồm 6 chữ số">
       {Array.from({ length: OTP_LENGTH }, (_, index) => (
         <input
           key={index}
           ref={(element) => {
             inputs.current[index] = element;
           }}
-          className="size-12 rounded-xl border border-[#a1a1a6] bg-white text-center text-xl font-semibold text-[#1d1d1f] outline-none transition focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 sm:size-14 sm:text-2xl"
           type="text"
           inputMode="numeric"
           autoComplete={index === 0 ? "one-time-code" : "off"}

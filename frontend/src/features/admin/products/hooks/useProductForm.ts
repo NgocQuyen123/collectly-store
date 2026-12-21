@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Category } from "@/features/categories/types";
-import { uploadAdminProductImage, type CreateProductPayload } from "../../api";
+import { uploadAdminProductImage, type CreateProductPayload } from "../api";
 import { createEmptyProductForm, revokeLocalImages, slugify, toProductPayload } from "../product-form-model";
 import { validateProductForm } from "../product-form-validation";
 import type { ImageItem, ProductFormState, VariantFormItem } from "../types";
@@ -35,13 +35,39 @@ export function useProductForm({
   useEffect(() => {
     formRef.current = form;
   }, [form]);
-  useEffect(() => () => formRef.current.variants.forEach((variant) => revokeLocalImages(variant.color.images)), []);
+  useEffect(
+    () => () => {
+      const latest = formRef.current;
+      latest.variants.forEach((variant) => revokeLocalImages(variant.color.images));
+      if (latest.coverImage) revokeLocalImages([latest.coverImage]);
+    },
+    [],
+  );
 
   const update = <K extends keyof ProductFormState>(field: K, value: ProductFormState[K]) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
+  const patch = (change: Partial<ProductFormState>) => setForm((prev) => ({ ...prev, ...change }));
+
   function setName(name: string) {
     setForm((prev) => ({ ...prev, name, slug: slugManuallyEdited ? prev.slug : slugify(name) }));
+  }
+
+  /** Chọn/bỏ ảnh bìa; thu hồi URL blob của ảnh bìa cũ chưa upload. */
+  function setCoverImage(coverImage: ImageItem | null) {
+    setForm((prev) => {
+      if (prev.coverImage) revokeLocalImages([prev.coverImage]);
+      return { ...prev, coverImage };
+    });
+  }
+
+  /** Upload ảnh bìa nếu là ảnh mới chọn; trả về ảnh bìa chỉ còn URL thật. */
+  async function uploadPendingCover(cover: ImageItem | null): Promise<ImageItem | null> {
+    if (!cover?.file) return cover;
+    setBusyMessage("Đang tải ảnh bìa lên Cloudinary...");
+    const uploaded = await uploadAdminProductImage(cover.file);
+    URL.revokeObjectURL(cover.url);
+    return { id: cover.id, url: uploaded.url };
   }
 
   function commitSlug(slug: string) {
@@ -84,9 +110,10 @@ export function useProductForm({
 
     try {
       setBusyMessage("Đang kiểm tra và tải ảnh lên Cloudinary...");
+      const coverImage = await uploadPendingCover(form.coverImage);
       const variants = await uploadPendingImages(form.variants);
       setBusyMessage("Đang lưu dữ liệu sản phẩm vào cơ sở dữ liệu...");
-      await saveAction(toProductPayload({ ...form, variants }));
+      await saveAction(toProductPayload({ ...form, coverImage, variants }));
       onSaveSuccess(isEditing ? "Đã cập nhật sản phẩm thành công." : "Đã tạo sản phẩm thành công.");
     } catch (cause) {
       setErrorMessage(cause instanceof Error ? cause.message : "Đã xảy ra lỗi khi lưu sản phẩm.");
@@ -96,5 +123,5 @@ export function useProductForm({
     }
   }
 
-  return { form, update, setName, commitSlug, busyMessage, errorMessage, submit };
+  return { form, update, patch, setName, commitSlug, setCoverImage, busyMessage, errorMessage, submit };
 }

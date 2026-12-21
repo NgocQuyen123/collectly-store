@@ -1,62 +1,62 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getProduct } from "../api";
-import { defaultVariant, lowestPrice } from "../product-display";
+import { rememberProduct } from "@/lib/browser-storage";
+import { useApiQuery } from "@/lib/use-api-query";
+import { getProduct, getRelatedProducts, recordProductView } from "../api";
+import { defaultVariant, findVariant, lowestPrice, productImage } from "../product-display";
 import type { Product } from "../types";
 
-/** Chi tiết sản phẩm: chọn biến thể, số lượng, chuyển sang thanh toán. */
+type Selection = { productId: string; color: string; options: Record<string, string>; image: number; quantity: number };
+
+function initialSelection(product: Product): Selection {
+  const variant = defaultVariant(product);
+  return {
+    productId: product._id,
+    color: variant?.color?.name ?? "",
+    options: { ...(variant?.options ?? {}) },
+    image: 0,
+    quantity: 1,
+  };
+}
+
+/** Chi tiết sản phẩm (UC11): tải dữ liệu, ghi lượt xem, chọn màu/tuỳ chọn/số lượng. */
 export function useProductDetail(productId: string) {
-  const router = useRouter();
-  const [product, setProduct] = useState<Product | null>(null);
-  const [selectedSku, setSelectedSku] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [error, setError] = useState("");
+  const detail = useApiQuery(`product:${productId}`, () => getProduct(productId));
+  const related = useApiQuery(`related:${productId}`, () => getRelatedProducts(productId));
+  const [stored, setSelection] = useState<Selection | null>(null);
+  const product = detail.data?._id === productId || detail.data?.slug === productId ? detail.data : undefined;
 
   useEffect(() => {
-    let active = true;
-    getProduct(productId)
-      .then((loaded) => {
-        if (!active) return;
-        setProduct(loaded);
-        const initial = defaultVariant(loaded);
-        if (initial) setSelectedSku(initial.sku);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Không tải được sản phẩm.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [productId]);
+    if (!product) return;
+    void recordProductView(product._id).catch(() => undefined);
+    rememberProduct({ id: product._id, name: product.name, image: productImage(product), price: lowestPrice(product) });
+  }, [product]);
 
-  const selectedVariant = product
-    ? (product.variants.find((variant) => variant.sku === selectedSku) ?? product.variants[0])
-    : undefined;
-  const maxStock = selectedVariant?.stock ?? 0;
+  const selection = product && stored?.productId === product._id ? stored : product ? initialSelection(product) : null;
+  const variant = product && selection ? findVariant(product, selection.color, selection.options) : undefined;
+  const images = variant?.color?.images ?? [];
+  const stock = variant?.stock ?? 0;
+
+  const update = (patch: Partial<Selection>) => {
+    if (selection) setSelection({ ...selection, ...patch });
+  };
 
   return {
     product,
-    error,
-    selectedVariant,
-    displayPrice: selectedVariant ? selectedVariant.price : product ? lowestPrice(product) : 0,
-    maxStock,
-    quantity,
-    selectVariant(sku: string) {
-      setSelectedSku(sku);
-      setQuantity(1);
-    },
-    decrease: () => setQuantity((value) => Math.max(1, value - 1)),
-    increase: () => setQuantity((value) => Math.min(maxStock, value + 1)),
-    goToCheckout() {
-      if (!product || !selectedVariant || selectedVariant.stock <= 0) return;
-      const query = new URLSearchParams({
-        productId: product._id,
-        sku: selectedVariant.sku,
-        quantity: String(Math.min(Math.max(1, quantity), selectedVariant.stock)),
-      });
-      router.push(`/checkout?${query.toString()}`);
-    },
+    error: detail.error,
+    related: related.data ?? [],
+    variant,
+    images,
+    imageIndex: Math.min(selection?.image ?? 0, Math.max(0, images.length - 1)),
+    color: selection?.color ?? "",
+    options: selection?.options ?? {},
+    quantity: Math.min(selection?.quantity ?? 1, Math.max(1, stock)),
+    stock,
+    selectColor: (color: string) => update({ color, image: 0, quantity: 1 }),
+    selectOption: (key: string, value: string) =>
+      update({ options: { ...(selection?.options ?? {}), [key]: value }, quantity: 1 }),
+    selectImage: (image: number) => update({ image }),
+    setQuantity: (quantity: number) => update({ quantity: Math.max(1, Math.min(stock || 1, quantity)) }),
   };
 }

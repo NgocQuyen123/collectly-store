@@ -1,24 +1,26 @@
-type QuantityStepperProps = {
-  quantity: number;
-  onDecrease: () => void;
-  onIncrease: () => void;
-};
+type StepperProps = { value: number; max: number; onChange: (value: number) => void; disabled?: boolean };
 
-const buttonClassName = "h-8 w-8 border border-[#dedfd7] bg-white text-sm";
-
-export function QuantityStepper({ quantity, onDecrease, onIncrease }: QuantityStepperProps) {
+/** Bộ tăng/giảm số lượng trong giới hạn tồn kho. */
+export function QuantityStepper({ value, max, onChange, disabled }: StepperProps) {
   return (
-    <div className="mb-4 flex items-center justify-between border-b border-[var(--line)] pb-4 text-xs">
-      <span className="font-semibold text-[#5d6259]">Số lượng</span>
-      <div className="flex items-center gap-2">
-        <button type="button" className={buttonClassName} onClick={onDecrease} aria-label="Giảm số lượng">
-          −
-        </button>
-        <span className="w-8 text-center font-semibold">{quantity}</span>
-        <button type="button" className={buttonClassName} onClick={onIncrease} aria-label="Tăng số lượng">
-          +
-        </button>
-      </div>
+    <div className="stepper" aria-label="Số lượng">
+      <button
+        type="button"
+        aria-label="Giảm số lượng"
+        disabled={disabled || value <= 1}
+        onClick={() => onChange(value - 1)}
+      >
+        −
+      </button>
+      <span aria-live="polite">{value}</span>
+      <button
+        type="button"
+        aria-label="Tăng số lượng"
+        disabled={disabled || value >= max}
+        onClick={() => onChange(value + 1)}
+      >
+        +
+      </button>
     </div>
   );
 }

@@ -1,15 +1,17 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { FixedWindowRateLimiter } from '../common/rate-limit/rate-limiter';
 import { OrdersService } from '../orders/orders.service';
 import type { OrderPaymentSummary } from '../orders/orders.types';
 import type { OrderShippingInfo } from '../orders/schemas/order.schema';
 import { CreatePaymentDto } from './dto/create-payment.dto';
+import { PaymentSettingsService } from './payment-settings.service';
 
 export type PaymentResponse = {
+  orderId: string;
   paymentMethod: 'bank' | 'cod';
   code: string;
   subtotal: number;
+  discount: number;
   shippingFee: number;
   codAmount: number;
   amount: number;
@@ -31,16 +33,8 @@ export class PaymentsService {
 
   constructor(
     private readonly orders: OrdersService,
-    private readonly config: ConfigService,
+    private readonly settings: PaymentSettingsService,
   ) {}
-
-  private get bankName() {
-    return this.config.get<string>('BANK_NAME') || 'TPBank';
-  }
-
-  private get bankAccount() {
-    return this.config.get<string>('BANK_ACCOUNT') || '00002346971';
-  }
 
   /** Tạo đơn mới (`items`) hoặc thanh toán lại đơn có sẵn (`orderId`), rồi trả thông tin thanh toán. */
   async createPayment(
@@ -74,6 +68,8 @@ export class PaymentsService {
         shippingAddress: dto.shippingAddress,
         paymentMethod,
         shipping: dto.shipping,
+        couponCode: dto.couponCode,
+        note: dto.note,
         source: dto.source,
         metadata: dto.metadata,
       },
@@ -86,11 +82,23 @@ export class PaymentsService {
     return this.orders.getPaymentStatus(code);
   }
 
-  private toPaymentResponse(summary: OrderPaymentSummary): PaymentResponse {
-    const { paymentMethod, code, subtotal, shippingFee, amount, shipping } =
-      summary;
+  private async toPaymentResponse(
+    summary: OrderPaymentSummary,
+  ): Promise<PaymentResponse> {
+    const {
+      orderId,
+      paymentMethod,
+      code,
+      subtotal,
+      discount,
+      shippingFee,
+      amount,
+      shipping,
+    } = summary;
     if (paymentMethod === 'cod') {
       return {
+        orderId,
+        discount,
         paymentMethod: 'cod',
         code,
         subtotal,
@@ -101,26 +109,33 @@ export class PaymentsService {
       };
     }
 
+    const bank = await this.settings.getBank();
     return {
+      orderId,
+      discount,
       paymentMethod: 'bank',
       code,
       subtotal,
       shippingFee,
       codAmount: 0,
       amount,
-      qrUrl: this.makeQrUrl(amount, code),
-      bank: this.bankName,
-      accountNumber: this.bankAccount,
+      qrUrl: this.makeQrUrl(bank, amount, code),
+      bank: bank.bankName,
+      accountNumber: bank.bankAccount,
       expiresAt: summary.expiresAt,
       shipping,
     };
   }
 
-  private makeQrUrl(amount: number, code: string) {
+  private makeQrUrl(
+    bank: { bankName: string; bankAccount: string },
+    amount: number,
+    code: string,
+  ) {
     const url = new URL('https://qr.sepay.vn/img');
     url.search = new URLSearchParams({
-      acc: this.bankAccount,
-      bank: this.bankName,
+      acc: bank.bankAccount,
+      bank: bank.bankName,
       amount: String(amount),
       des: code,
     }).toString();

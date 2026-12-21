@@ -1,10 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+export type UserRole = 'customer' | 'staff' | 'admin';
+
 export type TokenPayload = {
   sub: string;
-  role: 'customer' | 'admin';
+  role: UserRole;
   exp: number;
 };
+
+const ROLES: UserRole[] = ['customer', 'staff', 'admin'];
 
 function secret() {
   const value = process.env.JWT_SECRET;
@@ -12,7 +16,7 @@ function secret() {
   return value;
 }
 
-export function signToken(userId: string, role: TokenPayload['role']) {
+export function signToken(userId: string, role: UserRole) {
   const header = Buffer.from(
     JSON.stringify({ alg: 'HS256', typ: 'JWT' }),
   ).toString('base64url');
@@ -44,7 +48,7 @@ export function verifyToken(token: string): TokenPayload | null {
     ) as TokenPayload;
     if (
       !decoded.sub ||
-      !['customer', 'admin'].includes(decoded.role) ||
+      !ROLES.includes(decoded.role) ||
       decoded.exp <= Date.now() / 1000
     ) {
       return null;

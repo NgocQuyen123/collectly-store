@@ -1,6 +1,12 @@
-import { AuthForm } from "@/features/auth/auth-form";
+import { AdminPageLoading } from "@/features/admin/components/admin-page-loading";
+import { Suspense } from "react";
+import { AdminLoginPage } from "@/features/auth/admin-login-page";
 
-/** Trang đăng nhập riêng cho tài khoản có quyền quản trị. */
-export default function AdminLoginPage() {
-  return <AuthForm mode="login" adminLogin />;
+/** Trang đăng nhập riêng cho admin / nhân viên. */
+export default function Page() {
+  return (
+    <Suspense fallback={<AdminPageLoading />}>
+      <AdminLoginPage />
+    </Suspense>
+  );
 }

@@ -1,20 +1,40 @@
 import { api } from "@/lib/api";
-import type { Session } from "./types";
+import type { LoginResult, RegisterInput, RegisterResult, Session } from "./types";
 
+/** Trả phiên, hoặc `LoginChallenge` nếu tài khoản quản trị/nhân viên cần nhập mã gửi qua email. */
 export const login = (identifier: string, password: string) => {
-  const trimmedIdentifier = identifier.trim();
-  const identity = trimmedIdentifier.includes("@") ? { email: trimmedIdentifier } : { username: trimmedIdentifier };
-  return api<Session>("/auth/login", { method: "POST", body: JSON.stringify({ ...identity, password }) });
+  const trimmed = identifier.trim();
+  const identity = trimmed.includes("@") ? { email: trimmed } : { username: trimmed };
+  return api<LoginResult>("/auth/login", { method: "POST", body: JSON.stringify({ ...identity, password }) });
 };
 
-export const register = (name: string, identifier: string, password: string) => {
-  const trimmedIdentifier = identifier.trim();
-  const identity = trimmedIdentifier.includes("@") ? { email: trimmedIdentifier } : { username: trimmedIdentifier };
-  return api<Session>("/auth/register", { method: "POST", body: JSON.stringify({ name, ...identity, password }) });
-};
+export const register = (input: RegisterInput) =>
+  api<RegisterResult>("/auth/register", { method: "POST", body: JSON.stringify(input) });
 
-export const registerWithGoogle = (credential: string) =>
-  api<Session>("/auth/google/register", { method: "POST", body: JSON.stringify({ credential }) });
+export const loginWithGoogle = (credential: string) =>
+  api<LoginResult>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
+
+/** Bước 2 của xác thực 2 lớp: mã 6 số đúng → cấp phiên. */
+export const verifyLoginCode = (challengeId: string, code: string) =>
+  api<Session>("/auth/login/verify-code", { method: "POST", body: JSON.stringify({ challengeId, code }) });
+
+export const resendLoginCode = (challengeId: string) =>
+  api<{ email: string; expiresInSeconds: number }>("/auth/login/resend-code", {
+    method: "POST",
+    body: JSON.stringify({ challengeId }),
+  });
+
+export const verifyEmail = (token: string) =>
+  api<{ message: string }>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
+
+export const resendVerification = (email: string) =>
+  api<{ message: string }>("/auth/resend-verification", { method: "POST", body: JSON.stringify({ email }) });
+
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  api<{ message: string }>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
 
 export const requestPasswordReset = (email: string) =>
   api<{ message: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });

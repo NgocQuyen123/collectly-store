@@ -1,5 +1,8 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsIn,
   IsInt,
   IsMongoId,
@@ -9,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 export class OrderItemDto {
@@ -165,4 +169,33 @@ export class OrderShippingOptionDto {
   @IsInt()
   @Min(1)
   senderWard?: number;
+}
+
+/** Body của POST /orders/quote: xem trước tiền hàng, giảm giá, phí ship (UC14 bước 4). */
+export class QuoteOrderDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemDto)
+  items: OrderItemDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OrderShippingAddressDto)
+  shippingAddress?: OrderShippingAddressDto;
+
+  @IsOptional()
+  @IsIn(['bank', 'cod'])
+  paymentMethod?: 'bank' | 'cod';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  serviceCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  couponCode?: string;
 }
