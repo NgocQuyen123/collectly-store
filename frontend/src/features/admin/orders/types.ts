@@ -170,6 +170,20 @@ export type OrderRefundInput = {
 };
 
 export type BulkOrderResult = { results: { id: string; ok: boolean; error?: string }[]; succeeded: number };
+/** Đơn đã bấm "Tạo vận đơn", đang chờ xuất vào file Excel import ViettelPost. */
+export type WaybillQueueRow = {
+  _id: string;
+  code?: string;
+  receiver: string;
+  phone: string;
+  address: string;
+  itemCount: number;
+  weight: number;
+  codAmount: number;
+  serviceCode?: string;
+  queuedAt?: string;
+};
+
 export type BulkWaybillResult = {
   results: { id: string; ok: boolean; trackingCode?: string; error?: string }[];
   created: number;

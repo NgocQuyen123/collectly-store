@@ -9,6 +9,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -97,4 +98,29 @@ export class OrderNoteDto {
   @IsString()
   @MaxLength(300)
   note?: string;
+}
+
+/** Danh sách đơn cần xuất file Excel vận đơn; bỏ trống = mọi đơn đang chờ xuất. */
+export class ExportWaybillsDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsMongoId({ each: true })
+  ids?: string[];
+}
+
+export class MarkWaybillsExportedDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1000)
+  @IsMongoId({ each: true })
+  ids: string[];
+}
+
+export class TrackingCodeDto {
+  @IsString()
+  @Matches(/^[A-Za-z0-9._-]{4,40}$/, {
+    message: 'Mã vận đơn chỉ gồm chữ, số, dấu . _ - (4–40 ký tự)',
+  })
+  trackingCode: string;
 }

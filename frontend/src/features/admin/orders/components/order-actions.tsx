@@ -1,13 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useConfirm } from "../../hooks/useConfirm";
+import { useAdminAccess } from "../../shell/hooks/useAdminAccess";
 import { PromptModal } from "../../components/prompt-modal";
 import {
   adminDangerButtonClassName,
   adminPrimaryButtonClassName,
   adminSecondaryButtonClassName,
 } from "../../components/form-styles";
-import { adminStatusTargets, ADMIN_CANCEL_REASONS, ORDER_STATUS_TEXT } from "../order-labels";
+import { adminStatusTargets, ADMIN_CANCEL_REASONS, canDeleteOrder, ORDER_STATUS_TEXT } from "../order-labels";
 import type { useOrderDetail } from "../hooks/useOrderDetail";
 import type { AdminOrderDetail } from "../types";
 import { WaybillModal } from "./waybill-modal";
@@ -18,6 +21,7 @@ type Dialog =
   | "status"
   | "waybill"
   | "cancelWaybill"
+  | "trackingCode"
   | "shipping"
   | "delivered"
   | "returning"
@@ -28,6 +32,9 @@ type Dialog =
 /** Nút thao tác theo trạng thái đơn (UC27 xác nhận/huỷ, UC28 vận đơn, cập nhật thủ công, giao tại quầy). */
 export function OrderActions({ order, detail }: { order: AdminOrderDetail; detail: Detail }) {
   const [dialog, setDialog] = useState<Dialog>(null);
+  const router = useRouter();
+  const { isAdmin } = useAdminAccess();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const busy = detail.action.busy;
   const close = () => setDialog(null);
   const done = (ok: boolean) => ok && close();
@@ -37,8 +44,24 @@ export function OrderActions({ order, detail }: { order: AdminOrderDetail; detai
   const [target, setTarget] = useState("");
   const targets = adminStatusTargets(order);
 
+  async function remove() {
+    const ok = await confirm({
+      title: "Xoá đơn hàng",
+      message: `Xoá hẳn đơn #${order.code ?? ""} khỏi hệ thống? Không khôi phục được.`,
+      confirmLabel: "Xoá đơn",
+      danger: true,
+    });
+    if (ok && (await detail.remove())) router.replace("/admin/orders");
+  }
+
   return (
     <div className="flex flex-wrap gap-2">
+      {confirmDialog}
+      {isAdmin && canDeleteOrder(order) && (
+        <button type="button" className={adminDangerButtonClassName} disabled={busy} onClick={() => void remove()}>
+          Xoá đơn
+        </button>
+      )}
       {s === "pending" && (
         <button
           type="button"
@@ -72,14 +95,16 @@ export function OrderActions({ order, detail }: { order: AdminOrderDetail; detai
       )}
       {s === "awaiting_pickup" && (
         <>
-          <button
-            type="button"
-            className={adminSecondaryButtonClassName}
-            disabled={busy}
-            onClick={() => void detail.print()}
-          >
-            In vận đơn
-          </button>
+          {!order.shipment?.trackingCode && (
+            <button
+              type="button"
+              className={adminPrimaryButtonClassName}
+              disabled={busy}
+              onClick={() => setDialog("trackingCode")}
+            >
+              Nhập mã vận đơn
+            </button>
+          )}
           <button
             type="button"
             className={adminSecondaryButtonClassName}
@@ -207,10 +232,28 @@ export function OrderActions({ order, detail }: { order: AdminOrderDetail; detai
           onConfirm={(reason) => void detail.cancel(reason).then(done)}
         />
       )}
+      {dialog === "trackingCode" && (
+        <PromptModal
+          title="Nhập mã vận đơn ViettelPost"
+          message="Dán mã vận đơn ViettelPost cấp sau khi bạn import file Excel. Có mã rồi hệ thống mới theo dõi được hành trình và khách thấy mã trên đơn."
+          placeholder="Ví dụ: 1234567890"
+          required
+          busy={busy}
+          confirmLabel="Lưu mã"
+          onClose={close}
+          onConfirm={(code) => void detail.assignTrackingCode(code).then(done)}
+        />
+      )}
       {dialog === "cancelWaybill" && (
         <PromptModal
           title="Huỷ vận đơn"
-          message="Chỉ huỷ được khi bưu tá chưa lấy hàng."
+          message={
+            order.shipment?.exportStatus === "exported"
+              ? "Vận đơn đã được import lên ViettelPost: hệ thống chỉ đưa đơn về Đã xác nhận, bạn cần tự huỷ đơn đó trên ViettelPost."
+              : order.shipment?.exportStatus === "pending"
+                ? "Đơn sẽ bị gỡ khỏi file Excel vận đơn chờ xuất."
+                : "Chỉ huỷ được khi bưu tá chưa lấy hàng."
+          }
           busy={busy}
           danger
           confirmLabel="Huỷ vận đơn"

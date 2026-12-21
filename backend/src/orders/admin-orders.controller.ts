@@ -18,9 +18,12 @@ import {
   BulkCancelOrdersDto,
   ChangeStatusDto,
   CreateWaybillDto,
+  ExportWaybillsDto,
+  MarkWaybillsExportedDto,
   OrderIdsDto,
   OrderNoteDto,
   ShippingStatusDto,
+  TrackingCodeDto,
 } from './dto/admin-order.dto';
 import {
   CreateManualOrderDto,
@@ -29,9 +32,11 @@ import {
 } from './dto/manual-order.dto';
 import { AdminEditOrderDto } from './dto/order-edit.dto';
 import { OrderBulkService } from './order-bulk.service';
+import { OrderDeletionService } from './order-deletion.service';
 import { OrderEditingService } from './order-editing.service';
 import { OrderFulfillmentService } from './order-fulfillment.service';
 import { OrderManualService } from './order-manual.service';
+import { OrderWaybillExportService } from './order-waybill-export.service';
 import { OrderWaybillService } from './order-waybill.service';
 
 @Controller('admin/orders')
@@ -44,6 +49,8 @@ export class AdminOrdersController {
     private readonly waybills: OrderWaybillService,
     private readonly manual: OrderManualService,
     private readonly editing: OrderEditingService,
+    private readonly deletion: OrderDeletionService,
+    private readonly waybillExport: OrderWaybillExportService,
   ) {}
 
   @Get()
@@ -90,14 +97,35 @@ export class AdminOrdersController {
     return this.bulk.cancelMany(dto.ids, dto.reason, user.sub);
   }
 
+  /** Xoá hẳn đơn đã huỷ / hết hạn chưa thu tiền — chỉ admin. */
+  @Post('bulk/delete')
+  @StaffAccess()
+  bulkDelete(@Body() dto: OrderIdsDto) {
+    return this.bulk.deleteMany(dto.ids);
+  }
+
   @Post('waybills/bulk')
   createWaybills(@Body() dto: OrderIdsDto, @CurrentUser() user: TokenPayload) {
     return this.waybills.createMany(dto.ids, user.sub);
   }
 
-  @Post('waybills/print')
-  printWaybills(@Body() dto: OrderIdsDto) {
-    return this.waybills.print(dto.ids);
+  /** Đơn đã bấm "Tạo vận đơn" đang chờ xuất file Excel. */
+  @Get('waybills/pending')
+  pendingWaybills() {
+    return this.waybillExport.pending();
+  }
+
+  @Post('waybills/export')
+  exportWaybills(@Body() dto: ExportWaybillsDto) {
+    return this.waybillExport.exportFile(dto.ids);
+  }
+
+  @Post('waybills/exported')
+  markWaybillsExported(
+    @Body() dto: MarkWaybillsExportedDto,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    return this.waybillExport.markExported(dto.ids, user.sub);
   }
 
   @Get(':id')
@@ -142,6 +170,12 @@ export class AdminOrdersController {
     return this.fulfillment.cancel(id, dto, user.sub);
   }
 
+  @Delete(':id')
+  @StaffAccess()
+  remove(@Param('id') id: string) {
+    return this.deletion.remove(id);
+  }
+
   @Get(':id/waybill-draft')
   waybillDraft(@Param('id') id: string) {
     return this.waybills.draft(id);
@@ -154,6 +188,15 @@ export class AdminOrdersController {
     @CurrentUser() user: TokenPayload,
   ) {
     return this.waybills.create(id, dto, user.sub);
+  }
+
+  @Patch(':id/tracking-code')
+  assignTrackingCode(
+    @Param('id') id: string,
+    @Body() dto: TrackingCodeDto,
+    @CurrentUser() user: TokenPayload,
+  ) {
+    return this.waybills.assignTrackingCode(id, dto.trackingCode, user.sub);
   }
 
   @Delete(':id/waybill')

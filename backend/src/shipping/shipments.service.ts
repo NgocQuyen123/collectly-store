@@ -56,7 +56,6 @@ export class ShipmentsService {
     ]);
     if (
       !sender.provinceId ||
-      !sender.districtId ||
       !sender.wardId ||
       !sender.address ||
       !sender.phone
@@ -120,32 +119,6 @@ export class ShipmentsService {
         `ViettelPost không huỷ được vận đơn: ${response?.message || 'Lỗi không xác định'}`,
       );
     }
-  }
-
-  /** Link in nhãn vận đơn (UC28 bước 5). */
-  async printLabel(trackingCodes: string[]) {
-    const token = await this.settings.getToken();
-    const response = await this.viettelPost.requestJson<
-      ViettelPostResponse<unknown>
-    >('/v2/order/printing-code', {
-      method: 'POST',
-      body: {
-        EXPIRY_TIME: Date.now() + 24 * 60 * 60_000,
-        ORDER_ARRAY: trackingCodes,
-      },
-      token,
-      cookie: this.orderCookie,
-      label: 'in nhãn vận đơn',
-    });
-    if (!response || response.error || typeof response.message !== 'string') {
-      throw new BadRequestException('ViettelPost không tạo được link in nhãn.');
-    }
-    const printBase =
-      this.config.get<string>('VIETTELPOST_PRINT_URL') ||
-      'https://digitalize.viettelpost.vn/DigitalizePrint/report.do';
-    return {
-      url: `${printBase}?type=1&bill=${encodeURIComponent(response.message)}&showPostage=1`,
-    };
   }
 
   /** Token bí mật ViettelPost gửi kèm webhook, cấu hình ở VIETTELPOST_WEBHOOK_TOKEN. */

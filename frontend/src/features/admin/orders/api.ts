@@ -1,5 +1,5 @@
 import type { Order } from "@/features/orders/types";
-import { api } from "@/lib/api";
+import { api, downloadFile } from "@/lib/api";
 import { toQuery } from "../hooks/useAdminList";
 import type {
   AdminEditOrderInput,
@@ -18,6 +18,7 @@ import type {
   OrderRefundSummary,
   WaybillDraft,
   WaybillInput,
+  WaybillQueueRow,
 } from "./types";
 
 export const ORDERS_PAGE_SIZE = 20;
@@ -62,11 +63,32 @@ export const confirmOrders = (ids: string[]) =>
 export const cancelOrders = (ids: string[], reason: string) =>
   api<BulkOrderResult>("/admin/orders/bulk/cancel", { method: "POST", body: JSON.stringify({ ids, reason }) });
 
+/** Xoá hẳn đơn đã huỷ / hết hạn chưa thu tiền (chỉ admin). */
+export const deleteOrder = (id: string) => api<{ id: string }>(`/admin/orders/${id}`, { method: "DELETE" });
+
+export const deleteOrders = (ids: string[]) =>
+  api<BulkOrderResult>("/admin/orders/bulk/delete", { method: "POST", body: JSON.stringify({ ids }) });
+
+/* ---- Vận đơn qua file Excel ---- */
+
+export const adminWaybillQueuePath = "/admin/orders/waybills";
+
+export const getWaybillQueue = () => api<WaybillQueueRow[]>("/admin/orders/waybills/pending");
+
+/** Tải file Excel gồm đúng các đơn trong `ids` (đơn đang chờ xuất). */
+export const downloadWaybillSheet = (ids: string[]) =>
+  downloadFile("/admin/orders/waybills/export", "van-don-viettelpost.xlsx", { ids });
+
+/** Đã import file lên ViettelPost → các đơn rời hàng đợi. */
+export const markWaybillsExported = (ids: string[]) =>
+  api<{ updated: number }>("/admin/orders/waybills/exported", { method: "POST", body: JSON.stringify({ ids }) });
+
+/** Nhập mã vận đơn ViettelPost cấp sau khi import. */
+export const assignTrackingCode = (id: string, trackingCode: string) =>
+  patch(`/admin/orders/${id}/tracking-code`, { trackingCode });
+
 export const createWaybills = (ids: string[]) =>
   api<BulkWaybillResult>("/admin/orders/waybills/bulk", { method: "POST", body: JSON.stringify({ ids }) });
-
-export const printWaybills = (ids: string[]) =>
-  api<{ url: string }>("/admin/orders/waybills/print", { method: "POST", body: JSON.stringify({ ids }) });
 
 /* ---- Tạo đơn thủ công ---- */
 

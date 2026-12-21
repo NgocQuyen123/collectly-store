@@ -247,11 +247,6 @@ export class ProductsService {
   private async validateCategory(categoryId: string) {
     const category = await this.categories.findByIdOrNull(categoryId);
     if (!category) throw new BadRequestException('Danh mục không tồn tại');
-    if (!category.parentId) {
-      throw new BadRequestException(
-        'Sản phẩm chỉ được thuộc danh mục con, không được chọn danh mục cha',
-      );
-    }
   }
 
   private async validateBrand(brandId?: string | null) {

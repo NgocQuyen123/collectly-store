@@ -3,13 +3,14 @@
 import { useApiQuery } from "@/lib/use-api-query";
 import { useAdminAction } from "../../hooks/useAdminAction";
 import {
+  assignTrackingCode,
   cancelOrder,
   cancelWaybill,
   changeOrderStatus,
   confirmOrder,
+  deleteOrder,
   getAdminOrder,
   markReturnReceived,
-  printWaybills,
   setShippingStatus,
 } from "../api";
 
@@ -35,17 +36,20 @@ export function useOrderDetail(id: string) {
     changeStatus: (status: string, note?: string) =>
       perform(() => changeOrderStatus(id, status, note), "Đã đổi trạng thái đơn hàng."),
     cancel: (reason: string) => perform(() => cancelOrder(id, reason), "Đã huỷ đơn hàng."),
+    /** Xoá hẳn đơn; thành công thì không tải lại (đơn đã không còn) mà để màn hình quay về danh sách. */
+    remove: async () => Boolean(await action.run(() => deleteOrder(id), "Đã xoá đơn hàng.")),
+    assignTrackingCode: (trackingCode: string) =>
+      perform(() => assignTrackingCode(id, trackingCode), "Đã gán mã vận đơn cho đơn hàng."),
     cancelWaybill: (note?: string) =>
       perform(() => cancelWaybill(id, note), "Đã huỷ vận đơn, đơn quay lại trạng thái đã xác nhận."),
     setShipping: (status: "shipping" | "delivered" | "returning", note?: string) =>
       perform(() => setShippingStatus(id, status, note), "Đã cập nhật trạng thái giao hàng."),
     returnReceived: (note?: string) => perform(() => markReturnReceived(id, note), "Đã nhận hàng hoàn về kho."),
-    async print() {
-      const result = await action.run(() => printWaybills([id]));
-      if (result?.url) window.open(result.url, "_blank", "noopener");
-    },
     afterWaybill() {
-      action.setNotice({ tone: "success", text: "Đã tạo vận đơn ViettelPost." });
+      action.setNotice({
+        tone: "success",
+        text: "Đã thêm vào file Excel vận đơn. Vào Đơn hàng → Vận đơn chờ xuất để tải file import lên ViettelPost.",
+      });
       detail.reload();
     },
   };

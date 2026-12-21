@@ -87,7 +87,9 @@ export function OrdersTable({ orders, loading, selected, busy, onChangeStatus, o
             <AdminBadge tone={PAYMENT_TONE[order.paymentStatus]}>{PAYMENT_TEXT[order.paymentStatus]}</AdminBadge>
           </Td>
           <Td className="text-[12px]">
-            {order.deliveryMethod === "pickup" ? "Không cần" : (order.shipment?.trackingCode ?? "—")}
+            {order.deliveryMethod === "pickup"
+              ? "Không cần"
+              : (order.shipment?.trackingCode ?? (order.shipment?.exportStatus ? "Chờ cấp mã" : "—"))}
           </Td>
           <Td className="text-right font-semibold">{money.format(order.totalPrice)}</Td>
         </tr>

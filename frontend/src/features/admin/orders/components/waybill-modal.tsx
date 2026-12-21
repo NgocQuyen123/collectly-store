@@ -21,7 +21,7 @@ const PAYERS = [
 
 const numberOrUndefined = (value: string) => (value === "" ? undefined : Number(value));
 
-/** Tạo vận đơn ViettelPost cho một đơn đã xác nhận (UC28). */
+/** Tạo vận đơn cho một đơn đã xác nhận (UC28): ghi vào hàng đợi file Excel để import lên ViettelPost. */
 export function WaybillModal({
   orderId,
   onClose,
@@ -35,7 +35,7 @@ export function WaybillModal({
   const { draft, value } = form;
   return (
     <AdminModal
-      title="Tạo vận đơn ViettelPost"
+      title="Tạo vận đơn (ghi vào file Excel)"
       wide
       onClose={onClose}
       footer={
@@ -49,11 +49,15 @@ export function WaybillModal({
             disabled={!draft || form.saving}
             onClick={() => void form.submit()}
           >
-            {form.saving ? "Đang tạo…" : "Tạo vận đơn"}
+            {form.saving ? "Đang thêm…" : "Tạo vận đơn"}
           </button>
         </>
       }
     >
+      <p className="text-[#50575e]">
+        Thông tin dưới đây được ghi vào <strong>file Excel vận đơn</strong> (Đơn hàng → Vận đơn chờ xuất) để import lên
+        ViettelPost sau. Chưa gọi ViettelPost; mã vận đơn nhập lại sau khi import.
+      </p>
       {form.loadError && <AdminAlert>{form.loadError}</AdminAlert>}
       {draft && (
         <>

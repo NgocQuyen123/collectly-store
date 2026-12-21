@@ -145,7 +145,11 @@ export class OrderFulfillmentService {
   /** Admin huỷ đơn (UC27 4a): bắt buộc lý do; đơn đã có vận đơn thì huỷ vận đơn trước. */
   async cancel(id: string, dto: AdminCancelOrderDto, actorId: string) {
     const order = await this.transitions.findOrThrow(id);
-    if (order.status === 'awaiting_pickup' && order.shipment?.trackingCode) {
+    if (
+      order.status === 'awaiting_pickup' &&
+      order.shipment?.trackingCode &&
+      !order.shipment.exportStatus
+    ) {
       await this.shipments.cancel(order.shipment.trackingCode, dto.reason);
     }
     return this.cancellation.cancel(
@@ -269,7 +273,9 @@ export class OrderFulfillmentService {
     const messages = {
       awaiting_pickup: [
         'Đơn hàng đã được đóng gói',
-        `Đơn ${order.code} đã có mã vận đơn ${order.shipment?.trackingCode ?? ''} và đang chờ bưu tá ViettelPost lấy hàng.`,
+        order.shipment?.trackingCode
+          ? `Đơn ${order.code} đã có mã vận đơn ${order.shipment.trackingCode} và đang chờ bưu tá ViettelPost lấy hàng.`
+          : `Đơn ${order.code} đã được đóng gói và đang chờ bàn giao cho ViettelPost.`,
       ],
       shipping: [
         'Đơn hàng đang được giao',

@@ -13,6 +13,7 @@ import {
 import { PromptModal } from "../components/prompt-modal";
 import { Pagination } from "../components/pagination";
 import { StatusTabs } from "../components/status-tabs";
+import { useAdminAccess } from "../shell/hooks/useAdminAccess";
 import { adminOrderPath, ORDERS_PAGE_SIZE } from "./api";
 import { OrderFilters } from "./components/order-filters";
 import { OrdersTable } from "./components/orders-table";
@@ -26,6 +27,7 @@ type Order = AdminOrderRow;
 /** Danh sách đơn hàng (UC27, UC28). `?id=` / `?open=` (link cũ trong thông báo) chuyển sang trang chi tiết. */
 export function AdminOrders() {
   const orders = useAdminOrders();
+  const { isAdmin } = useAdminAccess();
   const router = useRouter();
   /** Đang hỏi lý do huỷ: "bulk" = các đơn đã chọn, hoặc một đơn đổi từ ô trạng thái. */
   const [cancelling, setCancelling] = useState<"bulk" | Order | null>(null);
@@ -142,20 +144,22 @@ export function AdminOrders() {
           </button>
           <button
             type="button"
-            className={adminSecondaryButtonClassName}
-            disabled={orders.action.busy}
-            onClick={() => void orders.bulkPrint()}
-          >
-            In vận đơn
-          </button>
-          <button
-            type="button"
             className={adminDangerButtonClassName}
             disabled={orders.action.busy}
             onClick={() => setCancelling("bulk")}
           >
             Huỷ đơn
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={adminDangerButtonClassName}
+              disabled={orders.action.busy}
+              onClick={() => void orders.bulkDelete()}
+            >
+              Xoá đơn
+            </button>
+          )}
           <button type="button" className="text-[#2271b1] hover:underline" onClick={orders.clearSelection}>
             Bỏ chọn
           </button>

@@ -5,7 +5,14 @@ import { useRealtime } from "@/lib/realtime";
 import { useAdminAction } from "../../hooks/useAdminAction";
 import { useAdminList } from "../../hooks/useAdminList";
 import { useConfirm } from "../../hooks/useConfirm";
-import { cancelOrders, changeOrderStatus, confirmOrders, createWaybills, getAdminOrders, printWaybills } from "../api";
+import {
+  cancelOrders,
+  changeOrderStatus,
+  confirmOrders,
+  createWaybills,
+  deleteOrders,
+  getAdminOrders,
+} from "../api";
 import type { AdminOrdersFilters, BulkOrderResult } from "../types";
 
 /** "Đã xác nhận 3/5 đơn. Lỗi: …" — gộp các lỗi giống nhau. */
@@ -76,22 +83,35 @@ export function useAdminOrders() {
         list.reload();
       }
     },
-    async bulkWaybills() {
+    async bulkDelete() {
+      const ok = await confirm({
+        title: "Xoá đơn hàng",
+        message: `Xoá hẳn ${selected.length} đơn đã chọn khỏi hệ thống? Không khôi phục được. Chỉ xoá được đơn đã huỷ / hết hạn chưa nhận tiền; đơn khác sẽ bị bỏ qua.`,
+        confirmLabel: "Xoá",
+        danger: true,
+      });
+      if (!ok) return;
       const result = await action.run(
-        () => createWaybills(selected),
-        (value) => {
-          const failed = value.results.filter((item) => !item.ok);
-          return `Đã tạo ${value.created}/${value.results.length} vận đơn.${failed.length ? ` Lỗi: ${failed.map((item) => item.error).join("; ")}` : ""}`;
-        },
+        () => deleteOrders(selected),
+        (value) => summarize("xoá", value),
       );
       if (result) {
         setSelected([]);
         list.reload();
       }
     },
-    async bulkPrint() {
-      const result = await action.run(() => printWaybills(selected));
-      if (result?.url) window.open(result.url, "_blank", "noopener");
+    async bulkWaybills() {
+      const result = await action.run(
+        () => createWaybills(selected),
+        (value) => {
+          const failed = value.results.filter((item) => !item.ok);
+          return `Đã thêm ${value.created}/${value.results.length} đơn vào file Excel vận đơn.${failed.length ? ` Lỗi: ${failed.map((item) => item.error).join("; ")}` : ""}`;
+        },
+      );
+      if (result) {
+        setSelected([]);
+        list.reload();
+      }
     },
   };
 }

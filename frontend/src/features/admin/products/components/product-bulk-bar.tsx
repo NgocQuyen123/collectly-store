@@ -110,7 +110,7 @@ export function ProductBulkBar({ count, busy, categories, onAction, onDelete, on
           }
         >
           {dialog === "category" ? (
-            <AdminField label="Danh mục mới" hint="Sản phẩm chỉ thuộc danh mục con.">
+            <AdminField label="Danh mục mới" hint="Chọn danh mục gốc hoặc danh mục con.">
               <select
                 className={adminFieldClassName}
                 value={categoryId}
@@ -119,9 +119,9 @@ export function ProductBulkBar({ count, busy, categories, onAction, onDelete, on
                 <option value="">Chọn danh mục</option>
                 {parents.map((parent) => {
                   const children = childrenByParent.get(parent._id) ?? [];
-                  if (!children.length) return null;
                   return (
                     <optgroup key={parent._id} label={parent.name}>
+                      <option value={parent._id}>{parent.name} (danh mục gốc)</option>
                       {children.map((child) => (
                         <option key={child._id} value={child._id}>
                           {child.name}

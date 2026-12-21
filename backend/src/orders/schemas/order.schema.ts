@@ -101,6 +101,17 @@ export class OrderShipment {
   @Prop() createdAt?: Date;
   @Prop() codCollected?: boolean;
   @Prop() cancelledTrackingCodes?: string[];
+  /** Vận đơn tạo qua file Excel: `pending` = đang chờ xuất file, `exported` = đã import lên ViettelPost. Không có = tạo qua API cũ. */
+  @Prop({ enum: ['pending', 'exported'] }) exportStatus?:
+    'pending' | 'exported';
+  @Prop() exportQueuedAt?: Date;
+  @Prop() exportedAt?: Date;
+  /** Thông số gói hàng + dịch vụ khai lúc tạo vận đơn (để ghi vào file Excel). */
+  @Prop() length?: number;
+  @Prop() width?: number;
+  @Prop() height?: number;
+  @Prop() payer?: number;
+  @Prop() note?: string;
 }
 
 const OrderShipmentSchema = SchemaFactory.createForClass(OrderShipment);

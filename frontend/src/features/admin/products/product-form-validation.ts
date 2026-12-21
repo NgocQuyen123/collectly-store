@@ -9,9 +9,7 @@ export function validateProductForm(form: ProductFormState, categories: Category
   if (!form.categoryId) return "Vui lòng chọn một danh mục sản phẩm hợp lệ.";
 
   const category = categories.find((item) => item._id === form.categoryId);
-  if (!category || !category.parentId) {
-    return "Sản phẩm chỉ được thuộc danh mục con, không được chọn danh mục cha.";
-  }
+  if (!category) return "Danh mục đã chọn không tồn tại.";
 
   if (!Number.isInteger(Number(form.weight)) || form.weight < 1) {
     return "Vui lòng nhập khối lượng sản phẩm (gram, số nguyên > 0) để tính phí vận chuyển.";

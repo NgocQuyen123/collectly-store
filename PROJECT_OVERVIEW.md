@@ -1890,3 +1890,47 @@ Luồng: `InventoryService.alertLowStock` (gọi sau khi trừ kho do đặt đ�
 - **Nút Google**: `google-button.tsx` hiển thị nút `button-social` (logo + "Tiếp tục với Google", cùng kích thước/viền/bo tròn nút Facebook cũ). Google chỉ cấp ID token qua nút iframe của họ nên nút thật được vẽ **trong suốt** (`.google-social-overlay`, `opacity: .01`) và phóng bằng `transform: scale` (đo bằng `ResizeObserver`) để phủ kín nút hiển thị. CSS thêm `.google-social*` trong `globals.css`.
 - **Kiểm tra**: xem lệnh chạy cuối phiên. Chưa thử trên trình duyệt: cần xem nút Google bấm được trên toàn bề mặt.
 - **Tồn đọng**: backend phải được khởi động lại sau khi điền `GOOGLE_CLIENT_ID` (backend đang chạy vẫn báo "chưa được cấu hình").
+
+## Thêm: xoá đơn hàng (chỉ admin)
+
+- **Quy tắc** (theo lựa chọn của người dùng: xoá hẳn, chỉ đơn huỷ/hết hạn, chỉ admin, có hàng loạt): xoá được khi `status = cancelled`, `paymentStatus` ≠ `paid`, `receivedAmount` = 0 và chưa có khoản hoàn tiền (`RefundsService.totalForOrder`). Đơn đã giao / đã thu tiền phải giữ lại cho hóa đơn, đối soát, báo cáo. Điều kiện lặp lại trong lệnh `deleteOne` nên đơn vừa nhận tiền / đổi trạng thái giữa chừng không bị xoá nhầm (409). Tồn kho và lượt mã giảm giá đã hoàn lúc huỷ đơn.
+- **Backend**: `orders/order-deletion.service.ts` (+ spec), `OrderBulkService.deleteMany`, route `DELETE /admin/orders/:id` và `POST /admin/orders/bulk/delete` với `@StaffAccess()` (chỉ admin, ghi đè quyền `orders` của controller); đăng ký trong `orders.module.ts`; `docs/ARCHITECTURE.md` (bảng use case của `orders`).
+- **Frontend** (`features/admin/orders`): `api.ts` (`deleteOrder`, `deleteOrders`), `order-labels.ts` (`canDeleteOrder`), nút "Xoá đơn" ở chi tiết đơn (`order-actions.tsx`, xong thì về danh sách) và ở thanh chọn nhiều đơn (`admin-orders.tsx`, `useAdminOrders.bulkDelete`); chỉ hiện với admin.
+- **Kiểm tra**: backend lint ✓, `npm test` 59 suites / 274 tests ✓, build ✓; frontend `tsc --noEmit` ✓, lint ✓. Chưa thử trên trình duyệt / DB thật.
+- **Còn tồn đọng**: thông báo cũ của khách trỏ tới đơn đã xoá sẽ ra "không tìm thấy". Chưa có xoá đơn ngay trên dòng danh sách (chỉ qua chọn nhiều hoặc trang chi tiết).
+
+## Sửa: sản phẩm chọn được cả danh mục gốc
+
+- Trước đây backend (`ProductsService.validateCategory`, bulk đổi danh mục ở `ProductAdminService`) và form (`product-form-validation.ts`) bắt buộc danh mục con. Nay chỉ kiểm danh mục có tồn tại; chọn danh mục gốc hay con đều được.
+- Frontend: `category-tree.tsx` cho chọn radio ở danh mục gốc (nhãn "Gốc"), `product-bulk-bar.tsx` thêm mục "<tên> (danh mục gốc)" vào từng nhóm. `product-admin.service.spec.ts` đổi test tương ứng (gốc/con hợp lệ, danh mục không tồn tại bị chặn).
+- Không cần sửa phần hiển thị: lọc theo danh mục của khách / admin và các section trang danh mục vốn đã lấy `findDescendantIds` (gồm chính danh mục đó), nên sản phẩm gắn thẳng vào danh mục gốc vẫn hiện khi xem danh mục gốc.
+- **Kiểm tra**: backend lint ✓, `npm test` 59 suites / 275 tests ✓, build ✓; frontend `tsc --noEmit` ✓, lint ✓. Chưa thử trên trình duyệt.
+- **Lưu ý**: sản phẩm gắn thẳng vào danh mục gốc sẽ không hiện khi khách lọc theo một danh mục con của nó.
+
+## Sửa: sửa sản phẩm xong không bị đá ra; bấm "Tất cả sản phẩm" luôn về danh sách
+
+- **Lỗi 1**: lưu sản phẩm đang sửa xong thì tự quay về danh sách. **Lỗi 2**: đang ở form sửa, bấm "Tất cả sản phẩm" ở menu vẫn ở form vì cùng route `/admin/products` nên component không đổi, chế độ sửa chỉ nằm trong state.
+- **Sửa** (`features/admin/products/hooks/useAdminProducts.ts`, `admin-products.tsx`, `product-list-screen.tsx`, 2 `page.tsx` bọc `Suspense`): chế độ sửa nay nằm trên URL `/admin/products?edit=<id>` (sản phẩm tải bằng `useApiQuery`). Menu về `/admin/products` → hết `?edit` → hiện danh sách (vẫn giữ bộ lọc / trang vì danh sách chỉ bị ẩn). Lưu khi sửa: ở lại trang, hiện thông báo, tải lại sản phẩm và dựng lại form (key theo `updatedAt`, vì ảnh blob đã upload xong bị thu hồi nên không giữ state cũ), danh sách tải lại ngầm. Thêm mới xong vẫn về danh sách; "Quay lại danh sách" và nhân bản (mở form sửa bản sao) giữ như cũ. Nút trình duyệt Back từ form sửa về danh sách.
+- **Kiểm tra**: frontend `tsc --noEmit` ✓, lint ✓, `next build` ✓. Chưa thử trên trình duyệt.
+
+## Sửa: không tạo được vận đơn (thiếu mã quận/huyện, sản phẩm thiếu kích thước)
+
+- **Lỗi 1** "Địa chỉ nhận thiếu tỉnh/quận/phường": `OrderWaybillService.create` và `ShipmentsService.create` bắt buộc `districtId`. Địa chỉ theo đơn vị hành chính mới (tỉnh → xã, không còn quận/huyện) lấy từ ViettelPost không có `DISTRICT_ID` nên đơn nào cũng bị chặn. Nay chỉ bắt buộc tỉnh + phường/xã; thiếu quận thì gửi `RECEIVER_DISTRICT`/`SENDER_DISTRICT` = 0 (`viettelpost-waybill.ts`). **Chưa thử với ViettelPost thật**: nếu ViettelPost vẫn đòi mã quận, nó sẽ trả lý do và hiện ra ở form tạo vận đơn.
+- **Lỗi 2** "Chưa khai đủ khối lượng / kích thước": 43/45 sản phẩm không có dài/rộng/cao. Đã điền kích thước hộp đóng gói gần đúng theo loại hàng bằng script một lần (dữ liệu, không phải code).
+- **Kiểm tra**: backend lint ✓, `npm test` 59 suites / 275 tests ✓, build ✓.
+- **Tồn đọng**: lần xoá DB trước đã xoá cả `shipping_settings` / `payment_settings` / `store_settings` (cấu hình kho lấy hàng, token ViettelPost, tài khoản/khoá SePay) → phải nhập lại ở Cài đặt (hoặc env `VIETTELPOST_*`).
+
+## Đổi: "Tạo vận đơn" ghi vào file Excel (import ViettelPost sau) thay vì gọi API
+
+- **Yêu cầu** (đã chốt với người dùng): bấm Tạo vận đơn thì gom vào một file Excel để import lên ViettelPost sau; tải file xong thì làm trống danh sách; đơn sang "Chờ lấy hàng" ngay, mã vận đơn nhập sau.
+- **Backend**: `OrderWaybillService.create` chuyển đơn `confirmed → awaiting_pickup`, ghi `shipment.exportStatus='pending'` + thông số gói hàng, **không còn gọi `ShipmentsService.create`** (code gọi API vẫn còn, chưa xoá). `OrderWaybillExportService` (hàng đợi, xuất .xlsx bằng `common/export/xlsx`, đánh dấu đã import), `waybill-sheet.ts` (cột file), `assignTrackingCode`, `cancel` không gọi ViettelPost cho vận đơn qua Excel, huỷ đơn / sửa đơn nhận biết vận đơn chưa có mã. Route mới: `GET waybills/pending`, `POST waybills/export`, `POST waybills/exported`, `PATCH :id/tracking-code`. Schema `OrderShipment` thêm `exportStatus/exportQueuedAt/exportedAt/length/width/height/payer/note`.
+- **Frontend** (`features/admin/orders`): trang `/admin/orders/waybills` ("Vận đơn chờ xuất": danh sách, Tải file Excel, Đã import lên ViettelPost) + mục menu Đơn hàng; nút "Nhập mã vận đơn" ở chi tiết đơn; chữ trong form tạo vận đơn, cột mã vận đơn và hộp Vận chuyển hiện "Chờ xuất file / Đã import, chờ nhập mã". `downloadFile` (`lib/api.ts`) hỗ trợ POST.
+- **Kiểm tra**: backend lint ✓, `npm test` 62 suites / 291 tests ✓, build ✓; frontend `tsc --noEmit` ✓, lint ✓, build (xem bên dưới).
+- **Chưa làm / tồn đọng**: tên cột file là bản ước lượng theo mẫu "tạo đơn hàng loạt" của ViettelPost, **chưa đối chiếu với file mẫu thật** — nếu ViettelPost báo sai cột thì sửa `WAYBILL_SHEET_HEADERS` trong `waybill-sheet.ts`. Webhook hành trình chỉ khớp đơn sau khi đã nhập mã vận đơn. Chưa thử trên trình duyệt.
+
+
+## Bỏ: chức năng "In vận đơn"
+
+- **Lý do**: nút gọi API in nhãn của ViettelPost, chỉ dùng được khi có token và mã vận đơn thật; bản demo không gửi hàng thật nên bỏ để tránh báo lỗi.
+- **Backend**: xoá route `POST /admin/orders/waybills/print`, `OrderWaybillService.print`, `ShipmentsService.printLabel`, biến `VIETTELPOST_PRINT_URL` khỏi `.env.example`.
+- **Frontend** (`features/admin/orders`): bỏ nút "In vận đơn" ở chi tiết đơn và ở thanh thao tác hàng loạt, cùng `printWaybills` (api) / `print` / `bulkPrint` (hook). `docs/ARCHITECTURE.md` bỏ chữ "in nhãn".

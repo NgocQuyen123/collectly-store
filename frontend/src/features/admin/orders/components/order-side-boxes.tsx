@@ -65,8 +65,15 @@ export function OrderSideBoxes({ order }: { order: AdminOrderDetail }) {
       {!pickup && (
         <MetaBox title="Vận chuyển">
           <InfoRow label="Dịch vụ">{order.shipping?.serviceName ?? order.shipping?.serviceCode ?? "—"}</InfoRow>
-          <InfoRow label="Mã vận đơn">{shipment?.trackingCode ?? "—"}</InfoRow>
-          {shipment?.statusName && <InfoRow label="Trạng thái VTP">{shipment.statusName}</InfoRow>}
+          <InfoRow label="Mã vận đơn">
+            {shipment?.trackingCode ??
+              (shipment?.exportStatus === "pending"
+                ? "Chờ xuất file Excel"
+                : shipment?.exportStatus === "exported"
+                  ? "Đã import, chờ nhập mã"
+                  : "—")}
+          </InfoRow>
+          {shipment?.statusName && <InfoRow label="Trạng thái vận đơn">{shipment.statusName}</InfoRow>}
           {shipment?.fee ? <InfoRow label="Cước ViettelPost">{money.format(shipment.fee)}</InfoRow> : null}
           {order.totalWeight ? <InfoRow label="Khối lượng">{order.totalWeight} g</InfoRow> : null}
           {order.deliveredAt && <InfoRow label="Giao lúc">{formatDateTime(order.deliveredAt)}</InfoRow>}

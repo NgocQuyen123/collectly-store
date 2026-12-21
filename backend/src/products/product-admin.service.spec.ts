@@ -37,9 +37,11 @@ function setup() {
   const categories = {
     findByIdOrNull: jest.fn((id: string) =>
       Promise.resolve(
-        id === 'child'
-          ? { _id: new Types.ObjectId(), parentId: new Types.ObjectId() }
-          : { _id: new Types.ObjectId() },
+        id === 'missing'
+          ? null
+          : id === 'child'
+            ? { _id: new Types.ObjectId(), parentId: new Types.ObjectId() }
+            : { _id: new Types.ObjectId() },
       ),
     ),
   };
@@ -64,11 +66,23 @@ describe('ProductAdminService.bulk', () => {
     });
   });
 
-  it('không cho chuyển sang danh mục cha', async () => {
-    const { service } = setup();
+  it('cho chuyển sang danh mục gốc hoặc danh mục con', async () => {
+    const { service, model } = setup();
     await expect(
       service.bulk({ ids, action: 'category', categoryId: 'parent' }),
+    ).resolves.toEqual({ updated: 2 });
+    await expect(
+      service.bulk({ ids, action: 'category', categoryId: 'child' }),
+    ).resolves.toEqual({ updated: 2 });
+    expect(model.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('không cho chuyển sang danh mục không tồn tại', async () => {
+    const { service, model } = setup();
+    await expect(
+      service.bulk({ ids, action: 'category', categoryId: 'missing' }),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(model.updateMany).not.toHaveBeenCalled();
   });
 
   it('tăng giá 10% theo từng SKU, bỏ giá gạch ngang không còn lớn hơn giá mới', async () => {

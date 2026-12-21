@@ -100,11 +100,16 @@ export function realtimeUrl(token: string) {
 }
 
 /** Tải file (CSV báo cáo…) có xác thực rồi lưu về máy. */
-export async function downloadFile(path: string, fallbackName: string) {
+export async function downloadFile(path: string, fallbackName: string, post?: unknown) {
   const scope = sessionScope();
   const token = getToken(scope);
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (post !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(`${API_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    method: post === undefined ? "GET" : "POST",
+    headers,
+    body: post === undefined ? undefined : JSON.stringify(post),
     cache: "no-store",
   });
   if (!response.ok) {

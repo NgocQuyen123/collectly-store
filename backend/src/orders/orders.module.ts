@@ -20,6 +20,7 @@ import { OrderCancellationService } from './order-cancellation.service';
 import { OrderCodeService } from './order-code.service';
 import { OrderExpirationService } from './order-expiration.service';
 import { OrderBulkService } from './order-bulk.service';
+import { OrderDeletionService } from './order-deletion.service';
 import { OrderEditPlannerService } from './order-edit-planner.service';
 import { OrderEditingService } from './order-editing.service';
 import { OrderRefundsService } from './order-refunds.service';
@@ -33,6 +34,7 @@ import { OrderReconciliationService } from './order-reconciliation.service';
 import { OrderShippingQuoteService } from './order-shipping-quote.service';
 import { OrderTrackingService } from './order-tracking.service';
 import { OrderTransitionsService } from './order-transitions.service';
+import { OrderWaybillExportService } from './order-waybill-export.service';
 import { OrderWaybillService } from './order-waybill.service';
 import {
   OrdersController,
@@ -77,11 +79,13 @@ import { Order, OrderSchema } from './schemas/order.schema';
     OrderCancellationService,
     OrderFulfillmentService,
     OrderBulkService,
+    OrderDeletionService,
     OrderEditPlannerService,
     OrderEditingService,
     OrderManualService,
     OrderRefundsService,
     OrderWaybillService,
+    OrderWaybillExportService,
     OrderTrackingService,
     OrderReconciliationService,
     OrderExpirationService,

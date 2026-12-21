@@ -129,10 +129,7 @@ export class ProductAdminService {
         const category = await this.categories.findByIdOrNull(
           dto.categoryId ?? '',
         );
-        if (!category?.parentId)
-          throw new BadRequestException(
-            'Hãy chọn danh mục con (sản phẩm không thuộc danh mục cha).',
-          );
+        if (!category) throw new BadRequestException('Danh mục không tồn tại.');
         const result = await this.products.updateMany(filter, {
           $set: { categoryId: category._id },
         });

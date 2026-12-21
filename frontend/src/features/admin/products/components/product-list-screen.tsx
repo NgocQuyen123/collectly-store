@@ -21,13 +21,12 @@ type ProductListScreenProps = {
   categories: Category[];
   brands: Brand[];
   /** Đang tải chi tiết sản phẩm để mở form sửa. */
-  opening: boolean;
   onCreate: () => void;
   onEdit: (id: string) => void;
 };
 
 /** Màn danh sách sản phẩm: tab trạng thái/tồn kho, lọc, chọn nhiều + thao tác hàng loạt, nhân bản, Excel. */
-export function ProductListScreen({ version, categories, brands, opening, onCreate, onEdit }: ProductListScreenProps) {
+export function ProductListScreen({ version, categories, brands, onCreate, onEdit }: ProductListScreenProps) {
   const list = useProductList(version);
   const page = list.data;
   const counts = page?.counts;
@@ -82,7 +81,7 @@ export function ProductListScreen({ version, categories, brands, opening, onCrea
       )}
       <ProductListTable
         rows={list.rows}
-        loading={list.loading || opening}
+        loading={list.loading}
         busy={list.action.busy}
         selected={list.selected}
         onToggle={list.toggle}

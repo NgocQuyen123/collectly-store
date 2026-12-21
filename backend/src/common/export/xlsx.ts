@@ -220,6 +220,9 @@ export function buildXlsx(sheet: XlsxSheet) {
   );
 }
 
+export const XLSX_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 /** Bảng dữ liệu thuần (một dòng tiêu đề + các dòng dữ liệu) — dùng cho các báo cáo dạng danh sách. */
 export function toXlsx(
   headers: string[],

@@ -48,6 +48,7 @@ export const adminNavigation: AdminNavEntry[] = [
     pathPrefixes: ["/admin/orders", "/admin/returns"],
     items: [
       { label: "Tất cả đơn hàng", href: "/admin/orders", permission: "orders", badge: "orders" },
+      { label: "Vận đơn chờ xuất", href: "/admin/orders/waybills", permission: "orders" },
       { label: "Trả hàng / hoàn tiền", href: "/admin/returns", permission: "returns", badge: "returns" },
       { label: "Hóa đơn", href: "/admin/orders/invoices", permission: "orders" },
     ],

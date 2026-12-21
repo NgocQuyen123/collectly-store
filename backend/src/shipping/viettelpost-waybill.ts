@@ -5,7 +5,8 @@ export type WaybillSender = {
   phone: string;
   address: string;
   provinceId: number;
-  districtId: number;
+  /** Đơn vị hành chính mới (tỉnh → xã) không có quận/huyện: bỏ trống thì gửi 0. */
+  districtId?: number;
   wardId: number;
   groupAddressId?: number;
   cusId?: number;
@@ -18,7 +19,7 @@ export type WaybillInput = {
     phone: string;
     address: string;
     provinceId: number;
-    districtId: number;
+    districtId?: number;
     wardId: number;
   };
   items: { name: string; price: number; quantity: number; weight: number }[];
@@ -51,7 +52,7 @@ export function buildWaybillPayload(
     SENDER_ADDRESS: sender.address,
     SENDER_PHONE: sender.phone,
     SENDER_PROVINCE: sender.provinceId,
-    SENDER_DISTRICT: sender.districtId,
+    SENDER_DISTRICT: sender.districtId ?? 0,
     SENDER_WARD: sender.wardId,
     SENDER_LATITUDE: 0,
     SENDER_LONGITUDE: 0,
@@ -59,7 +60,7 @@ export function buildWaybillPayload(
     RECEIVER_ADDRESS: input.receiver.address,
     RECEIVER_PHONE: input.receiver.phone,
     RECEIVER_PROVINCE: input.receiver.provinceId,
-    RECEIVER_DISTRICT: input.receiver.districtId,
+    RECEIVER_DISTRICT: input.receiver.districtId ?? 0,
     RECEIVER_WARD: input.receiver.wardId,
     RECEIVER_LATITUDE: 0,
     RECEIVER_LONGITUDE: 0,

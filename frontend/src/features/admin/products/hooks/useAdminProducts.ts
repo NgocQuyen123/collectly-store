@@ -1,61 +1,46 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import type { Product } from "@/features/products/types";
-import { errorText } from "@/lib/api";
+import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useApiQuery } from "@/lib/use-api-query";
-import {
-  createAdminProduct,
-  getAdminBrands,
-  getAdminCategories,
-  getAdminProduct,
-  updateAdminProduct,
-  type CreateProductPayload,
-} from "../api";
+import { createAdminProduct, getAdminBrands, getAdminCategories, getAdminProduct, updateAdminProduct } from "../api";
+import type { CreateProductPayload } from "../api";
 import { productToFormState } from "../product-form-model";
-import type { ProductFormState } from "../types";
 
 export type ProductsViewMode = "list" | "create" | "edit";
 
+/** Đường dẫn trang sửa sản phẩm; id nằm trên URL nên bấm lại "Tất cả sản phẩm" sẽ về danh sách. */
+export const adminProductEditPath = (id: string) => `/admin/products?edit=${id}`;
+
 /**
- * Điều phối màn sản phẩm admin: chuyển giữa list / create / edit, tải danh mục + thương hiệu cho form,
- * lưu sản phẩm. Danh sách (lọc, hàng loạt, Excel) nằm trong `useProductList`.
+ * Điều phối màn sản phẩm admin. Chế độ suy ra từ URL: `/admin/products/new` = thêm, `?edit=<id>` = sửa,
+ * còn lại = danh sách. Danh sách (lọc, hàng loạt, Excel) nằm trong `useProductList`.
  */
 export function useAdminProducts(initialMode: "list" | "create") {
   const router = useRouter();
-  const [viewMode, setViewMode] = useState<ProductsViewMode>(initialMode);
-  const [opening, setOpening] = useState(false);
-  const [error, setError] = useState("");
+  const editId = useSearchParams().get("edit");
+  const viewMode: ProductsViewMode = initialMode === "create" ? "create" : editId ? "edit" : "list";
   const [notice, setNotice] = useState("");
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [initialFormData, setInitialFormData] = useState<ProductFormState | undefined>();
   /** Tăng sau mỗi lần lưu để danh sách tải lại. */
   const [version, setVersion] = useState(0);
   const categories = useApiQuery("admin-product-categories", () => getAdminCategories());
   const brands = useApiQuery("admin-product-brands", () => getAdminBrands());
+  const product = useApiQuery(editId && initialMode === "list" ? `admin-product:${editId}` : null, () =>
+    getAdminProduct(editId ?? ""),
+  );
+  // Chỉ dựng lại dữ liệu form khi sản phẩm tải về thay đổi (sau khi lưu), không dựng lại mỗi lần render.
+  // `useApiQuery` giữ dữ liệu cũ khi đổi key, nên phải khớp id mới coi là sản phẩm đang sửa.
+  const editingProduct = viewMode === "edit" && product.data?._id === editId ? product.data : undefined;
+  const initialFormData = useMemo(
+    () => (editingProduct ? productToFormState(editingProduct) : undefined),
+    [editingProduct],
+  );
 
-  // Đồng bộ khi route đổi giữa /admin/products và /admin/products/new.
-  const [syncedInitialMode, setSyncedInitialMode] = useState(initialMode);
-  if (syncedInitialMode !== initialMode) {
-    setSyncedInitialMode(initialMode);
-    setViewMode(initialMode);
-  }
-
-  function resetMessages() {
-    setError("");
+  // Đổi sản phẩm đang sửa thì xoá thông báo của lần trước.
+  const [lastEditId, setLastEditId] = useState(editId);
+  if (lastEditId !== editId) {
+    setLastEditId(editId);
     setNotice("");
-  }
-
-  /** Về danh sách: trang /new thì đổi route, trang list thì đổi view. */
-  function backToList(afterSave: boolean) {
-    if (initialMode === "create") {
-      router.push("/admin/products");
-      return;
-    }
-    setViewMode("list");
-    setEditingProduct(null);
-    if (afterSave) setVersion((value) => value + 1);
   }
 
   return {
@@ -63,42 +48,33 @@ export function useAdminProducts(initialMode: "list" | "create") {
     version,
     categories: categories.data ?? [],
     brands: brands.data ?? [],
-    opening,
-    error: error || categories.error || brands.error || "",
+    error: notice ? "" : product.error || categories.error || brands.error || "",
     notice,
-    dismissError: () => setError(""),
     dismissNotice: () => setNotice(""),
+    /** Đang mở trang sửa nhưng chưa tải xong sản phẩm. */
+    loadingProduct: viewMode === "edit" && !product.error && !editingProduct,
     editingProduct,
     initialFormData,
     startCreate() {
-      setEditingProduct(null);
-      setInitialFormData(undefined);
-      resetMessages();
+      setNotice("");
       if (initialMode === "list") router.push("/admin/products/new");
-      else setViewMode("create");
     },
-    async startEdit(id: string) {
-      resetMessages();
-      setOpening(true);
-      try {
-        const full = await getAdminProduct(id);
-        setEditingProduct(full);
-        setInitialFormData(productToFormState(full));
-        setViewMode("edit");
-      } catch (cause) {
-        setError(errorText(cause, "Không tải được chi tiết sản phẩm."));
-      } finally {
-        setOpening(false);
-      }
+    startEdit(id: string) {
+      setNotice("");
+      router.push(adminProductEditPath(id));
     },
-    cancelForm: () => backToList(false),
+    /** Quay lại danh sách mà không lưu. */
+    cancelForm: () => router.push("/admin/products"),
     handleSaveSuccess(message: string) {
       setNotice(message);
-      setError("");
-      backToList(true);
+      setVersion((value) => value + 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      // Thêm mới xong về danh sách; sửa xong ở lại trang sửa và nạp lại dữ liệu mới nhất.
+      if (viewMode === "edit") product.reload();
+      else router.push("/admin/products");
     },
     save(payload: CreateProductPayload) {
-      if (viewMode === "edit" && editingProduct?._id) return updateAdminProduct(editingProduct._id, payload);
+      if (viewMode === "edit" && editId) return updateAdminProduct(editId, payload);
       return createAdminProduct(payload);
     },
   };

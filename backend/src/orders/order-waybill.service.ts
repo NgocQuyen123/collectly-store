@@ -52,6 +52,10 @@ export class OrderWaybillService {
     };
   }
 
+  /**
+   * "Tạo vận đơn": không gọi ViettelPost mà đưa đơn vào hàng đợi file Excel (xem `OrderWaybillExportService`);
+   * mã vận đơn do ViettelPost cấp sau khi import, nhân viên nhập lại bằng `assignTrackingCode`.
+   */
   async create(id: string, dto: CreateWaybillDto, actorId: string) {
     const order = await this.transitions.findOrThrow(id);
     if (order.deliveryMethod === 'pickup')
@@ -60,74 +64,77 @@ export class OrderWaybillService {
       );
     if (order.status !== 'confirmed')
       throw new ConflictException('Chỉ tạo vận đơn cho đơn đã xác nhận.');
-    if (order.shipment?.trackingCode)
+    if (order.shipment?.trackingCode || order.shipment?.exportStatus)
       throw new ConflictException('Đơn đã có vận đơn.');
     const address = order.shippingAddress;
-    if (!address.provinceId || !address.districtId || !address.wardId) {
+    if (!address.provinceId || !address.wardId) {
       throw new BadRequestException(
-        'Địa chỉ nhận thiếu tỉnh/quận/phường, vui lòng kiểm tra lại đơn hàng.',
+        'Địa chỉ nhận thiếu tỉnh/thành hoặc phường/xã, vui lòng kiểm tra lại đơn hàng.',
       );
     }
     const defaults = await this.shipments.draftDefaults();
     const parcel = await this.parcelOf(order, defaults.defaultWeight);
-    const weight = dto.weight ?? parcel.weight;
-    const serviceCode =
-      dto.serviceCode ||
-      order.shipping?.serviceCode ||
-      defaults.defaultServiceCode;
-    const created = await this.shipments.create({
-      orderCode: order.code ?? order._id.toString(),
-      receiver: {
-        name: address.receiver,
-        phone: address.phone,
-        address: [address.detail, address.wardName, address.provinceName]
-          .filter(Boolean)
-          .join(', '),
-        provinceId: address.provinceId,
-        districtId: address.districtId,
-        wardId: address.wardId,
-      },
-      items: order.items.map((item, index) => ({
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-        weight: parcel.lines[index].weight,
-      })),
-      weight,
-      length: dto.length ?? parcel.length,
-      width: dto.width ?? parcel.width,
-      height: dto.height ?? parcel.height,
-      serviceCode,
-      codAmount: this.codAmountOf(order),
-      productValue: order.subtotal ?? order.totalPrice,
-      payer: dto.payer,
-      note: dto.note,
-    });
     const now = new Date();
-    const actor = await this.actorName(actorId);
     const updated = await this.transitions.move(order._id, 'awaiting_pickup', {
-      by: actor,
-      note: `Tạo vận đơn ${created.trackingCode}`,
+      by: await this.actorName(actorId),
+      note: 'Thêm vào file Excel vận đơn ViettelPost (chờ import)',
       from: ['confirmed'],
       set: {
-        'shipment.trackingCode': created.trackingCode,
-        'shipment.fee': created.fee,
-        'shipment.serviceCode': serviceCode,
-        'shipment.weight': weight,
-        'shipment.expectedHours': created.expectedHours,
+        'shipment.exportStatus': 'pending',
+        'shipment.exportQueuedAt': now,
         'shipment.createdAt': now,
-        'shipment.statusName': 'Chờ lấy hàng',
+        'shipment.statusName': 'Chờ cấp mã vận đơn',
+        'shipment.serviceCode':
+          dto.serviceCode ||
+          order.shipping?.serviceCode ||
+          defaults.defaultServiceCode,
+        'shipment.weight': dto.weight ?? parcel.weight,
+        'shipment.length': dto.length ?? parcel.length,
+        'shipment.width': dto.width ?? parcel.width,
+        'shipment.height': dto.height ?? parcel.height,
+        'shipment.payer': dto.payer ?? defaults.payer,
+        'shipment.note': dto.note?.trim() || undefined,
       },
     });
-    if (!updated) {
-      // Đơn vừa bị huỷ/đổi trong lúc gọi ViettelPost → huỷ vận đơn vừa tạo để không lệch.
-      await this.shipments
-        .cancel(created.trackingCode, 'Đơn hàng đã thay đổi trạng thái')
-        .catch(() => undefined);
+    if (!updated)
       throw new ConflictException(
         'Đơn hàng đã thay đổi trạng thái trong lúc tạo vận đơn.',
       );
-    }
+    await this.fulfillment
+      .notifyShippingStage(updated, 'awaiting_pickup')
+      .catch(() => undefined);
+    return updated.toObject();
+  }
+
+  /** Nhân viên dán mã vận đơn ViettelPost cấp sau khi import file → đơn theo dõi được hành trình, in được nhãn. */
+  async assignTrackingCode(id: string, trackingCode: string, actorId: string) {
+    const code = trackingCode.trim();
+    const order = await this.transitions.findOrThrow(id);
+    if (order.status !== 'awaiting_pickup' || !order.shipment?.exportStatus)
+      throw new ConflictException(
+        'Chỉ nhập mã cho đơn đang chờ lấy hàng được tạo qua file Excel.',
+      );
+    if (order.shipment.trackingCode)
+      throw new ConflictException('Đơn đã có mã vận đơn.');
+    const used = await this.transitions.findByTrackingCode(code);
+    if (used)
+      throw new ConflictException(
+        `Mã vận đơn ${code} đã gắn với đơn ${used.code ?? ''}.`,
+      );
+    const updated = await this.transitions.move(order._id, 'awaiting_pickup', {
+      by: await this.actorName(actorId),
+      note: `Gán mã vận đơn ${code}`,
+      from: ['awaiting_pickup'],
+      where: { 'shipment.trackingCode': { $in: [null, ''] } },
+      set: {
+        'shipment.trackingCode': code,
+        'shipment.statusName': 'Chờ lấy hàng',
+        'shipment.exportStatus': 'exported',
+        'shipment.exportedAt': order.shipment.exportedAt ?? new Date(),
+      },
+    });
+    if (!updated)
+      throw new ConflictException('Đơn hàng vừa thay đổi, vui lòng tải lại.');
     await this.fulfillment
       .notifyShippingStage(updated, 'awaiting_pickup')
       .catch(() => undefined);
@@ -161,42 +168,41 @@ export class OrderWaybillService {
     return { results, created: results.filter((item) => item.ok).length };
   }
 
-  /** Huỷ vận đơn trước khi bưu tá lấy hàng (UC28 1a) → đơn quay lại "Đã xác nhận". */
+  /**
+   * Huỷ vận đơn trước khi bưu tá lấy hàng (UC28 1a) → đơn quay lại "Đã xác nhận".
+   * Vận đơn tạo qua file Excel không gọi API ViettelPost: nếu đã import thì phải huỷ thêm trên ViettelPost.
+   */
   async cancel(id: string, note: string | undefined, actorId: string) {
     const order = await this.transitions.findOrThrow(id);
     const trackingCode = order.shipment?.trackingCode;
-    if (order.status !== 'awaiting_pickup' || !trackingCode) {
+    const viaExcel = Boolean(order.shipment?.exportStatus);
+    if (order.status !== 'awaiting_pickup' || !(trackingCode || viaExcel)) {
       throw new ConflictException(
         'Chỉ huỷ được vận đơn khi đơn đang chờ lấy hàng.',
       );
     }
-    await this.shipments.cancel(trackingCode, note || 'Cửa hàng huỷ vận đơn');
+    if (trackingCode && !viaExcel)
+      await this.shipments.cancel(trackingCode, note || 'Cửa hàng huỷ vận đơn');
+    const label = trackingCode ? ` ${trackingCode}` : '';
+    const imported =
+      viaExcel && order.shipment?.exportStatus === 'exported'
+        ? ' (file đã import, nhớ huỷ trên ViettelPost)'
+        : '';
     const updated = await this.transitions.moveOrThrow(order._id, 'confirmed', {
       by: await this.actorName(actorId),
-      note: `Huỷ vận đơn ${trackingCode}${note ? `: ${note}` : ''}`,
+      note: `Huỷ vận đơn${label}${note ? `: ${note}` : ''}${imported}`,
       from: ['awaiting_pickup'],
       set: {
         shipment: {
           events: [],
           cancelledTrackingCodes: [
             ...(order.shipment?.cancelledTrackingCodes ?? []),
-            trackingCode,
+            ...(trackingCode ? [trackingCode] : []),
           ],
         },
       },
     });
     return updated.toObject();
-  }
-
-  async print(ids: string[]) {
-    const codes: string[] = [];
-    for (const id of ids) {
-      const order = await this.transitions.findOrThrow(id);
-      if (order.shipment?.trackingCode) codes.push(order.shipment.trackingCode);
-    }
-    if (!codes.length)
-      throw new BadRequestException('Các đơn đã chọn chưa có vận đơn.');
-    return this.shipments.printLabel(codes);
   }
 
   private async parcelOf(order: OrderDocument, defaultWeight: number) {

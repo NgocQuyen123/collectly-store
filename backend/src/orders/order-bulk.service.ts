@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { OrderDeletionService } from './order-deletion.service';
 import { OrderFulfillmentService } from './order-fulfillment.service';
 
 export type BulkOrderResult = {
@@ -6,10 +7,13 @@ export type BulkOrderResult = {
   succeeded: number;
 };
 
-/** Thao tác hàng loạt trên đơn (xác nhận, huỷ): đơn lỗi không chặn các đơn còn lại. */
+/** Thao tác hàng loạt trên đơn (xác nhận, huỷ, xoá): đơn lỗi không chặn các đơn còn lại. */
 @Injectable()
 export class OrderBulkService {
-  constructor(private readonly fulfillment: OrderFulfillmentService) {}
+  constructor(
+    private readonly fulfillment: OrderFulfillmentService,
+    private readonly deletion: OrderDeletionService,
+  ) {}
 
   confirmMany(ids: string[], actorId: string) {
     return this.each(ids, (id) => this.fulfillment.confirm(id, actorId));
@@ -19,6 +23,10 @@ export class OrderBulkService {
     return this.each(ids, (id) =>
       this.fulfillment.cancel(id, { reason }, actorId),
     );
+  }
+
+  deleteMany(ids: string[]) {
+    return this.each(ids, (id) => this.deletion.remove(id));
   }
 
   private async each(

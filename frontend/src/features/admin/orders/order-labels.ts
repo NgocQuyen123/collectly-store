@@ -83,3 +83,7 @@ export const ADMIN_STATUS_TARGETS: Partial<Record<OrderStatus, OrderStatus[]>> =
   shipping: ["delivered", "returning"],
   returning: ["returned"],
 };
+
+/** Đơn xoá được: đã huỷ / hết hạn và chưa nhận tiền (backend kiểm lại, thêm điều kiện chưa có hoàn tiền). */
+export const canDeleteOrder = (order: { status: string; paymentStatus: string; receivedAmount?: number }) =>
+  order.status === "cancelled" && order.paymentStatus !== "paid" && !order.receivedAmount;

@@ -51,6 +51,8 @@ export type OrderShipment = {
   createdAt?: string;
   codCollected?: boolean;
   cancelledTrackingCodes?: string[];
+  /** Vận đơn tạo qua file Excel: pending = chờ xuất file, exported = đã import lên ViettelPost. */
+  exportStatus?: "pending" | "exported";
 };
 
 export type OrderShippingInfo = {

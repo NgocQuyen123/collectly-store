@@ -239,7 +239,7 @@ export class OrderEditPlannerService {
     }
     const cancelWaybill =
       order.status === 'awaiting_pickup' &&
-      Boolean(order.shipment?.trackingCode) &&
+      Boolean(order.shipment?.trackingCode || order.shipment?.exportStatus) &&
       (addrChanged ||
         itemsChanged ||
         deliveryChanged ||
